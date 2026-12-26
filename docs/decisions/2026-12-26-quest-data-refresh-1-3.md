@@ -169,9 +169,10 @@ guard reports.
   of each quest, and each map position that moved, stayed on a new text or was
   lost. The publish PR gives the findings of the report between the 1.1.0
   database and the candidate.
-- R11: The wiki page cache and the task cache of the build are kept as one
-  archive outside the build output of the editor. The publish PR states its
-  SHA-256 digest.
+- R11: The build starts from empty caches, so every input has the date of the
+  build. The wiki page cache, the task and item caches and the raw responses of
+  the JSON API are kept as one archive outside the build output of the editor.
+  The publish PR states its SHA-256 digest.
 - R12: `Quests.RequiredPrestigeLevel` equals the prestige level that the JSON
   API requires for the quest. On 2026-12-26 that is level 1, 2 and 3 for New
   Beginning (Prestige 2), (Prestige 3) and (Prestige 4), and none for the rest.
@@ -238,7 +239,8 @@ guard reports.
   longer states the level at all. A level taken from the page title was rejected,
   because the title gives the next prestige and not the required one. The wiki
   parser stays for a seasonal page without a game record, as it does for the
-  other game rules.
+  other game rules. A run in
+  which a required prestige has no level fails before it writes the database.
 - **D7: The icon of an item with a game record comes from tarkov.dev.** The
   item file of json.tarkov.dev, which the refresh already reads, links a
   picture of each item. Its grid picture has the format and the pixel size of
