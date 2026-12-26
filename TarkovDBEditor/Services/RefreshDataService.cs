@@ -264,7 +264,7 @@ namespace TarkovDBEditor.Services
                 progress?.Invoke("Fetching Wiki item categories...");
                 var itemsResult = await FetchAndProcessItemsAsync(previousItems, logBuilder, progress, cancellationToken);
                 logBuilder.AppendLine($"Items fetched: {itemsResult.Items.Count} items");
-                logBuilder.AppendLine($"Icons: {itemsResult.IconsDownloaded} downloaded, {itemsResult.IconsFailed} failed, {itemsResult.IconsCached} cached");
+                logBuilder.AppendLine($"Icons: {itemsResult.IconsDownloaded} downloaded, {itemsResult.IconsCached} cached");
 
                 if (itemsResult.ItemsWithoutIcon.Count > 0)
                 {
@@ -560,7 +560,6 @@ namespace TarkovDBEditor.Services
                 Items = enrichedItems,
                 Revision = revision,
                 IconsDownloaded = downloadResult.Downloaded,
-                IconsFailed = downloadResult.Failed,
                 IconsCached = downloadResult.AlreadyDownloaded,
                 ItemsWithoutIcon = wikiOnlyWithoutIcon.Select(i => i.Name).ToList()
             };
@@ -5143,7 +5142,6 @@ namespace TarkovDBEditor.Services
         public List<DbItem> Items { get; set; } = new();
         public string Revision { get; set; } = "";
         public int IconsDownloaded { get; set; }
-        public int IconsFailed { get; set; }
         public int IconsCached { get; set; }
 
         /// <summary>Items with no game record and no icon file. Every other item has a file.</summary>
