@@ -179,18 +179,22 @@ marks a new control.
 Figure 1 (mockup): the quest list with grouping on and the status chip Active
 selected. The figure draws only the first rows of the two open sections.
 
+R13, R16 and R22 use the term **map objective**: an objective of an Active quest
+that has a position on the selected map, by the rule that today's markers use.
+
 - R13: The quest drawer on `MapPage` shows one chip for each section in the
   list's order, the group without a value included. A chip shows how many
-  Active quests of its section have an unfinished objective on the selected
-  map.
+  quests of its section have an unfinished map objective.
 - R14: The user can select any number of chips. With one or more selected,
   the objective markers and the drawer list hold only quests of the selected
   sections. With none selected, they hold all sections, as today.
 - R15: The selection is one setting for all maps. It survives a map change
   and a restart.
-- R16: When chips are selected and no objective on the selected map belongs
-  to them, the drawer says so. It names each section that has objectives on
-  that map, and one click on a name adds that section to the selection.
+- R16: When chips are selected and none of their sections has an unfinished map
+  objective, the drawer says that the selected sections have no markers left on
+  this map. It names each section that has some, and one click on a name adds
+  that section to the selection. The text says "markers" because a quest can
+  have work on the map without a known position.
 - R17: The drawer list shows the section of each quest. It orders quests by
   section before its existing order.
 - R18: The section selection combines with the drawer's status filter, its
