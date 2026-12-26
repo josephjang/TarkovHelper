@@ -249,8 +249,9 @@ guard reports.
   longer states the level at all. A level taken from the page title was rejected,
   because the title gives the next prestige and not the required one. The wiki
   parser stays for a seasonal page without a game record, as it does for the
-  other game rules. A run in
-  which a required prestige has no level fails before it writes the database.
+  other game rules. A fetch of the task file in which a required prestige has no
+  level fails and keeps the previous task file. A missing level therefore never
+  reaches the database.
 - **D7: The icon of an item with a game record comes from tarkov.dev.** The
   item file of json.tarkov.dev, which the refresh already reads, links a
   picture of each item. Its grid picture has the format and the pixel size of
