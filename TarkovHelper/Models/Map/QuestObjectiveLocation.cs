@@ -138,6 +138,12 @@ public sealed class TaskObjectiveWithLocation
     public string? TaskNameKo { get; set; }
 
     /// <summary>
+    /// 퀘스트의 섹션 (UI 표시용)
+    /// </summary>
+    [JsonIgnore]
+    public LoyaltySection Section { get; set; }
+
+    /// <summary>
     /// 이 목표의 위치들 (여러 맵/위치에 있을 수 있음)
     /// </summary>
     [JsonPropertyName("locations")]

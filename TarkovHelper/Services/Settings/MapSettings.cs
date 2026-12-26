@@ -1,4 +1,5 @@
 using System.Text.Json;
+using TarkovHelper.Models;
 using TarkovHelper.Services.Logging;
 
 namespace TarkovHelper.Services.Settings;
@@ -44,6 +45,7 @@ public class MapSettings
     private const string KeyMapHideCompletedQuests = "map.hideCompletedQuests";
     private const string KeyMapShowActiveOnly = "map.showActiveOnly";
     private const string KeyMapHideCompletedObjectives = "map.hideCompletedObjectives";
+    private const string KeyMapSelectedSections = "map.selectedSections";
     private const string KeyMapQuestMarkerStyle = "map.questMarkerStyle";
     private const string KeyMapShowKappaHighlight = "map.showKappaHighlight";
     private const string KeyMapTraderFilter = "map.traderFilter";
@@ -115,6 +117,7 @@ public class MapSettings
     private bool? _hideCompletedQuests;
     private bool? _showActiveOnly;
     private bool? _hideCompletedObjectives;
+    private IReadOnlySet<LoyaltySection> _selectedSections = new HashSet<LoyaltySection>();
     private int? _questMarkerStyle;
     private bool? _showKappaHighlight;
     private string? _traderFilter;
@@ -428,6 +431,29 @@ public class MapSettings
             {
                 _showActiveOnly = value;
                 SaveSetting(KeyMapShowActiveOnly, value.ToString());
+            }
+        }
+    }
+
+    /// <summary>
+    /// The loyalty sections whose quests the map and its drawer show, for every map. Empty by
+    /// default, which means all of them.
+    /// </summary>
+    public IReadOnlySet<LoyaltySection> SelectedSections
+    {
+        get
+        {
+            EnsureLoaded();
+            return _selectedSections;
+        }
+        set
+        {
+            EnsureLoaded();
+            if (!_selectedSections.SetEquals(value))
+            {
+                // A copy, so the caller's set can change without the stored value following it.
+                _selectedSections = value.ToHashSet();
+                SaveSetting(KeyMapSelectedSections, LoyaltySections.FormatSet(value));
             }
         }
     }
@@ -1372,6 +1398,8 @@ public class MapSettings
 
             if (bool.TryParse(_userDataDb.GetSetting(KeyMapHideCompletedObjectives), out var hideCompletedObjectives))
                 _hideCompletedObjectives = hideCompletedObjectives;
+
+            _selectedSections = LoyaltySections.ParseSet(_userDataDb.GetSetting(KeyMapSelectedSections));
 
             if (int.TryParse(_userDataDb.GetSetting(KeyMapQuestMarkerStyle), out var questMarkerStyle))
                 _questMarkerStyle = questMarkerStyle;
