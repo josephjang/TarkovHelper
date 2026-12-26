@@ -50,6 +50,8 @@ quest in an LL section has a prerequisite. The order therefore says nothing
 about which of them to do first.
 
 A read-only script over the bundled database shows the size of the problem.
+The counts in this section describe db_version 1.1.0, before the refresh that
+D9 puts first. The proportions matter here, not the exact counts.
 It follows the gate order of `QuestProgressService.GetStatus` for a fresh
 profile at level 15 with every trader at loyalty 1. It is a script and not
 the app, so its counts are approximate. About 206 quests are Active: 70 in
@@ -111,8 +113,8 @@ next. A map that shows only the chosen sections also shows fewer markers.
 - Operational (daily and weekly) tasks. No source publishes them.
 - Selecting sections for the user, for example the lowest section with work
   on the selected map (D2).
-- Refreshing the quest set to the current game patch. The section is added to
-  the quests that the database publishes at that time.
+- Refreshing the quest set to the current game data. That is a separate change
+  with its own review, and it ships before this one (D9).
 - Reproducing the game's per-trader tabs, or its collapsible chains inside
   "Main tasks".
 - Changing the progression order inside a section, the status chips, or the
@@ -135,7 +137,9 @@ marks a new control.
   carries a level. Every other quest without a level has no value.
 - R3: The value is an additive column inside the current data format. A
   released client reads the new database unchanged. `DataFormatDriftTests`
-  passes after its baseline adopts the addition.
+  passes after its baseline adopts the addition. The report of
+  `tools/DataDiff` for the publish lists the section of every quest, and every
+  other difference from the refreshed database appears in it.
 - R4: The database build reports each quest whose wiki section disagrees with
   the JSON API. The rule is that quests which share one `globalVariable`
   requirement share one trader and one section. The report names the quest
@@ -284,6 +288,17 @@ objectives. The drawer names LL3, and one click adds it to the selection.
   each map would also hide the reason why a map looks empty. R16 covers the
   case where the selection has no objective on a map. Revisit if users report
   that they need a different selection for each map.
+
+- **D9: A full quest refresh ships first, as its own change.** The editor
+  rebuilds the whole quest set or nothing. Run against today's sources, a
+  rebuild adds about 44 quests and drops about 15 that the JSON API no longer
+  serves. Two alternatives were considered. A step in the editor that fills
+  only the section column was rejected: the list would still lack the new
+  quests, and the editor would have a second way to write quest data. Doing the
+  refresh inside this change was rejected because a review could not separate
+  the effect of the section from the effect of renamed and removed quests on
+  recorded progress. The cost is that this change waits for the refresh.
+  Revisit if the refresh is blocked for long.
 
 ## Risks
 
