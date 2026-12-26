@@ -121,8 +121,9 @@ guard reports.
   records.
 - Map markers and floor data stay as published. The refresh writes the quest,
   item, trader and hideout tables only.
-- Icons that the repository already has stay as they are, also when the wiki has
-  a newer picture.
+- Icons that the repository already has stay as they are, also when a source
+  has a newer picture. The one exception is the icon of an item that the run
+  removes.
 - New map positions for new or changed objectives are later editing work.
 
 ## Requirements
@@ -143,9 +144,10 @@ guard reports.
   Collector requires every other flagged quest, and those quests only. On
   2026-12-26 that is 11 flagged quests and 10 prerequisites.
 - R6: Items, traders and hideout data come from the same run as the quests
-  (D1). Every item with a game id has an icon file in the repository. The PR
-  names each item without an icon. In the trial run, 13 of the 156 new items
-  have no game id, and quests use three of those.
+  (D1). Every item with a game id has an icon file in the repository, and so
+  has every item that a quest or a hideout level requires. The PR names each
+  item without an icon. In the trial run, 13 of the 156 new items have no game
+  id, and quests use three of those.
 - R7: `data/v1/manifest.json` carries the version `1.3.0` and data format 1.
 - R8: v2026.8.0 and v2026.9.0, the released builds that read the data channel,
   load the new database and show the recorded progress of a quest that stays.
@@ -177,6 +179,10 @@ guard reports.
 - R15: `Quests.Location` holds every map that the location line of the wiki
   page links. It holds `Any` when the line is empty, as it does today. The PR
   lists every quest whose location changed.
+- R16: No column that the run writes holds a path of the build machine. The
+  published database holds one in `Items.IconUrl` of the BEAR Dogtag and the
+  USEC Dogtag. The new database holds no value there, and the app uses the icon
+  file that it ships.
 
 ## Decisions
 
@@ -227,14 +233,21 @@ guard reports.
   because the title gives the next prestige and not the required one. The wiki
   parser stays for a seasonal page without a game record, as it does for the
   other game rules.
-- **D7: The icon of an item with a game record comes from tarkov.dev.** The item
-  file of json.tarkov.dev, which the refresh already reads, links a picture of
-  each item. Its grid picture has the format and the pixel size of the icons
-  that the wiki served before. Ways around the browser challenge of the wiki
-  were rejected, because the challenge says that the site does not want
-  automated downloads. An item without a game record keeps the wiki link, and
-  the run reports it as an item without an icon. A run in which an item with a
-  game record gets no icon fails before it writes the database.
+- **D7: The icon of an item with a game record comes from tarkov.dev.** The
+  item file of json.tarkov.dev, which the refresh already reads, links a
+  picture of each item. Its grid picture has the format and the pixel size of
+  the icons that the wiki served before. Ways around the browser challenge of
+  the wiki were rejected, because the challenge says that the site does not
+  want automated downloads. The run downloads a picture only for an item
+  without an icon file. A run in which an item with a game record gets no icon
+  fails before it writes the database.
+
+  `Items.IconUrl` gets the same tarkov.dev link. The hideout page of the
+  released builds loads its icons from this column, and 317 hideout
+  requirements point to the blocked wiki server today. An item without a game
+  record keeps the wiki link, and the run reports it as an item without an
+  icon. Quests use three such items, and the task file of the JSON API links
+  pictures of them. Those three files are added by hand in the publish commit.
 - **D8: A map position follows the text of its objective.** The refresh
   compares the old and the new objectives of one quest, and applies four rules
   in order.
@@ -272,6 +285,13 @@ guard reports.
   repair one of the two quests, and it would add a second source for one field.
   The map filter hides quests with the location Any, and issue 59 of this
   repository covers that defect.
+- **D11: Item categories are published as the wiki names them.** The wiki
+  renamed Ammo boxes to Ammo packs, moved 33 items from Valuables to Tarko
+  figurines, and renamed BattlePass documents. The app gets the new names in
+  its category groups and keeps the old ones. A table of old names in the
+  pipeline was rejected, because it would grow with each change of the wiki. A
+  released build shows Tarko figurines as its own group in the item filter
+  until its next update.
 
 ## Risks
 
@@ -303,7 +323,8 @@ guard reports.
   recorded completion on such a quest is kept. The list then shows it only
   under the Unavailable status filter.
 - **A new item has no icon in a released build until the next app release.**
-  Icons ship in the release package. An app release follows the publish.
+  Icons ship in the release package. An app release after the publish is a
+  decision of the maintainer.
 - **Log sync recognises one game record for each quest.** The JSON API has a
   second record for eight published quests: Drip-Out - Part 1 and Part 2,
   Textile - Part 1 and Part 2, Battery Change, The Price of Independence, The
