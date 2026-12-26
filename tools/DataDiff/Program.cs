@@ -1,13 +1,13 @@
 using DataDiff;
 using Microsoft.Data.Sqlite;
 
-// A thin shell over DiffReport: parse arguments, read two databases, print markdown. Everything
-// worth testing lives in the library classes beside this file.
+// A thin shell over DiffReport: parse arguments, read two databases, write markdown. The
+// comparison itself lives in the library classes beside this file.
 //
-//   dotnet run --project tools/DataDiff -- <previous.db> <candidate.db> [--icons <dir>] [--log <refresh.json>] > report.md
+//   dotnet run --project tools/DataDiff -- <previous.db> <candidate.db> [--icons <dir>] [--log <refresh.json>] --out report.md
 
 const string Usage =
-    "Usage: DataDiff <previous.db> <candidate.db> [--icons <dir>] [--log <refresh.json>]\n"
+    "Usage: DataDiff <previous.db> <candidate.db> [--icons <dir>] [--log <refresh.json>] [--out <file>]\n"
     + "\n"
     + "Writes a markdown comparison of two published databases to stdout: quests added, removed\n"
     + "and renamed, every field change, prerequisite edges, loyalty gates, objective lists whose\n"
@@ -15,15 +15,20 @@ const string Usage =
     + "\n"
     + "  --icons <dir>        Item icon folder to check coverage against (Assets/icons).\n"
     + "  --log <refresh.json> The refresh log the regeneration wrote, for what never reached the\n"
-    + "                       database: pages held back, records with no page, source disagreements.\n";
+    + "                       database: pages held back, records with no page, source disagreements.\n"
+    + "  --out <file>         Write the report to this file as UTF-8 instead of to stdout. Use it\n"
+    + "                       in Windows PowerShell 5.1, where a redirect with > can break the\n"
+    + "                       Korean and Japanese names.\n";
 
 // The report quotes Korean and Japanese quest names. A redirected console writes in the code page
-// of the machine, which cannot hold them all.
+// of the machine, which cannot hold them all. This does not protect a file that Windows
+// PowerShell 5.1 writes for '>': that shell decodes the output again, and --out is for it.
 Console.OutputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
 
 var positional = new List<string>();
 string? iconDirectory = null;
 string? logPath = null;
+string? outPath = null;
 
 for (var i = 0; i < args.Length; i++)
 {
@@ -36,6 +41,10 @@ for (var i = 0; i < args.Length; i++)
         case "--log":
             if (++i >= args.Length) return Fail("--log needs a file.");
             logPath = args[i];
+            break;
+        case "--out":
+            if (++i >= args.Length) return Fail("--out needs a file.");
+            outPath = args[i];
             break;
         case "-h":
         case "--help":
@@ -66,7 +75,11 @@ try
         RefreshLog = logPath == null ? null : RefreshLog.Read(logPath),
     };
 
-    Console.Out.Write(DiffReport.Render(previous, candidate, options));
+    var report = DiffReport.Render(previous, candidate, options);
+    if (outPath == null)
+        Console.Out.Write(report);
+    else
+        File.WriteAllText(outPath, report);
     return 0;
 }
 // SqliteException is in the list because a file that is not a database, or one this build cannot
