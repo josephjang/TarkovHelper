@@ -8,8 +8,8 @@ namespace DataDiff;
 /// The JSON side of a refresh run: what the identity resolver decided, including the things a
 /// database comparison cannot see because they never reached the database - pages held back for
 /// lack of a game record, records with no page, pages several records claimed, where the wiki
-/// and the game disagree about a quest's prerequisites, and which pages only matched because a
-/// hand written alias said so.
+/// and the game disagree about a quest's prerequisites or its loyalty section, and which pages
+/// only matched because a hand written alias said so.
 /// <para>
 /// It also carries the renames and title reuses the resolver itself observed. Those overlap with
 /// what the database comparison derives, but not everywhere: the comparison infers a title reuse
@@ -51,6 +51,12 @@ public sealed class RefreshLog
 
     [JsonPropertyName("unusedAliases")]
     public List<AliasEntry>? UnusedAliases { get; set; }
+
+    [JsonPropertyName("loyaltySectionCheck")]
+    public LoyaltySectionCheckEntry? LoyaltySectionCheck { get; set; }
+
+    [JsonPropertyName("unexpectedLoyaltyFields")]
+    public List<LoyaltyFieldEntry>? UnexpectedLoyaltyFields { get; set; }
 
     public static RefreshLog Read(string path) => Parse(File.ReadAllText(path), path);
 
@@ -194,6 +200,47 @@ public sealed class RefreshLog
             }
         }
 
+        if (LoyaltySectionCheck is { } check)
+        {
+            report.AppendLine("### Loyalty sections against the JSON API");
+            report.AppendLine();
+            report.AppendLine("Quests that wait for the same game variable share one trader and one section. The "
+                + "section comes from the wiki, so a quest named here needs a correction on its wiki page.");
+            report.AppendLine();
+            report.AppendLine($"- Quests compared: {check.QuestsCompared}, in {check.GroupsCompared} groups");
+            report.AppendLine($"- Quests that no other quest can confirm: {check.QuestsNotCompared}");
+            report.AppendLine($"- Groups that disagree: {check.Disagreements.Count}");
+            report.AppendLine();
+
+            if (check.Disagreements.Count > 0)
+            {
+                report.AppendLine("| Quest | Published as | The rest of its group | Variable |");
+                report.AppendLine("|---|---|---|---|");
+                foreach (var group in check.Disagreements)
+                {
+                    var majority = group.HasMajority ? Place(group.MajorityTrader, group.MajoritySection) : "no majority";
+                    foreach (var quest in group.Quests)
+                    {
+                        report.AppendLine($"| {quest.Quest} | {Place(quest.Trader, quest.Section)} | {majority} | "
+                            + $"`{group.VariableId}` |");
+                    }
+                }
+
+                report.AppendLine();
+            }
+        }
+
+        if (UnexpectedLoyaltyFields is { Count: > 0 })
+        {
+            report.AppendLine("### Unexpected text in the LL requirement field");
+            report.AppendLine();
+            report.AppendLine("The refresh read these pages as pages without the field.");
+            report.AppendLine();
+            foreach (var field in UnexpectedLoyaltyFields.OrderBy(f => f.Quest, StringComparer.Ordinal))
+                report.AppendLine($"- {field.Quest}: `{field.Text}`");
+            report.AppendLine();
+        }
+
         if (AliasesUsed is { Count: > 0 })
         {
             report.AppendLine("### Pages matched only by a hand written alias");
@@ -221,6 +268,38 @@ public sealed class RefreshLog
 
         static string Join(List<string>? values) =>
             values is { Count: > 0 } ? string.Join("<br>", values) : "_(none)_";
+
+        static string Place(string? trader, string? section) => $"{trader ?? "no trader"}, {section ?? "no section"}";
+    }
+
+    public sealed class LoyaltySectionCheckEntry
+    {
+        [JsonPropertyName("QuestsCompared")] public int QuestsCompared { get; set; }
+        [JsonPropertyName("GroupsCompared")] public int GroupsCompared { get; set; }
+        [JsonPropertyName("QuestsNotCompared")] public int QuestsNotCompared { get; set; }
+        [JsonPropertyName("Disagreements")] public List<LoyaltyGroupEntry> Disagreements { get; set; } = new();
+    }
+
+    public sealed class LoyaltyGroupEntry
+    {
+        [JsonPropertyName("VariableId")] public string VariableId { get; set; } = "";
+        [JsonPropertyName("HasMajority")] public bool HasMajority { get; set; }
+        [JsonPropertyName("MajorityTrader")] public string? MajorityTrader { get; set; }
+        [JsonPropertyName("MajoritySection")] public string? MajoritySection { get; set; }
+        [JsonPropertyName("Quests")] public List<LoyaltyQuestEntry> Quests { get; set; } = new();
+    }
+
+    public sealed class LoyaltyQuestEntry
+    {
+        [JsonPropertyName("Quest")] public string Quest { get; set; } = "";
+        [JsonPropertyName("Trader")] public string? Trader { get; set; }
+        [JsonPropertyName("Section")] public string? Section { get; set; }
+    }
+
+    public sealed class LoyaltyFieldEntry
+    {
+        [JsonPropertyName("Quest")] public string Quest { get; set; } = "";
+        [JsonPropertyName("Text")] public string Text { get; set; } = "";
     }
 
     public sealed class HeldBackPageEntry

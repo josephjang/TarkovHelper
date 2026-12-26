@@ -638,6 +638,88 @@ public sealed class DataDiffTests : IDisposable
 
     #endregion
 
+    #region Loyalty sections
+
+    [Fact]
+    public void Lists_the_section_of_every_quest_when_the_column_arrives()
+    {
+        var quests = new[] { Quest("key-1", "Stirrup"), Quest("key-2", "Easy | Work"), Quest("key-3", "Arena Work") };
+        var previous = Database("previous.db", quests: quests);
+        var candidate = Database("candidate.db", quests: quests);
+        SetSections(candidate, ("key-1", "Main"), ("key-2", "LL1"));
+
+        var section = Section(Render(previous, candidate), "## Loyalty sections");
+
+        // The previous side had no column, which is not the same as three quests without a value.
+        Assert.Contains("| LL1 | - | 1 |", section);
+        Assert.Contains("| Main | - | 1 |", section);
+        Assert.Contains("| _(none)_ | - | 1 |", section);
+        Assert.Contains("| _(none)_ | Main | Stirrup |", section);
+        Assert.Contains("| _(none)_ | LL1 | Easy \\| Work |", section);
+        Assert.Contains("| _(none)_ | _(none)_ | Arena Work |", section);
+        Assert.DoesNotContain("Quests that changed section", section);
+    }
+
+    [Fact]
+    public void Names_the_quests_that_changed_section()
+    {
+        var quests = new[] { Quest("key-1", "Stirrup"), Quest("key-2", "Easy Work"), Quest("key-3", "Hard Work") };
+        var previous = Database("previous.db", quests: quests);
+        var candidate = Database("candidate.db", quests: quests);
+        SetSections(previous, ("key-1", "LL2"), ("key-2", "LL1"), ("key-3", "LL4"));
+        SetSections(candidate, ("key-1", "LL3"), ("key-2", "LL1"));
+
+        var section = Section(Render(previous, candidate), "## Loyalty sections");
+
+        Assert.Contains("Quests that changed section: 2", section);
+        Assert.Contains("| Stirrup | _(none)_ | LL2 | LL3 |", section);
+        Assert.Contains("| Hard Work | _(none)_ | LL4 | _(none)_ |", section);
+        Assert.DoesNotContain("| Easy Work | _(none)_ | LL1 | LL1 |", section);
+    }
+
+    [Fact]
+    public void Says_when_neither_database_has_sections()
+    {
+        var quests = new[] { Quest("key-1", "Stirrup") };
+
+        var report = Render(Database("previous.db", quests: quests), Database("candidate.db", quests: quests));
+
+        Assert.Contains("Neither database has the column", Section(report, "## Loyalty sections"));
+    }
+
+    [Fact]
+    public void The_refresh_log_names_the_sections_that_disagree_with_the_api()
+    {
+        var log = RefreshLog.Parse("""
+            {
+              "writtenAt": "2026-12-27T00:00:00Z",
+              "unexpectedLoyaltyFields": [{"Quest":"Odd Work","Text":"5"}],
+              "loyaltySectionCheck": {
+                "QuestsCompared": 167, "GroupsCompared": 26, "QuestsNotCompared": 1,
+                "Disagreements": [{
+                  "VariableId": "v2", "HasMajority": true, "MajorityTrader": "Therapist", "MajoritySection": "LL2",
+                  "Quests": [{"Quest":"The Tarkov Butcher","Trader":"Therapist","Section":null}]
+                }]
+              }
+            }
+            """, "refresh.json");
+
+        var rendered = log.Render();
+
+        Assert.Contains("- Quests compared: 167, in 26 groups", rendered);
+        Assert.Contains("- Quests that no other quest can confirm: 1", rendered);
+        Assert.Contains("| The Tarkov Butcher | Therapist, no section | Therapist, LL2 | `v2` |", rendered);
+        Assert.Contains("- Odd Work: `5`", rendered);
+    }
+
+    private static void SetSections(string path, params (string QuestId, string Section)[] sections) =>
+        Run(path, sections
+            .Select(s => $"UPDATE Quests SET LoyaltySection = '{s.Section}' WHERE Id = '{s.QuestId}'")
+            .Prepend("ALTER TABLE Quests ADD COLUMN LoyaltySection TEXT")
+            .ToArray());
+
+    #endregion
+
     #region Refresh log
 
     [Fact]
