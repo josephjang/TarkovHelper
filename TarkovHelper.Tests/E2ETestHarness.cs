@@ -1236,17 +1236,17 @@ internal static class E2EQuests
 }
 
 /// <summary>
-/// Proves that a database a test staged into a build's Assets folder is still the one that build
-/// read, for builds that predate TARKOVHELPER_DISABLE_DB_UPDATE and therefore run their data
-/// check no matter what the harness sets.
+/// Proves that a build read the database that a test staged into its Assets folder and did not
+/// replace it. A build that should honour TARKOVHELPER_DISABLE_DB_UPDATE needs the proof too,
+/// because nothing in the build reports which database it loaded.
 /// <para>
-/// Nothing in such a build reports which database it loaded, so this reads the evidence its
-/// DatabaseUpdateService leaves on disk instead. A download stages <c>tarkov_data.db.tmp</c>,
-/// moves the live file aside as <c>tarkov_data.db.bak</c>, moves the download into place and
-/// rewrites <c>db_version.txt</c>; it deliberately clears the SQLite connection pools and retries
-/// the move so it CAN overwrite the file while the app has it open. So an unchanged hash, no
-/// leftover .tmp/.bak from a download that failed halfway or is still running, and the pinned
-/// version token still in place together say the check stayed neutralised for the whole run.
+/// So this reads the evidence that the build's DatabaseUpdateService leaves on disk. A download
+/// stages <c>tarkov_data.db.tmp</c>, swaps it in with the live file kept as
+/// <c>tarkov_data.db.bak</c>, and rewrites <c>db_version.txt</c>; it deliberately clears the
+/// SQLite connection pools and retries the swap so it CAN overwrite the file while the app has it
+/// open. So an unchanged hash, no leftover .tmp/.bak from a download that failed halfway or is
+/// still running, and the same version token that the build's folder held when the database was
+/// staged together say that no download touched the staged database during the run.
 /// </para>
 /// <para>
 /// Extracted from LegacySmokeE2ETests so the failure paths can be exercised by ordinary unit
@@ -1269,8 +1269,8 @@ internal static class StagedDatabase
     /// <param name="databasePath">The staged tarkov_data.db inside the build's Assets folder.</param>
     /// <param name="expectedHash">Its <see cref="Sha256"/> as staged.</param>
     /// <param name="expectedVersionToken">
-    /// The token the data check was pinned to, or null when the build's folder holds no version
-    /// file at all (which is itself a state a completed download would end).
+    /// The token that the build's folder held when the database was staged, or null when it held no
+    /// version file at all (which is itself a state a completed download would end).
     /// </param>
     public static void AssertStillStaged(string databasePath, string expectedHash, string? expectedVersionToken)
     {
@@ -1284,8 +1284,10 @@ internal static class StagedDatabase
         var versionFile = Path.Combine(Path.GetDirectoryName(databasePath)!, VersionFileName);
         var token = File.Exists(versionFile) ? File.ReadAllText(versionFile).Trim() : null;
         Assert.True(token == expectedVersionToken,
-            $"{versionFile} now reads '{token}' but was pinned to '{expectedVersionToken}'. Only a " +
-            "completed database download rewrites it, so the build replaced the staged database.");
+            $"{versionFile} now reads '{token}' but the build's folder held '{expectedVersionToken}' " +
+            "when the database was staged. Only a completed database download rewrites it, so the " +
+            "build replaced the staged database: it ignored TARKOVHELPER_DISABLE_DB_UPDATE or ran " +
+            "its data check in spite of it.");
 
         var hash = Sha256(databasePath);
         Assert.True(hash == expectedHash,
