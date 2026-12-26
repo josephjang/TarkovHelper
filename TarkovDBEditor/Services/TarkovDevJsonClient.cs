@@ -258,6 +258,7 @@ namespace TarkovDBEditor.Services
                     ShortNameJA = TarkovDevDataService.ResolveLocalizedQuestName(locales.Resolve("ja", item.ShortName), shortEn),
                     NormalizedName = item.NormalizedName,
                     IconLink = item.IconLink,
+                    GridImageLink = item.GridImageLink,
                 };
             }
 
@@ -1006,6 +1007,7 @@ namespace TarkovDBEditor.Services
             [JsonPropertyName("normalizedName")] public string? NormalizedName { get; set; }
             [JsonPropertyName("wikiLink")] public string? WikiLink { get; set; }
             [JsonPropertyName("iconLink")] public string? IconLink { get; set; }
+            [JsonPropertyName("gridImageLink")] public string? GridImageLink { get; set; }
         }
 
         private sealed class JsonTrader

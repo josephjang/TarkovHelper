@@ -647,6 +647,12 @@ namespace TarkovDBEditor.Services
 
         /// <summary>Remote icon URL. Carried for the same reason as <see cref="NormalizedName"/>.</summary>
         public string? IconLink { get; set; }
+
+        /// <summary>
+        /// The item's picture in inventory cells, in the size the wiki's icons have. This is the
+        /// one published as <c>Items.IconUrl</c>; <see cref="IconLink"/> is always one cell.
+        /// </summary>
+        public string? GridImageLink { get; set; }
     }
 
     /// <summary>

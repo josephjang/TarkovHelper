@@ -362,6 +362,7 @@ public sealed class TarkovDevJsonClientTests
         Assert.Equal("루블", item.NameKO);
         Assert.Equal("roubles", item.NormalizedName);
         Assert.Equal("https://assets.tarkov.dev/5449016a4bdc2d6f028b456f-icon.webp", item.IconLink);
+        Assert.Equal("https://assets.tarkov.dev/5449016a4bdc2d6f028b456f-grid-image.webp", item.GridImageLink);
     }
 
     [Fact]
@@ -966,7 +967,8 @@ public sealed class TarkovDevJsonClientTests
                     "shortName":"5449016a4bdc2d6f028b456f ShortName",
                     "normalizedName":"roubles",
                     "wikiLink":"https://escapefromtarkov.fandom.com/wiki/Roubles",
-                    "iconLink":"https://assets.tarkov.dev/5449016a4bdc2d6f028b456f-icon.webp"
+                    "iconLink":"https://assets.tarkov.dev/5449016a4bdc2d6f028b456f-icon.webp",
+                    "gridImageLink":"https://assets.tarkov.dev/5449016a4bdc2d6f028b456f-grid-image.webp"
                   },
                   "000000000000000000000000":{
                     "id":"000000000000000000000000",

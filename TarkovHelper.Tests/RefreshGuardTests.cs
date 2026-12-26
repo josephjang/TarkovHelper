@@ -415,6 +415,101 @@ public sealed class RefreshGuardTests
     #endregion
 
     [Fact]
+    public void An_item_with_a_game_record_and_no_icon_fails_the_run_with_its_reason()
+    {
+        RefreshDataService.RefreshGuards.AssertGameItemsHaveIcons(Array.Empty<(string, string)>());
+
+        var error = Assert.Throws<InvalidOperationException>(() =>
+            RefreshDataService.RefreshGuards.AssertGameItemsHaveIcons(new[] { ("Tarkolas figurine", "403 (Forbidden)") }));
+
+        Assert.Contains("Tarkolas figurine (403 (Forbidden))", error.Message);
+    }
+
+    [Fact]
+    public async Task An_icon_is_stored_under_the_name_the_app_reads_and_never_fetched_twice()
+    {
+        // tarkov.dev serves .webp and one .jpg; the app opens <id>.png and nothing else.
+        var basePath = Path.Combine(Path.GetTempPath(), "icon-download-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var service = new WikiCacheService(basePath);
+            var requested = new List<string>();
+            StubHttp(service, request =>
+            {
+                requested.Add(request.RequestUri!.AbsolutePath);
+                return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[] { 1 }) };
+            });
+            var items = new (string, string?)[]
+            {
+                ("webp-item", "https://assets.tarkov.dev/a-grid-image.webp"),
+                ("jpg-item", "https://assets.tarkov.dev/b-grid-image.jpg"),
+            };
+
+            var first = await service.DownloadIconsAsync(items);
+            var second = await service.DownloadIconsAsync(items);
+
+            Assert.Equal((2, 0), (first.Downloaded, second.Downloaded));
+            Assert.Equal(2, second.AlreadyDownloaded);
+            Assert.Equal(2, requested.Count);
+            Assert.True(service.HasPublishableIcon("webp-item"));
+            Assert.True(File.Exists(Path.Combine(basePath, "icons", "jpg-item.png")));
+        }
+        finally
+        {
+            DeleteDirectory(basePath);
+        }
+    }
+
+    private static void StubHttp(WikiCacheService service, Func<HttpRequestMessage, HttpResponseMessage> answer)
+    {
+        var field = typeof(WikiCacheService).GetField(
+            "_httpClient", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
+        Assert.True(field != null, "WikiCacheService no longer has an _httpClient field to stub.");
+        (field!.GetValue(service) as HttpClient)?.Dispose();
+        field.SetValue(service, new HttpClient(new AnsweringHandler(answer)));
+    }
+
+    private sealed class AnsweringHandler : HttpMessageHandler
+    {
+        private readonly Func<HttpRequestMessage, HttpResponseMessage> _answer;
+
+        public AnsweringHandler(Func<HttpRequestMessage, HttpResponseMessage> answer) => _answer = answer;
+
+        protected override Task<HttpResponseMessage> SendAsync(
+            HttpRequestMessage request, System.Threading.CancellationToken cancellationToken) =>
+            Task.FromResult(_answer(request));
+    }
+
+    [Fact]
+    public async Task A_dogtag_item_publishes_no_path_of_the_build_machine()
+    {
+        // The from-cache path starts from the published rows, and those hold the path of the
+        // machine that built 1.1, user name included.
+        using var fixture = new RefreshPipelineFixture()
+            .WithWikiPages(("Trophies", RefreshPipelineFixture.Page()
+                + "* Hand over 5 [[BEAR]] [[Dogtag|PMC dogtags]]\n"))
+            .WithTasks(RefreshPipelineFixture.Task(StirrupId, "Trophies"))
+            .WithTraders((PraporId, "Prapor"))
+            .WithDatabase(("Trophies", (string?)StirrupId));
+        const string icons = "SELECT Id, IconUrl FROM Items WHERE Id = 'dogtag-bear'";
+
+        Assert.True((await fixture.RefreshAsync()).Success);
+        Assert.Equal(new[] { "dogtag-bear", "" }, Assert.Single(fixture.Query(icons)));
+
+        using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={fixture.DatabasePath}"))
+        {
+            connection.Open();
+            using var cmd = connection.CreateCommand();
+            cmd.CommandText = @"UPDATE Items SET IconUrl = 'C:\Users\builder\icons\dogtag-bear.png'";
+            cmd.ExecuteNonQuery();
+        }
+
+        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        Assert.True((await fixture.RefreshAsync()).Success);
+        Assert.Equal(new[] { "dogtag-bear", "" }, Assert.Single(fixture.Query(icons)));
+    }
+
+    [Fact]
     public async Task A_crawl_whose_seasonal_marker_stopped_matching_fails_the_run()
     {
         // The pages talk about a seasonal mode but none matches the marker: the wiki's wording
