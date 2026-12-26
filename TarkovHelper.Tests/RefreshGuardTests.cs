@@ -496,15 +496,7 @@ public sealed class RefreshGuardTests
         Assert.True((await fixture.RefreshAsync()).Success);
         Assert.Equal(new[] { "dogtag-bear", "" }, Assert.Single(fixture.Query(icons)));
 
-        using (var connection = new Microsoft.Data.Sqlite.SqliteConnection($"Data Source={fixture.DatabasePath}"))
-        {
-            connection.Open();
-            using var cmd = connection.CreateCommand();
-            cmd.CommandText = @"UPDATE Items SET IconUrl = 'C:\Users\builder\icons\dogtag-bear.png'";
-            cmd.ExecuteNonQuery();
-        }
-
-        Microsoft.Data.Sqlite.SqliteConnection.ClearAllPools();
+        Execute(fixture, @"UPDATE Items SET IconUrl = 'C:\Users\builder\icons\dogtag-bear.png'");
         Assert.True((await fixture.RefreshAsync()).Success);
         Assert.Equal(new[] { "dogtag-bear", "" }, Assert.Single(fixture.Query(icons)));
     }
