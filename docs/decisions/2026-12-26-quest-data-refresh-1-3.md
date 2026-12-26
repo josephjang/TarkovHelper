@@ -7,11 +7,10 @@ game patch 1.1, and the game is now at 1.3.5.1. This change rebuilds the
 database from the same two sources with the refresh pipeline of TarkovDBEditor,
 and publishes it as 1.3.0. The quest set, the prerequisites, the minimum
 levels, the faction limits and the Kappa set then match the game data again. A
-trial run on 2026-12-26 showed that the pipeline loses four things today: the
-prestige requirements, the icons of new items, the link between a map position
-and its objective, and a part of the quest locations. This change repairs those
-four first. The data
-sources and the data format stay as they are.
+trial run on 2026-12-26 showed that the pipeline loses four things today. They
+are the prestige requirements, the icons of new items, the link between a map
+position and its objective, and part of the quest locations. This change repairs
+those four first. The data sources and the data format stay as they are.
 
 ## Problem
 
@@ -21,19 +20,29 @@ the quests of 2026-08-23, the day of the last publish
 both sources of the data have followed them. A comparison on 2026-12-26 of the
 published database with the two sources shows these differences.
 
-- **Eleven quests are missing.** Both sources have them and the app lacks them:
-  A Familiar Face..., Akimbo, Arena Business, Can't Drink Away Skill, Ease the
-  Move, Invasive Therapy, Scope the Clearing, Secret Message, Sisyphus,
-  Stimulating Demand and The Huntsman Path - Control. A player who has one of
-  them cannot track it.
+- **Eleven quests are missing.** Both sources have them and the app lacks them.
+  A player who has one of them cannot track it. The eleven quests are:
+  - A Familiar Face...
+  - Akimbo
+  - Arena Business
+  - Can't Drink Away Skill
+  - Ease the Move
+  - Invasive Therapy
+  - Scope the Clearing
+  - Secret Message
+  - Sisyphus
+  - Stimulating Demand
+  - The Huntsman Path - Control
 - **Thirty-four listed quests are gone from the game data.** The JSON API
   serves none of them. They stay in the list, in the counts and in the
   prerequisites of other quests.
   - 18 are the quests of the season KORD BREACH. The wiki now marks their pages
     as historical content.
-  - 7 more have pages that the wiki marks as historical content: Assessment -
-    Part 1 to Part 3, Key to the Tower, Knock-Knock, and Network Provider -
-    Part 1 and Part 2.
+  - 7 more have pages that the wiki marks as historical content:
+    - Assessment - Part 1 to Part 3
+    - Key to the Tower
+    - Knock-Knock
+    - Network Provider - Part 1 and Part 2
   - 7 are the Make Amends quests. Their wiki pages are still live.
   - 2 have a renamed wiki page and no game record. Getting Acquainted is now To
     the Light - Getting Acquainted, and Historical Perspectives is now
@@ -96,9 +105,9 @@ guard reports.
 
 ## Goals
 
-- The quest list, the prerequisites, the minimum levels, the faction and
-  prestige limits and the Kappa set of the app match the game data of the build
-  day.
+- The quest list, the prerequisites and the minimum levels of the app match the
+  game data of the build day. The faction limits, the prestige limits and the
+  Kappa set match it too.
 - A map position stays with the objective that it was entered for.
 - A player keeps the recorded progress of every quest that stays.
 - A reviewer sees every added, removed and changed quest before the publish.
@@ -132,9 +141,10 @@ guard reports.
   record in the JSON API and a wiki page outside the excluded categories. The
   other case is a page that carries the wiki's seasonal requirement line.
 - R2: The publish PR explains each quest that the `tools/DataDiff` report lists
-  as added, removed or renamed. An explanation is one of the 11 additions and
-  34 removals in Problem, the new spelling of Demonstration Model, or a change
-  in the sources after 2026-12-26 that the PR names.
+  as added, removed or renamed. An explanation is one of these:
+  - one of the 11 additions and 34 removals in Problem
+  - the new spelling of Demonstration Model
+  - a change in the sources after 2026-12-26 that the PR names
 - R3: Every row of `Quests` in 1.1.0 keeps its key, unless the report lists it
   as removed. The new database has a row with the same `Id` and the same
   `NormalizedName`. The app files recorded progress under these two values.
@@ -144,15 +154,15 @@ guard reports.
   Collector requires every other flagged quest, and those quests only. On
   2026-12-26 that is 11 flagged quests and 10 prerequisites.
 - R6: Items, traders and hideout data come from the same run as the quests
-  (D1). Every item with a game id has an icon file in the repository, and so
-  has every item that a quest or a hideout level requires. The PR names each
-  item without an icon. In the trial run, 13 of the 156 new items have no game
-  id, and quests use three of those.
+  (D1). Every item with a game id has an icon file in the repository. Every item
+  that a quest or a hideout level requires has one too. The PR names each item
+  without an icon. In the trial run, 13 of the 156 new items have no game id,
+  and quests use three of those.
 - R7: `data/v1/manifest.json` carries the version `1.3.0` and data format 1.
-- R8: v2026.8.0 and v2026.9.0, the released builds that read the data channel,
-  load the new database and show the recorded progress of a quest that stays. A
-  quest that is now limited to the other faction is the exception named in
-  Risks. `TarkovHelper/Assets/tarkov_data.db` and
+- R8: v2026.8.0 and v2026.9.0 are the released builds that read the data
+  channel. Both load the new database and show the recorded progress of a quest
+  that stays. A quest that is now limited to the other faction is the exception
+  named in Risks. `TarkovHelper/Assets/tarkov_data.db` and
   `TarkovHelper/Assets/db_version.txt`, which v2026.7.0 reads, stay
   byte-identical. `LegacySmokeE2ETests` runs against both builds, and the PR
   gives the result.
@@ -170,9 +180,9 @@ guard reports.
   lost. The publish PR gives the findings of the report between the 1.1.0
   database and the candidate.
 - R11: The build starts from empty caches, so every input has the date of the
-  build. The wiki page cache, the task and item caches and the raw responses of
-  the JSON API are kept as one archive outside the build output of the editor.
-  The publish PR states its SHA-256 digest.
+  build. One archive outside the build output of the editor keeps these inputs.
+  They are the wiki page cache, the task and item caches, and the raw responses
+  of the JSON API. The publish PR states the SHA-256 digest of the archive.
 - R12: `Quests.RequiredPrestigeLevel` equals the prestige level that the JSON
   API requires for the quest. On 2026-12-26 that is level 1, 2 and 3 for New
   Beginning (Prestige 2), (Prestige 3) and (Prestige 4), and none for the rest.
@@ -214,13 +224,13 @@ guard reports.
   has no record of them. An import on the wiki's word was rejected. Each source
   alone still lists quests that the game removed, which is why the 1.1 refresh
   requires both. A quest without a game record also has no game id, so log sync
-  cannot complete it. The same rule keeps out other live wiki pages: the 11 To
-  the Light quests, Cut Down to the Root, New Beginning (Prestige 5) and
-  (Prestige 6), and the Arena quests. The build repeats the check: a quest that
-  the JSON API serves again by then stays. A quest that returns later on the
-  same wiki page gets the same row key, and its recorded progress shows again.
-  The two quests with a renamed page would return under a new key, without
-  their progress.
+  cannot complete it. The same rule keeps out other live wiki pages. They are
+  the 11 To the Light quests, Cut Down to the Root, New Beginning (Prestige 5)
+  and (Prestige 6), and the Arena quests. The build repeats the check: a quest
+  that the JSON API serves again by then stays. A quest that returns later on
+  the same wiki page gets the same row key, and its recorded progress shows
+  again. The two quests with a renamed page would return under a new key,
+  without their progress.
 - **D4: The version token is `1.3.0`.** `1.2.0`, the next number, was rejected.
   The token `1.1.0` names the game patch that its data describes, and a reader
   expects the same of the next token. `DatabaseUpdateService` compares tokens
@@ -274,12 +284,12 @@ guard reports.
     `MapName` of the objective, or the `Location` of the quest when that is
     empty. All remaining positions are dropped.
 
-  On the trial data, 347 of 440 positions stay, 17 move with their text, 58
-  stay on an objective with new wording, and 18 are dropped. A person reads the
-  last three groups, because a new wording can also be a new task. That person
-  clears a wrong position or enters a dropped one again in the build database.
-  The same reading covers the wrong positions that the published database
-  already holds (D13).
+  On the trial data, 347 of 440 positions stay and 17 move with their text.
+  Another 58 stay on an objective with new wording, and 18 are dropped. A person
+  reads the last three groups, because a new wording can also be a new task.
+  That person clears a wrong position or enters a dropped one again in the build
+  database. The same reading covers the wrong positions that the published
+  database already holds (D13).
 
   A rule that measures how similar two texts are was rejected: it needs a
   limit, and a wrong limit fails silently. A missing position is better than a
@@ -318,9 +328,11 @@ guard reports.
   of the fishing table in Wet Job - Part 2 stood more than 300 m from the table.
   - Each of the 91 positions gets the point of its zone. Black Swan also gets
     points for the other two heat exchangers.
-  - Six objectives get back a point that the refresh dropped or never had: the
-    two first ATM groups of Pyramid Scheme, the two places of Glory to CPSU, the
-    other two roofs of Reconnaissance and the flare of Trouble in the Big City.
+  - Six objectives get back a point that the refresh dropped or never had:
+    - the two first ATM groups of Pyramid Scheme
+    - the two places of Glory to CPSU
+    - the other two roofs of Reconnaissance
+    - the flare of Trouble in the Big City
   - 15 positions without a zone are cleared, because their objective is now
     another task or their point is off the place.
   - Four positions stay against the zone. The wiki guide confirms the published
@@ -366,11 +378,15 @@ guard reports.
   Icons ship in the release package. An app release after the publish is a
   decision of the maintainer.
 - **Log sync recognises one game record for each quest.** The JSON API has a
-  second record for eight published quests: Drip-Out - Part 1 and Part 2,
-  Textile - Part 1 and Part 2, Battery Change, The Price of Independence, The
-  Huntsman Path - Administrator and The Tarkov Shooter - Part 5. The resolver
-  keeps one record by its fixed order of evidence, and the report names each
-  page. Events of the other record leave the quest as it is.
+  second record for eight published quests. The resolver keeps one record by its
+  fixed order of evidence, and the report names each page. Events of the other
+  record leave the quest as it is. The eight quests are:
+  - Drip-Out - Part 1 and Part 2
+  - Textile - Part 1 and Part 2
+  - Battery Change
+  - The Price of Independence
+  - The Huntsman Path - Administrator
+  - The Tarkov Shooter - Part 5
 - **The smoke test of released builds does not work today.**
   `LegacySmokeE2ETests` was written for v2026.7.0. On 2026-12-26 it failed on
   v2026.8.0 and v2026.9.0. On v2026.9.0 it also failed with the published
