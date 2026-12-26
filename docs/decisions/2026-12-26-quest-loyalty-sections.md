@@ -60,28 +60,32 @@ list shows them mixed together. A player who wants to finish the LL1 quests
 first cannot learn from the app which quests those are.
 
 The Map tab has the same problem in a smaller space.
-`MapQuestMarkerManager.RefreshMarkers` draws a marker for every unfinished
-objective of every Active quest on the selected map. The quest drawer, the
+`MapQuestMarkerManager.RefreshMarkers` draws every objective of every Active
+quest that has a position on the selected map. The quest drawer, the
 panel at the left of the map that lists those objectives, filters by status
 and by objective type. Neither filter separates the quests for a new player
-from the quests for later. The table gives the markers of the same fresh
-profile.
+from the quests for later. The table counts, for the same fresh profile, the
+objectives with a position on each map. An objective without a map of its own
+takes the quest's location, as `QuestObjective.EffectiveMapName` does. One
+objective can have several positions: the 37 objectives on Streets of Tarkov
+give 48 markers.
 
-| Map | Quests | Markers | LL1 | LL2 | LL3 | Main or no section |
-|---|---|---|---|---|---|---|
-| Shoreline | 14 | 27 | 5 | 16 | 6 | 0 |
-| Customs | 19 | 26 | 23 | 3 | 0 | 0 |
-| Streets of Tarkov | 13 | 26 | 0 | 14 | 12 | 0 |
-| Woods | 14 | 25 | 16 | 3 | 2 | 4 |
-| Interchange | 7 | 17 | 7 | 10 | 0 | 0 |
-| Factory | 10 | 16 | 1 | 14 | 1 | 0 |
-| Reserve | 6 | 14 | 0 | 0 | 14 | 0 |
-| Lighthouse | 6 | 11 | 0 | 0 | 11 | 0 |
-| Ground Zero | 6 | 7 | 6 | 1 | 0 | 0 |
+| Map | Quests | Objectives | LL1 | LL2 | LL3 | LL4 | Main or no section |
+|---|---|---|---|---|---|---|---|
+| Streets of Tarkov | 19 | 37 | 0 | 25 | 12 | 0 | 0 |
+| Shoreline | 18 | 35 | 6 | 23 | 6 | 0 | 0 |
+| Customs | 21 | 33 | 30 | 3 | 0 | 0 | 0 |
+| Woods | 15 | 28 | 19 | 3 | 2 | 0 | 4 |
+| Factory | 11 | 19 | 1 | 16 | 1 | 0 | 1 |
+| Interchange | 7 | 17 | 7 | 10 | 0 | 0 | 0 |
+| Lighthouse | 9 | 15 | 0 | 0 | 15 | 0 | 0 |
+| Reserve | 6 | 14 | 0 | 0 | 14 | 0 | 0 |
+| Ground Zero | 8 | 9 | 8 | 1 | 0 | 0 | 0 |
+| The Lab | 1 | 1 | 0 | 0 | 0 | 1 | 0 |
 
 The table also shows that the sections divide the maps. Most LL1 work is on
 Customs, Woods and Ground Zero. Most LL2 work is on Streets of Tarkov,
-Shoreline and Factory. Reserve and Lighthouse hold LL3 work only. A player
+Shoreline and Factory. The markers on Reserve and Lighthouse are all LL3. A player
 who starts with the lower sections therefore also knows which map to play
 next. A map that shows only the chosen sections also shows fewer markers.
 
