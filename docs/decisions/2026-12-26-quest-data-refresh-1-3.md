@@ -295,11 +295,11 @@ guard reports.
   repository covers that defect.
 - **D11: Item categories are published as the wiki names them.** The wiki
   renamed Ammo boxes to Ammo packs, moved 33 items from Valuables to Tarko
-  figurines, and renamed BattlePass documents. The app gets the new names in
-  its category groups and keeps the old ones. A table of old names in the
-  pipeline was rejected, because it would grow with each change of the wiki. A
-  released build shows Tarko figurines as its own group in the item filter
-  until its next update.
+  figurines, and renamed BattlePass documents. The app gets the first two new
+  names in its category groups and keeps the old ones. BattlePass documents
+  never had a group. A table of old names in the pipeline was rejected, because
+  it would grow with each change of the wiki. A released build shows Tarko
+  figurines as its own group in the item filter until its next update.
 - **D12: The review tool grows with this change.** The report of
   `tools/DataDiff` gives counts for some fields and nothing for required items.
   On the trial data, 33 staying quests have other required items than before. A
