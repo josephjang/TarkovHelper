@@ -34,7 +34,9 @@ published database with the two sources shows these differences.
     Part 1 to Part 3, Key to the Tower, Knock-Knock, and Network Provider -
     Part 1 and Part 2.
   - 7 are the Make Amends quests. Their wiki pages are still live.
-  - 2 have no wiki page: Getting Acquainted and Historical Perspectives.
+  - 2 have a renamed wiki page and no game record. Getting Acquainted is now To
+    the Light - Getting Acquainted, and Historical Perspectives is now
+    Historical Prospects.
 - **A removed quest locks a live one.** Information Source requires Knock-Knock
   in the published data. The game data has dropped that requirement. The app
   keeps Information Source behind a quest that the game data no longer has.
@@ -106,7 +108,7 @@ guard reports.
   keeps its value.
 - A new field for each quest belongs to a later change that builds on this
   publish. One example is the trader loyalty level under which the game lists a
-  task. R10 keeps the inputs for such a change.
+  task. R11 keeps the inputs for such a change.
 - Objective check marks on a quest whose objective list changed stay as stored.
   The app stores them by position, as `feature-quest-data-1-1-refresh.md`
   records.
@@ -123,8 +125,8 @@ guard reports.
   other case is a page that carries the wiki's seasonal requirement line.
 - R2: The publish PR explains each quest that the `tools/DataDiff` report lists
   as added, removed or renamed. An explanation is one of the 11 additions and
-  34 removals in Problem, or a change in the sources after 2026-12-26 that the
-  PR names.
+  34 removals in Problem, the new spelling of Demonstration Model, or a change
+  in the sources after 2026-12-26 that the PR names.
 - R3: Every row of `Quests` in 1.1.0 keeps its key, unless the report lists it
   as removed. The new database has a row with the same `Id` and the same
   `NormalizedName`. The app files recorded progress under these two values.
@@ -183,15 +185,18 @@ guard reports.
   the user resets it. The seasonal exception itself stays in the pipeline, so
   the pages of a new season come in when they carry the seasonal line. Revisit
   if a season's quests return to the game.
-- **D3: The Make Amends quests and the two quests without a wiki page leave
-  under the same rule.** The seven Make Amends pages are live on the wiki, and
-  the JSON API has no record of them. An import on the wiki's word was
-  rejected. Each source alone still lists quests that the game removed, which
-  is why the 1.1 refresh requires both. A quest without a game record also has
-  no game id, so log sync cannot complete it. The build repeats the check: a
-  quest that the JSON API serves again by then stays. A quest that returns
-  later on the same wiki page gets the same row key, and its recorded progress
-  shows again.
+- **D3: The Make Amends quests and the two quests with a renamed page leave
+  under the same rule.** The nine pages are live on the wiki, and the JSON API
+  has no record of them. An import on the wiki's word was rejected. Each source
+  alone still lists quests that the game removed, which is why the 1.1 refresh
+  requires both. A quest without a game record also has no game id, so log sync
+  cannot complete it. The same rule keeps out other live wiki pages: the 11 To
+  the Light quests, Cut Down to the Root, New Beginning (Prestige 5) and
+  (Prestige 6), and the Arena quests. The build repeats the check: a quest that
+  the JSON API serves again by then stays. A quest that returns later on the
+  same wiki page gets the same row key, and its recorded progress shows again.
+  The two quests with a renamed page would return under a new key, without
+  their progress.
 - **D4: The version token is `1.3.0`.** `1.2.0`, the next number, was rejected.
   The token `1.1.0` names the game patch that its data describes, and a reader
   expects the same of the next token. `DatabaseUpdateService` compares tokens
@@ -253,17 +258,20 @@ guard reports.
 - **Make Amends can still exist in the game.** The wiki keeps its pages live.
   If the JSON API is wrong, seven quests that a player can do are absent until
   the next refresh. D3 accepts this, and the recorded progress is kept.
-- **A check mark can land on another objective.** The app stores a check mark by
-  the place of its objective in the list. On 138 quests the list differs, so a
-  player who checked single objectives there can see a mark on the wrong line.
-  The completion of the quest is not affected.
-- **Fourteen renamed items lose their inventory count.** The app stores the count
-  under the name of the item. The report lists the 14 names, for example
-  Documents case, which is now Document case.
+- **A check mark can land on another objective.** The app stores a check mark
+  by the place of its objective in the list. On 138 quests the list differs, so
+  a player who checked single objectives there can see a mark on the wrong
+  line. The map hides the marker of a checked objective, so a wrong mark can
+  also hide a marker. The completion of the quest is not affected.
+- **A renamed or removed item loses its inventory count.** The app stores the
+  count under the name of the item. The trial run renamed 14 items, for example
+  Documents case to Document case, and removed the Ded Moroz figurine. One
+  renamed item, the Glorious E mask, is an item of the Collector quest. The PR
+  lists every such name.
 - **A player with a faction setting sees fewer quests.** The 32 quests get a
   faction, and the app marks the quests of the other side as unavailable. A
-  recorded completion stays visible, because the app reads it before the
-  faction.
+  recorded completion on such a quest is kept. The list then shows it only
+  under the Unavailable status filter.
 - **A new item has no icon in a released build until the next app release.**
   Icons ship in the release package. An app release follows the publish.
 - **Log sync recognises one game record for each quest.** The JSON API has a
