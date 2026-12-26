@@ -417,12 +417,12 @@ public sealed class RefreshGuardTests
     [Fact]
     public void An_item_with_a_game_record_and_no_icon_fails_the_run_with_its_reason()
     {
-        RefreshDataService.RefreshGuards.AssertGameItemsHaveIcons(Array.Empty<(string, string)>());
+        RefreshDataService.RefreshGuards.AssertGameItemsHaveIcons(Array.Empty<(string, string, string)>());
 
         var error = Assert.Throws<InvalidOperationException>(() =>
-            RefreshDataService.RefreshGuards.AssertGameItemsHaveIcons(new[] { ("Tarkolas figurine", "403 (Forbidden)") }));
+            RefreshDataService.RefreshGuards.AssertGameItemsHaveIcons(new[] { ("row-key", "Tarkolas figurine", "403 (Forbidden)") }));
 
-        Assert.Contains("Tarkolas figurine (403 (Forbidden))", error.Message);
+        Assert.Contains("Tarkolas figurine (403 (Forbidden)) as row-key.png", error.Message);
     }
 
     [Fact]
