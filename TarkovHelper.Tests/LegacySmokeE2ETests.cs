@@ -125,6 +125,8 @@ public sealed class LegacySmokeE2ETests : E2ETestBase
         var configDir = Path.Combine(scratch, "SmokeConfig");
         E2EDb.CreateUserDataDb(configDir);
         E2EDb.SeedSetting(configDir, "app.logMonitoringEnabled", "False");
+        // A build without the grouping ignores the row.
+        E2EDb.SeedFlatQuestList(configDir);
 
         return new LegacyBuild(scratch, configDir, staged, candidateHash, versionToken);
     }
@@ -145,17 +147,6 @@ public sealed class LegacySmokeE2ETests : E2ETestBase
             app.Dispose();
             throw;
         }
-    }
-
-    private static void CopyDirectory(string source, string destination)
-    {
-        Directory.CreateDirectory(destination);
-
-        foreach (var file in Directory.EnumerateFiles(source))
-            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), overwrite: true);
-
-        foreach (var directory in Directory.EnumerateDirectories(source))
-            CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)));
     }
 
     private static string CandidateDatabase() => Environment.GetEnvironmentVariable(CandidateDbVariable)!;

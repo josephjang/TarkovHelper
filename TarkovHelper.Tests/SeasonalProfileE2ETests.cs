@@ -187,6 +187,7 @@ public sealed class SeasonalProfileE2ETests : E2ETestBase
         E2EDb.SeedSetting(configDir, ActiveProfileSetting, "PVP");
         E2EDb.SeedSetting(configDir, "app.logMonitoringEnabled", "False");
         E2EDb.SeedSetting(configDir, "map.lastSelectedMap", data.MapKey);
+        E2EDb.SeedFlatQuestList(configDir);
 
         using var connection = OpenUserDb(configDir);
         using var transaction = connection.BeginTransaction();

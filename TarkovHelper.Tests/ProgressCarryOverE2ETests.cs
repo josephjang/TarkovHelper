@@ -88,6 +88,7 @@ public sealed class ProgressCarryOverE2ETests : E2ETestBase
     {
         E2EDb.CreateUserDataDb(configDir);
         E2EDb.SeedSetting(configDir, "app.logMonitoringEnabled", "False");
+        E2EDb.SeedFlatQuestList(configDir);
     }
 
     /// <summary>
