@@ -216,6 +216,15 @@ public partial class LocalizationService
             _ => $"Loyalty level {(int)section}",
         };
 
+    /// <summary>
+    /// A section's name where space is short: the map's chips, and the label before a quest name
+    /// in the map's drawer. The four levels are LL1 to LL4 in every language.
+    /// </summary>
+    public static string GetLoyaltySectionShortName(AppLanguage language, LoyaltySection section)
+        => section is LoyaltySection.Main or LoyaltySection.Other
+            ? GetLoyaltySectionName(language, section)
+            : $"LL{(int)section}";
+
     /// <summary>The quest list's checkbox that groups the quests under section headers.</summary>
     public string GroupBySection => CurrentLanguage switch
     {

@@ -220,7 +220,7 @@ public sealed class QuestListFitTests
     /// The page's elements in a Grid that carries App.xaml's resources. Styles and templates go
     /// into the Grid's own resources, everything else becomes its content.
     /// </summary>
-    private static Grid Parse(params XElement[] elements)
+    internal static Grid Parse(params XElement[] elements)
     {
         static bool IsResource(XElement e) => e.Name.LocalName is "Style" or "DataTemplate";
         var root = new XElement(Presentation + "Grid",
@@ -234,26 +234,26 @@ public sealed class QuestListFitTests
         return (Grid)XamlReader.Parse(root.ToString());
     }
 
-    private static void Dress(Grid root, AppLanguage language, double baseFontSize)
+    internal static void Dress(Grid root, AppLanguage language, double baseFontSize)
     {
         ProfileDrawerFitTests.InstallAppFont(root, language);
         ProfileDrawerFitTests.ApplyBaseFontSize(root.Resources, baseFontSize);
     }
 
-    private static void Arrange(FrameworkElement root, double width)
+    internal static void Arrange(FrameworkElement root, double width)
     {
         root.Measure(new Size(width, double.PositiveInfinity));
         root.Arrange(new Rect(0, 0, width, root.DesiredSize.Height));
         root.UpdateLayout();
     }
 
-    private static Rect BoundsOf(FrameworkElement element, Visual root)
+    internal static Rect BoundsOf(FrameworkElement element, Visual root)
         => element.TransformToAncestor(root).TransformBounds(new Rect(new Point(0, 0), element.RenderSize));
 
     private static string TextOf(TextBlock block)
         => new System.Windows.Documents.TextRange(block.ContentStart, block.ContentEnd).Text;
 
-    private static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
+    internal static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
     {
         for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
         {

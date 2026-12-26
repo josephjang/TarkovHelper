@@ -29,6 +29,7 @@ public class MapQuestMarkerManager
     private readonly List<FrameworkElement> _questMarkerElements = new();
     private readonly List<FrameworkElement> _groupedMarkerElements = new();
     private List<TaskObjectiveWithLocation> _currentMapObjectives = new();
+    private IReadOnlySet<LoyaltySection> _selectedSections = new HashSet<LoyaltySection>();
 
     // 설정 및 상태
     private string? _currentMapKey;
@@ -105,6 +106,12 @@ public class MapQuestMarkerManager
         _hideCompletedObjectives = hide;
     }
 
+    /// <summary>The loyalty sections to show. Empty means all of them.</summary>
+    public void SetSelectedSections(IReadOnlySet<LoyaltySection> sections)
+    {
+        _selectedSections = sections;
+    }
+
     public void SetSelectedObjective(TaskObjectiveWithLocation? objective)
     {
         _selectedObjective = objective;
@@ -112,13 +119,20 @@ public class MapQuestMarkerManager
     }
 
     /// <summary>
-    /// 현재 맵에 해당하는 활성 퀘스트 목표 목록을 반환합니다.
+    /// 현재 맵에 해당하는 활성 퀘스트 목표 중 선택된 섹션의 목표 목록을 반환합니다.
+    /// 퀘스트 마커 표시 여부와는 무관합니다.
     /// RefreshMarkers() 호출 후에 유효한 값을 반환합니다.
     /// </summary>
     public List<TaskObjectiveWithLocation> GetCurrentMapObjectives()
     {
         return _currentMapObjectives;
     }
+
+    /// <summary>
+    /// The quests of each section with an unfinished objective on the current map, whatever
+    /// sections are selected. Null until <see cref="RefreshMarkers"/> has had a map to read.
+    /// </summary>
+    public IReadOnlyDictionary<LoyaltySection, int>? UnfinishedQuestsBySection { get; private set; }
 
     #endregion
 
@@ -132,52 +146,30 @@ public class MapQuestMarkerManager
         // 기존 마커 제거
         ClearMarkers();
 
-        if (!_showQuestMarkers) return;
-
         // 맵 설정 가져오기
         var config = _trackerService.GetMapConfig(_currentMapKey);
-        if (config == null) return;
 
-        // 현재 맵의 활성 퀘스트 목표 가져오기 (별칭 포함하여 검색)
-        var mapNamesToSearch = new List<string> { _currentMapKey };
-        if (config.Aliases != null)
-        {
-            mapNamesToSearch.AddRange(config.Aliases);
-        }
-        // 표시 이름도 추가
-        if (!string.IsNullOrEmpty(config.DisplayName))
-        {
-            mapNamesToSearch.Add(config.DisplayName);
-        }
+        // Collected before the marker switch is read: the drawer's list and chip counts follow the
+        // map while the markers are off.
+        var mapObjectives = config == null
+            ? new List<TaskObjectiveWithLocation>()
+            : _objectiveService.GetActiveObjectivesForMap(config, _progressService);
+        UnfinishedQuestsBySection = MapObjectives.CountUnfinishedQuests(mapObjectives);
+        _currentMapObjectives = MapObjectives.InSections(mapObjectives, _selectedSections);
 
-        _currentMapObjectives = new List<TaskObjectiveWithLocation>();
-        foreach (var mapName in mapNamesToSearch)
-        {
-            var objectives = _objectiveService.GetActiveObjectivesForMap(mapName, _progressService);
-            foreach (var obj in objectives)
-            {
-                if (!_currentMapObjectives.Any(o => o.ObjectiveId == obj.ObjectiveId))
-                {
-                    _currentMapObjectives.Add(obj);
-                }
-            }
-        }
+        if (config == null || !_showQuestMarkers) return;
 
         StatusUpdated?.Invoke($"Found {_currentMapObjectives.Count} active objectives for {_currentMapKey}");
 
         foreach (var objective in _currentMapObjectives)
         {
-            // ObjectiveId 기반으로 완료 상태 확인 (동일 설명 목표 개별 추적)
-            var isCompleted = _progressService.IsObjectiveCompletedById(objective.ObjectiveId);
-            objective.IsCompleted = isCompleted;
-
             // 완료된 목표 숨기기 설정이 활성화되어 있으면 스킵
-            if (_hideCompletedObjectives && isCompleted)
+            if (_hideCompletedObjectives && objective.IsCompleted)
                 continue;
 
             // 현재 맵에 해당하는 위치만 필터링
             var locationsOnCurrentMap = objective.Locations
-                .Where(loc => IsLocationOnCurrentMap(loc, config))
+                .Where(loc => MapObjectives.IsOnMap(loc, config))
                 .ToList();
 
             foreach (var location in locationsOnCurrentMap)
@@ -1647,30 +1639,6 @@ public class MapQuestMarkerManager
                 border.Visibility = visibility;
             }
         }
-    }
-
-    private bool IsLocationOnCurrentMap(QuestObjectiveLocation location, MapConfig config)
-    {
-        var mapNamesToCheck = new List<string> { _currentMapKey! };
-        if (config.Aliases != null)
-        {
-            mapNamesToCheck.AddRange(config.Aliases);
-        }
-        if (!string.IsNullOrEmpty(config.DisplayName))
-        {
-            mapNamesToCheck.Add(config.DisplayName);
-        }
-
-        // 공백/하이픈 제거 후 비교
-        var normalizedLocationMap = location.MapNormalizedName?.Replace(" ", "").Replace("-", "").ToLowerInvariant();
-        foreach (var mapName in mapNamesToCheck)
-        {
-            var normalizedMapName = mapName.Replace(" ", "").Replace("-", "").ToLowerInvariant();
-            if (normalizedLocationMap == normalizedMapName)
-                return true;
-        }
-
-        return false;
     }
 
     private bool IsMarkerOnCurrentFloor(string? markerFloorId)

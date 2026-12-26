@@ -103,31 +103,19 @@ public sealed class QuestObjectiveService
     }
 
     /// <summary>
-    /// 특정 맵의 활성(미완료) 퀘스트 목표를 반환합니다.
+    /// 활성 퀘스트의 목표 중 해당 맵에 위치가 있는 목표를 반환합니다 (<see cref="MapObjectives"/> 규칙).
     /// </summary>
-    /// <param name="mapName">맵 이름</param>
+    /// <param name="mapConfig">맵 설정 (별칭 매칭용)</param>
     /// <param name="progressService">퀘스트 진행 서비스</param>
     /// <returns>활성 퀘스트 목표 목록</returns>
-    public List<TaskObjectiveWithLocation> GetActiveObjectivesForMap(string mapName, QuestProgressService progressService)
+    public List<TaskObjectiveWithLocation> GetActiveObjectivesForMap(MapConfig mapConfig, QuestProgressService progressService)
     {
-        var allObjectives = GetAllObjectives();
         var activeObjectives = new List<TaskObjectiveWithLocation>();
 
-        foreach (var obj in allObjectives)
+        foreach (var obj in GetObjectivesForMap(mapConfig.Key, mapConfig))
         {
-            // 맵 필터링
-            bool isOnMap = false;
-            foreach (var loc in obj.Locations)
-            {
-                if (string.Equals(loc.MapName, mapName, StringComparison.OrdinalIgnoreCase) ||
-                    string.Equals(loc.MapNormalizedName, mapName, StringComparison.OrdinalIgnoreCase))
-                {
-                    isOnMap = true;
-                    break;
-                }
-            }
-
-            if (!isOnMap) continue;
+            // 위치가 없는 목표는 어느 맵에도 속하지 않는다
+            if (!MapObjectives.IsOnMap(obj, mapConfig)) continue;
 
             // 퀘스트 활성 상태 확인 (ID 기반 조회 우선, NormalizedName은 fallback)
             var task = progressService.GetTaskById(obj.QuestId)
@@ -139,6 +127,7 @@ public sealed class QuestObjectiveService
                 {
                     // 목표 완료 상태 확인
                     obj.IsCompleted = progressService.IsObjectiveCompletedById(obj.ObjectiveId);
+                    obj.Section = task.LoyaltySection;
                     activeObjectives.Add(obj);
                 }
             }
@@ -166,8 +155,10 @@ public sealed class QuestObjectiveService
     /// <returns>해당 퀘스트의 목표 목록</returns>
     public List<TaskObjectiveWithLocation> GetObjectivesForTaskById(string questId)
     {
-        return GetAllObjectives()
+        // 변환 전에 거른다: 드로어가 새로고침마다 퀘스트 수만큼 호출하므로 전체 변환은 비싸다
+        return _objectiveService.AllObjectives
             .Where(o => string.Equals(o.QuestId, questId, StringComparison.OrdinalIgnoreCase))
+            .Select(o => ConvertToTaskObjective(o, null))
             .ToList();
     }
 

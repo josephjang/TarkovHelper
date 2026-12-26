@@ -17,7 +17,6 @@ using TarkovHelper.Services.Logging;
 using TarkovHelper.Services.Map;
 using TarkovHelper.Services.Settings;
 using TarkovHelper.Pages.Map.Components;
-using LegacyMapConfig = TarkovHelper.Models.Map.MapConfig;
 using SvgStylePreprocessor = TarkovHelper.Services.Map.SvgStylePreprocessor;
 
 namespace TarkovHelper.Pages.Map;
@@ -86,6 +85,16 @@ public partial class MapPage : UserControl
     private bool _drawerCurrentMapOnly = true;  // XAML 기본값과 일치
     private bool _drawerGroupByQuest = true;    // XAML 기본값과 일치
 
+    // The drawer's section chips and hint (their DataContext)
+    private readonly MapSectionFilter _sectionFilter = new();
+
+    /// <summary>
+    /// Refreshes the quests on the page once for a burst of events. One profile change raises
+    /// many setting events, and a data update raises two. Built in the constructor, because
+    /// <see cref="RefreshCoalescer.OnDispatcher"/> needs the page's dispatcher.
+    /// </summary>
+    private readonly RefreshCoalescer _mapQuestsRefresh;
+
     // 보정 모드 관련 필드
     private readonly MapCalibrationService _calibrationService = MapCalibrationService.Instance;
 #pragma warning disable CS0649 // 보정 모드 기능 미구현 - 추후 구현 예정
@@ -125,9 +134,13 @@ public partial class MapPage : UserControl
 
     public MapPage()
     {
+        _mapQuestsRefresh = RefreshCoalescer.OnDispatcher(this, RefreshMapQuestsIfLoaded);
+
         try
         {
             InitializeComponent();
+            SectionFilterPanel.DataContext = _sectionFilter;
+            SectionHintPanel.DataContext = _sectionFilter;
 
             _trackerService = MapTrackerService.Instance;
 
@@ -139,6 +152,9 @@ public partial class MapPage : UserControl
             _loc.LanguageChanged += OnLanguageChanged;
             MapMarkerDbService.Instance.DataRefreshed += OnDatabaseRefreshed;
             QuestObjectiveDbService.Instance.DataRefreshed += OnDatabaseRefreshed;
+            // The sections come from the quests, which reload on their own and in no fixed order
+            // with the objectives. The coalescer runs after MainWindow has republished the tasks.
+            QuestDbService.Instance.DataRefreshed += OnQuestDataRefreshed;
 
             Loaded += MapTrackerPage_Loaded;
             Unloaded += MapTrackerPage_Unloaded;
@@ -274,6 +290,8 @@ public partial class MapPage : UserControl
         _progressService.ProgressChanged += OnQuestProgressChanged;
         _progressService.ObjectiveProgressChanged -= OnObjectiveProgressChanged;
         _progressService.ObjectiveProgressChanged += OnObjectiveProgressChanged;
+        UnsubscribeProfileSettings();
+        SubscribeProfileSettings();
 
         // Global Keyboard Hook 시작 (NumPad 키로 층 변경)
         GlobalKeyboardHookService.Instance.FloorKeyPressed -= OnFloorKeyPressed;
@@ -373,12 +391,7 @@ public partial class MapPage : UserControl
         }
         else
         {
-            RefreshQuestMarkers();
-        }
-
-        if (QuestDrawerPanel?.Visibility == Visibility.Visible)
-        {
-            RefreshQuestDrawer();
+            RefreshMapQuests();
         }
     }
 
@@ -391,6 +404,7 @@ public partial class MapPage : UserControl
         // 여기서 해제하면 재진입 시 재구독 없이 DB 갱신이 마커에 반영되지 않는다)
         _progressService.ProgressChanged -= OnQuestProgressChanged;
         _progressService.ObjectiveProgressChanged -= OnObjectiveProgressChanged;
+        UnsubscribeProfileSettings();
 
         // Global Keyboard Hook 중지
         GlobalKeyboardHookService.Instance.FloorKeyPressed -= OnFloorKeyPressed;
@@ -449,7 +463,7 @@ public partial class MapPage : UserControl
         }
     }
 
-    /// <summary>DB 갱신 반영: 퀘스트 목표/탈출구 데이터를 다시 로드하고 마커를 갱신합니다.</summary>
+    /// <summary>DB 갱신 반영: 퀘스트 목표/탈출구 데이터를 다시 로드하고 마커와 드로어를 갱신합니다.</summary>
     private async Task ReloadMarkerDataAsync()
     {
         // 퀘스트 목표 데이터 다시 로드
@@ -458,8 +472,8 @@ public partial class MapPage : UserControl
         // 탈출구 데이터 다시 로드
         await LoadExtractsAsync();
 
-        // 퀘스트 마커 갱신
-        RefreshQuestMarkers();
+        // 퀘스트 마커와 드로어 갱신
+        RefreshMapQuests();
     }
 
     private void OnLanguageChanged(object? sender, AppLanguage e)
@@ -1233,11 +1247,6 @@ public partial class MapPage : UserControl
             var playerMarkerSize = _trackerService?.Settings.PlayerMarkerSize ?? 16;
             UpdatePlayerMarkerSize(playerMarkerSize);
 
-            // 초기화 완료 후에만 호출
-            if (_objectiveService.IsLoaded)
-            {
-                RefreshQuestMarkers();
-            }
             if (_extractService.IsLoaded)
             {
                 RefreshExtractMarkers();
@@ -1247,11 +1256,9 @@ public partial class MapPage : UserControl
                 RefreshMapMarkers();
             }
 
-            // 패널이 열려있으면 내용 갱신 (닫지 않음)
-            if (QuestDrawerPanel?.Visibility == Visibility.Visible)
-            {
-                RefreshQuestDrawer();
-            }
+            // 퀘스트 마커와, 열려있는 드로어의 내용 갱신 (드로어를 닫지 않음)
+            RefreshMapQuests();
+            ScrollDrawerToSelectedObjective();
 
             // 뷰 상태(맵/줌/팬) 즉시 저장 — Unloaded/종료 시점에만 의존하면 강제 종료 시
             // 유실된다. 맵 키만 저장하던 이전 방식과 달리 네 값을 한 트랜잭션으로 저장해,
@@ -2181,12 +2188,56 @@ public partial class MapPage : UserControl
 
     private void OnQuestProgressChanged(object? sender, EventArgs e)
     {
-        Dispatcher.Invoke(RefreshQuestMarkers);
+        Dispatcher.Invoke(RefreshMapQuests);
     }
 
     private void OnObjectiveProgressChanged(object? sender, ObjectiveProgressChangedEventArgs e)
     {
-        Dispatcher.Invoke(RefreshQuestMarkers);
+        Dispatcher.Invoke(RefreshMapQuests);
+    }
+
+    /// <summary>
+    /// The profile values that decide a quest's status, as in QuestListPage. The map shows the
+    /// objectives of Active quests, so each of them can change what is on it.
+    /// </summary>
+    private void SubscribeProfileSettings()
+    {
+        var settings = SettingsService.Instance;
+        settings.HasEodEditionChanged += OnProfileSettingChanged;
+        settings.HasUnheardEditionChanged += OnProfileSettingChanged;
+        settings.PrestigeLevelChanged += OnProfileSettingChanged;
+        settings.DspDecodeCountChanged += OnProfileSettingChanged;
+        settings.PlayerLevelChanged += OnProfileSettingChanged;
+        settings.ScavRepChanged += OnProfileSettingChanged;
+        settings.PlayerFactionChanged += OnProfileSettingChanged;
+        settings.TraderLoyaltyChanged += OnProfileSettingChanged;
+    }
+
+    /// <summary>Mirror of <see cref="SubscribeProfileSettings"/>. Keep the lists in sync.</summary>
+    private void UnsubscribeProfileSettings()
+    {
+        var settings = SettingsService.Instance;
+        settings.HasEodEditionChanged -= OnProfileSettingChanged;
+        settings.HasUnheardEditionChanged -= OnProfileSettingChanged;
+        settings.PrestigeLevelChanged -= OnProfileSettingChanged;
+        settings.DspDecodeCountChanged -= OnProfileSettingChanged;
+        settings.PlayerLevelChanged -= OnProfileSettingChanged;
+        settings.ScavRepChanged -= OnProfileSettingChanged;
+        settings.PlayerFactionChanged -= OnProfileSettingChanged;
+        settings.TraderLoyaltyChanged -= OnProfileSettingChanged;
+    }
+
+    private void OnProfileSettingChanged<T>(object? sender, T e) => _mapQuestsRefresh.Request();
+
+    private void OnQuestDataRefreshed(object? sender, EventArgs e) => _mapQuestsRefresh.Request();
+
+    /// <summary>
+    /// The scheduled refresh can run after the user has left the tab. A hidden page does no work:
+    /// the way back in rebuilds the markers and the drawer.
+    /// </summary>
+    private void RefreshMapQuestsIfLoaded()
+    {
+        if (IsLoaded) RefreshMapQuests();
     }
 
     private void ChkShowQuestMarkers_Changed(object sender, RoutedEventArgs e)
@@ -2200,40 +2251,61 @@ public partial class MapPage : UserControl
         // DB에 저장
         SettingsService.Instance.MapShowQuests = _showQuestMarkers;
 
+        // The markers were not drawn while the switch was off, and the map can have changed since
+        RefreshMapQuests();
+
         // 오버레이 맵도 새로고침
         OverlayMiniMapService.Instance.RefreshMap();
     }
 
     /// <summary>
-    /// 위치가 현재 맵에 해당하는지 확인합니다.
+    /// Refreshes everything on the page that the quests of the map decide: the markers, then the
+    /// drawer if it is open. The order matters, because the drawer reads the objectives that the
+    /// markers collected.
+    /// <para>
+    /// The drawer keeps its scroll position. A caller that acts on a click of the user also calls
+    /// <see cref="ScrollDrawerToSelectedObjective"/>.
+    /// </para>
     /// </summary>
-    private bool IsLocationOnCurrentMap(QuestObjectiveLocation location, LegacyMapConfig config)
+    private void RefreshMapQuests()
     {
-        if (string.IsNullOrEmpty(_currentMapKey)) return false;
+        RefreshQuestMarkers();
 
-        // 검색할 맵 이름 목록 구성
-        var mapNamesToMatch = new HashSet<string>(StringComparer.OrdinalIgnoreCase)
+        if (QuestDrawerPanel?.Visibility == Visibility.Visible)
         {
-            _currentMapKey
-        };
-
-        if (config.Aliases != null)
-        {
-            foreach (var alias in config.Aliases)
-                mapNamesToMatch.Add(alias);
+            RefreshQuestDrawer();
         }
+    }
 
-        if (!string.IsNullOrEmpty(config.DisplayName))
-            mapNamesToMatch.Add(config.DisplayName);
+    /// <summary>
+    /// The sections that the map shows. The stored selection does nothing with a database that
+    /// publishes no sections, and stays for later.
+    /// </summary>
+    private static IReadOnlySet<LoyaltySection> AppliedSections
+        => MapSectionFilter.AppliedSelection(
+            MapSettings.Instance.SelectedSections, QuestDbService.Instance.HasLoyaltySections);
 
-        // 위치의 맵 이름이 현재 맵과 일치하는지 확인
-        if (!string.IsNullOrEmpty(location.MapName) && mapNamesToMatch.Contains(location.MapName))
-            return true;
+    /// <summary>
+    /// Checked and Unchecked rather than Click: a screen reader toggles the chip without a click.
+    /// The chip also changes when a refresh writes the selection into it, and then it already
+    /// agrees with the selection.
+    /// </summary>
+    private void SectionChip_Toggled(object sender, RoutedEventArgs e)
+    {
+        if (sender is ToggleButton { DataContext: MapSectionChip chip } button && button.IsChecked != chip.IsSelected)
+            ToggleSection(chip.Section);
+    }
 
-        if (!string.IsNullOrEmpty(location.MapNormalizedName) && mapNamesToMatch.Contains(location.MapNormalizedName))
-            return true;
+    private void SectionOffer_Click(object sender, RoutedEventArgs e)
+    {
+        if ((sender as FrameworkElement)?.DataContext is MapSectionOffer offer) ToggleSection(offer.Section);
+    }
 
-        return false;
+    private void ToggleSection(LoyaltySection section)
+    {
+        MapSettings.Instance.SelectedSections = MapSectionFilter.Toggled(AppliedSections, section);
+        RefreshMapQuests();
+        ScrollDrawerToSelectedObjective();
     }
 
     private void RefreshQuestMarkers()
@@ -2249,6 +2321,7 @@ public partial class MapPage : UserControl
         _questMarkerManager.SetQuestMarkerStyle(_questMarkerStyle);
         _questMarkerManager.SetQuestNameTextSize(_questNameTextSize);
         _questMarkerManager.SetHideCompletedObjectives(_hideCompletedObjectives);
+        _questMarkerManager.SetSelectedSections(AppliedSections);
 
         // 마커 새로고침
         _questMarkerManager.RefreshMarkers();
@@ -2415,6 +2488,7 @@ public partial class MapPage : UserControl
 
         // RefreshQuestDrawer()의 로직을 사용하여 다중 위치 지원
         RefreshQuestDrawer();
+        ScrollDrawerToSelectedObjective();
 
         // 선택된 목표가 있으면 해당 위치로 맵 이동
         if (_selectedObjective != null)
@@ -2450,6 +2524,7 @@ public partial class MapPage : UserControl
 
         // Drawer 내용 새로고침
         RefreshQuestDrawer();
+        ScrollDrawerToSelectedObjective();
     }
 
     private void CloseQuestDrawer()
@@ -2481,6 +2556,7 @@ public partial class MapPage : UserControl
 
             // 사이드바 리스트 업데이트 (선택 상태 반영) - RefreshQuestDrawer()를 호출하여 그룹화 상태 유지
             RefreshQuestDrawer();
+            ScrollDrawerToSelectedObjective();
 
             // 해당 마커 위치로 맵 이동
             CenterOnObjective(_selectedObjective);
@@ -3044,9 +3120,8 @@ public partial class MapPage : UserControl
                 true,
                 objective.TaskNormalizedName,
                 objective.ObjectiveIndex);
-            // 마커 새로고침
-            RefreshQuestMarkers();
-            RefreshQuestDrawer();
+            // The progress event has already refreshed the markers and the drawer
+            ScrollDrawerToSelectedObjective();
         }
     }
 
@@ -3060,9 +3135,8 @@ public partial class MapPage : UserControl
                 false,
                 objective.TaskNormalizedName,
                 objective.ObjectiveIndex);
-            // 마커 새로고침
-            RefreshQuestMarkers();
-            RefreshQuestDrawer();
+            // The progress event has already refreshed the markers and the drawer
+            ScrollDrawerToSelectedObjective();
         }
     }
 
@@ -3073,14 +3147,9 @@ public partial class MapPage : UserControl
         // 설정 저장 (SettingsService를 통해 DB에 저장)
         SettingsService.Instance.MapHideCompletedObjectives = _hideCompletedObjectives;
 
-        // 마커 새로고침
-        RefreshQuestMarkers();
-
-        // Drawer 새로고침
-        if (QuestDrawerPanel.Visibility == Visibility.Visible)
-        {
-            RefreshQuestDrawer();
-        }
+        // 마커와 Drawer 새로고침
+        RefreshMapQuests();
+        ScrollDrawerToSelectedObjective();
 
         // 오버레이 맵도 새로고침
         OverlayMiniMapService.Instance.RefreshMap();
@@ -3090,6 +3159,10 @@ public partial class MapPage : UserControl
     {
         // UI 요소가 아직 초기화되지 않았으면 스킵
         if (QuestObjectivesList == null) return;
+
+        var hasSections = QuestDbService.Instance.HasLoyaltySections;
+        _sectionFilter.Update(
+            hasSections, AppliedSections, _questMarkerManager?.UnfinishedQuestsBySection, _loc.CurrentLanguage);
 
         // 현재 맵의 목표들과 다른 맵의 목표들을 구분하여 표시
         var viewModels = new List<QuestObjectiveViewModel>();
@@ -3124,31 +3197,22 @@ public partial class MapPage : UserControl
                         // 목표 인덱스 및 완료 상태 설정
                         taskObj.ObjectiveIndex = GetObjectiveIndex(task, taskObj.Description);
                         taskObj.IsCompleted = _progressService.IsObjectiveCompletedById(taskObj.ObjectiveId);
+                        taskObj.Section = task.LoyaltySection;
                         allObjectivesForDrawer.Add(taskObj);
                     }
                 }
             }
         }
 
-        // 중복 제거 후 정렬 (현재 맵 목표 먼저, 그다음 다른 맵 목표)
+        // 중복 제거 후 정렬
         var uniqueObjectives = allObjectivesForDrawer
             .GroupBy(o => o.ObjectiveId)
             .Select(g => g.First())
             .ToList();
 
-        // 현재 맵에 있는 목표 먼저, 그 다음 다른 맵 목표 (퀘스트명으로 정렬)
-        var sortedObjectives = uniqueObjectives
-            .OrderBy(obj =>
-            {
-                var isOnCurrentMap = obj.Locations.Any(loc =>
-                    loc.MapNormalizedName?.Equals(_currentMapKey, StringComparison.OrdinalIgnoreCase) == true ||
-                    loc.MapName?.Equals(_currentMapKey, StringComparison.OrdinalIgnoreCase) == true);
-                return isOnCurrentMap ? 0 : 1;
-            })
-            .ThenBy(obj => obj.TaskName)
-            .ToList();
+        var currentMap = string.IsNullOrEmpty(_currentMapKey) ? null : _trackerService?.GetMapConfig(_currentMapKey);
 
-        foreach (var obj in sortedObjectives)
+        foreach (var obj in MapObjectives.InDrawerOrder(uniqueObjectives, currentMap))
         {
             // 현재 맵에 해당하는 위치의 FloorId로 층 표시 정보 가져오기
             var location = obj.Locations.FirstOrDefault(l =>
@@ -3160,7 +3224,11 @@ public partial class MapPage : UserControl
             viewModels.Add(new QuestObjectiveViewModel(
                 obj, _loc, _progressService,
                 obj.ObjectiveId == _selectedObjective?.ObjectiveId,
-                _currentMapKey, _currentFloorId, floorIndicator));
+                isOnCurrentMap: currentMap == null || MapObjectives.IsOnMap(obj, currentMap),
+                _currentFloorId, floorIndicator,
+                sectionLabel: hasSections
+                    ? LocalizationService.GetLoyaltySectionShortName(_loc.CurrentLanguage, obj.Section)
+                    : null));
         }
 
         // 맵별 진행률 업데이트 (필터 적용 전 전체 목표 기준)
@@ -3170,33 +3238,21 @@ public partial class MapPage : UserControl
         var filteredViewModels = ApplyDrawerFilters(viewModels);
 
         // 그룹화 적용
-        object? itemToScrollTo = null;
+        QuestObjectivesList.ItemsSource = _drawerGroupByQuest
+            ? ApplyQuestGrouping(filteredViewModels, questId => QuestDbService.Instance.GetQuestById(questId)?.WikiPageLink)
+            : filteredViewModels;
+    }
 
-        if (_drawerGroupByQuest)
-        {
-            var groupedItems = ApplyQuestGrouping(filteredViewModels);
-            QuestObjectivesList.ItemsSource = groupedItems;
+    /// <summary>
+    /// Scrolls the drawer to the selected objective, if the list holds it. Only for a refresh that
+    /// the user started: a refresh from the game log must not move the list while they read it.
+    /// </summary>
+    private void ScrollDrawerToSelectedObjective()
+    {
+        if (_selectedObjective == null || QuestObjectivesList == null) return;
 
-            // 선택된 목표 찾기
-            if (_selectedObjective != null)
-            {
-                itemToScrollTo = groupedItems.FirstOrDefault(item =>
-                    item is QuestObjectiveViewModel vm && vm.Objective.ObjectiveId == _selectedObjective.ObjectiveId);
-            }
-        }
-        else
-        {
-            QuestObjectivesList.ItemsSource = filteredViewModels;
-
-            // 선택된 목표 찾기
-            if (_selectedObjective != null)
-            {
-                itemToScrollTo = filteredViewModels.FirstOrDefault(vm =>
-                    vm.Objective.ObjectiveId == _selectedObjective.ObjectiveId);
-            }
-        }
-
-        // 선택된 항목으로 스크롤
+        var itemToScrollTo = QuestObjectivesList.Items.OfType<QuestObjectiveViewModel>()
+            .FirstOrDefault(vm => vm.Objective.ObjectiveId == _selectedObjective.ObjectiveId);
         if (itemToScrollTo != null)
         {
             Dispatcher.BeginInvoke(System.Windows.Threading.DispatcherPriority.Loaded, () =>
@@ -3244,28 +3300,30 @@ public partial class MapPage : UserControl
     }
 
     /// <summary>
-    /// 퀘스트별로 목표를 그룹화하여 표시합니다.
+    /// 퀘스트별로 목표를 그룹화하여 표시합니다. 섹션 순서가 먼저이고, 그 안에서 퀘스트명 순서입니다.
     /// </summary>
-    private List<object> ApplyQuestGrouping(List<QuestObjectiveViewModel> viewModels)
+    internal static List<object> ApplyQuestGrouping(
+        List<QuestObjectiveViewModel> viewModels, Func<string, string?> wikiPageLinkOf)
     {
         var result = new List<object>();
         var groupedByQuest = viewModels.GroupBy(vm => vm.Objective.TaskNormalizedName);
 
-        foreach (var group in groupedByQuest.OrderBy(g => g.First().QuestName))
+        foreach (var group in groupedByQuest
+                     .OrderBy(g => LoyaltySections.Rank(g.First().Objective.Section))
+                     .ThenBy(g => g.First().QuestName))
         {
             // 퀘스트 헤더 추가
             var firstObj = group.First();
             var completedCount = group.Count(vm => vm.IsChecked);
             var totalCount = group.Count();
-            // DB에서 WikiPageLink 가져오기
-            var quest = QuestDbService.Instance.GetQuestById(firstObj.Objective.QuestId);
             result.Add(new QuestGroupHeader
             {
                 QuestName = firstObj.QuestName,
                 QuestId = firstObj.Objective.QuestId,
                 Progress = $"{completedCount}/{totalCount}",
                 IsFullyCompleted = completedCount == totalCount,
-                WikiLink = quest?.WikiPageLink
+                WikiLink = wikiPageLinkOf(firstObj.Objective.QuestId),
+                SectionLabel = firstObj.SectionLabel
             });
 
             // 해당 퀘스트의 목표들 추가 (그룹화 플래그 설정)
@@ -3359,6 +3417,7 @@ public partial class MapPage : UserControl
             if (QuestDrawerPanel?.Visibility == Visibility.Visible)
             {
                 RefreshQuestDrawer();
+                ScrollDrawerToSelectedObjective();
             }
         }
     }
@@ -3374,6 +3433,7 @@ public partial class MapPage : UserControl
             if (QuestDrawerPanel?.Visibility == Visibility.Visible)
             {
                 RefreshQuestDrawer();
+                ScrollDrawerToSelectedObjective();
             }
         }
     }
@@ -3387,6 +3447,7 @@ public partial class MapPage : UserControl
         if (QuestDrawerPanel?.Visibility == Visibility.Visible)
         {
             RefreshQuestDrawer();
+            ScrollDrawerToSelectedObjective();
         }
     }
 
@@ -3399,6 +3460,7 @@ public partial class MapPage : UserControl
         if (QuestDrawerPanel?.Visibility == Visibility.Visible)
         {
             RefreshQuestDrawer();
+            ScrollDrawerToSelectedObjective();
         }
     }
 
@@ -3545,28 +3607,20 @@ public class QuestObjectiveViewModel
     public Brush? FloorBrush { get; }
     public Visibility FloorBadgeVisibility { get; }
 
-    public QuestObjectiveViewModel(TaskObjectiveWithLocation objective, LocalizationService loc, bool isSelected = false)
-        : this(objective, loc, null, isSelected, null, null, null)
-    {
-    }
+    /// <summary>The short name of the quest's section, or null when the data has no sections.</summary>
+    public string? SectionLabel { get; }
 
-    public QuestObjectiveViewModel(TaskObjectiveWithLocation objective, LocalizationService loc, QuestProgressService? progressService, bool isSelected = false)
-        : this(objective, loc, progressService, isSelected, null, null, null)
+    public QuestObjectiveViewModel(
+        TaskObjectiveWithLocation objective,
+        LocalizationService loc,
+        QuestProgressService? progressService,
+        bool isSelected,
+        bool isOnCurrentMap,
+        string? currentFloorId,
+        (string arrow, string floorText, Color color)? floorIndicator,
+        string? sectionLabel)
     {
-    }
-
-    public QuestObjectiveViewModel(TaskObjectiveWithLocation objective, LocalizationService loc, QuestProgressService? progressService, bool isSelected, string? currentMapKey)
-        : this(objective, loc, progressService, isSelected, currentMapKey, null, null)
-    {
-    }
-
-    public QuestObjectiveViewModel(TaskObjectiveWithLocation objective, LocalizationService loc, QuestProgressService? progressService, bool isSelected, string? currentMapKey, string? currentFloorId)
-        : this(objective, loc, progressService, isSelected, currentMapKey, currentFloorId, null)
-    {
-    }
-
-    public QuestObjectiveViewModel(TaskObjectiveWithLocation objective, LocalizationService loc, QuestProgressService? progressService, bool isSelected, string? currentMapKey, string? currentFloorId, (string arrow, string floorText, Color color)? floorIndicator)
-    {
+        SectionLabel = sectionLabel;
         Objective = objective;
         IsSelected = isSelected;
         ObjectiveId = objective.ObjectiveId;
@@ -3601,30 +3655,17 @@ public class QuestObjectiveViewModel
         SelectionBorderBrush = isSelected ? new SolidColorBrush(Color.FromRgb(255, 215, 0)) : Brushes.Transparent;
         SelectionBorderThickness = isSelected ? new Thickness(1.5) : new Thickness(0);
 
-        // 현재 맵에 있는 목표인지 확인 (공백/하이픈 차이 무시)
-        if (!string.IsNullOrEmpty(currentMapKey))
+        IsOnCurrentMap = isOnCurrentMap;
+        if (!isOnCurrentMap && objective.Locations.Count > 0)
         {
-            IsOnCurrentMap = objective.Locations.Any(loc =>
-                MatchesMapKey(loc.MapName, currentMapKey) ||
-                MatchesMapKey(loc.MapNormalizedName, currentMapKey));
-
-            if (!IsOnCurrentMap && objective.Locations.Count > 0)
-            {
-                // 다른 맵 이름 표시
-                var otherLocation = objective.Locations.FirstOrDefault();
-                OtherMapName = otherLocation?.MapName ?? "Other Map";
-                OtherMapBadgeVisibility = Visibility.Visible;
-                IsEnabled = false;
-            }
-            else
-            {
-                OtherMapBadgeVisibility = Visibility.Collapsed;
-                IsEnabled = true;
-            }
+            // 다른 맵 이름 표시
+            var otherLocation = objective.Locations.FirstOrDefault();
+            OtherMapName = otherLocation?.MapName ?? "Other Map";
+            OtherMapBadgeVisibility = Visibility.Visible;
+            IsEnabled = false;
         }
         else
         {
-            IsOnCurrentMap = true;
             OtherMapBadgeVisibility = Visibility.Collapsed;
             IsEnabled = true;
         }
@@ -3713,20 +3754,6 @@ public class QuestObjectiveViewModel
         "findItem" => "Find",
         _ => type
     };
-
-    /// <summary>
-    /// 맵 이름 비교 (공백, 하이픈, 대소문자 차이 무시)
-    /// </summary>
-    private static bool MatchesMapKey(string? mapName, string mapKey)
-    {
-        if (string.IsNullOrEmpty(mapName) || string.IsNullOrEmpty(mapKey))
-            return false;
-
-        // 공백, 하이픈 제거 후 소문자로 비교
-        var normalizedMapName = mapName.Replace(" ", "").Replace("-", "").ToLowerInvariant();
-        var normalizedMapKey = mapKey.Replace(" ", "").Replace("-", "").ToLowerInvariant();
-        return normalizedMapName == normalizedMapKey;
-    }
 }
 
 /// <summary>
@@ -3748,6 +3775,9 @@ public class QuestGroupHeader
     /// Wiki 링크 (DB의 WikiPageLink 사용)
     /// </summary>
     public string? WikiLink { get; set; }
+
+    /// <summary>The short name of the quest's section, or null when the data has no sections.</summary>
+    public string? SectionLabel { get; set; }
 
     public bool HasWikiLink => !string.IsNullOrEmpty(WikiLink);
 }

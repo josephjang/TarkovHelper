@@ -8,6 +8,47 @@
              mc:Ignorable="d"
              d:DesignHeight="800" d:DesignWidth="1200"
              Background="{StaticResource BackgroundDarkBrush}">
+    <UserControl.Resources>
+        <!-- Section chip of the quest drawer. Any number can be selected. A selected chip has the
+             accent color as border and as a light fill; a chip without quests is dimmed but still
+             works, because the selection holds for every map. -->
+        <Style x:Key="SectionChipStyle" TargetType="ToggleButton">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="BorderBrush" Value="{StaticResource BackgroundPressedBrush}"/>
+            <Setter Property="Margin" Value="0,0,4,4"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ToggleButton">
+                        <Border x:Name="ChipBorder" Background="Transparent" CornerRadius="10"
+                                BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1">
+                            <Grid>
+                                <Border x:Name="ChipFill" CornerRadius="9" Opacity="0"
+                                        Background="{StaticResource AccentBrush}"/>
+                                <ContentPresenter x:Name="ChipContent" Margin="8,2"
+                                                  HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <DataTrigger Binding="{Binding IsEmpty}" Value="True">
+                                <Setter TargetName="ChipContent" Property="Opacity" Value="0.5"/>
+                            </DataTrigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="ChipFill" Property="Opacity" Value="0.12"/>
+                                <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsChecked" Value="True">
+                                <Setter TargetName="ChipFill" Property="Opacity" Value="0.3"/>
+                                <Setter TargetName="ChipContent" Property="Opacity" Value="1"/>
+                                <Setter Property="BorderBrush" Value="{StaticResource AccentBrush}"/>
+                                <Setter Property="FontWeight" Value="SemiBold"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
     <Grid>
         <Grid.RowDefinitions>
             <!-- 컨트롤 영역 -->
@@ -132,6 +173,7 @@
                 <Grid>
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto"/>
+                        <RowDefinition Height="Auto"/>
                         <RowDefinition Height="*"/>
                     </Grid.RowDefinitions>
 
@@ -218,13 +260,82 @@
                                     </CheckBox>
                                 </WrapPanel>
                             </Grid>
+                            <!-- Section chips (DataContext: MapSectionFilter) -->
+                            <StackPanel x:Name="SectionFilterPanel" Margin="0,2,0,0"
+                                        Visibility="{Binding IsAvailable, Converter={StaticResource BoolToVisibilityConverter}}">
+                                <ItemsControl ItemsSource="{Binding Chips}" Focusable="False">
+                                    <ItemsControl.ItemsPanel>
+                                        <ItemsPanelTemplate>
+                                            <WrapPanel/>
+                                        </ItemsPanelTemplate>
+                                    </ItemsControl.ItemsPanel>
+                                    <ItemsControl.ItemTemplate>
+                                        <DataTemplate>
+                                            <ToggleButton Style="{StaticResource SectionChipStyle}"
+                                                          IsChecked="{Binding IsSelected, Mode=OneWay}"
+                                                          Checked="SectionChip_Toggled"
+                                                          Unchecked="SectionChip_Toggled"
+                                                          AutomationProperties.AutomationId="{Binding AutomationId}"
+                                                          AutomationProperties.Name="{Binding AccessibleName}">
+                                                <TextBlock FontSize="12" Foreground="{StaticResource TextPrimaryBrush}"><Run Text="{Binding Label, Mode=OneWay}"/> <Run
+                                                    Text="{Binding Count, Mode=OneWay}" FontWeight="SemiBold"/></TextBlock>
+                                            </ToggleButton>
+                                        </DataTemplate>
+                                    </ItemsControl.ItemTemplate>
+                                </ItemsControl>
+                                <TextBlock x:Name="TxtSectionSelectionNote" Text="{Binding SelectionNote}"
+                                           FontSize="11" TextWrapping="Wrap"
+                                           Foreground="{StaticResource TextSecondaryBrush}"
+                                           Visibility="{Binding HasSelection, Converter={StaticResource BoolToVisibilityConverter}}"/>
+                            </StackPanel>
+                        </StackPanel>
+                    </Border>
+
+                    <!-- Hint: the selected sections have no markers left on this map (DataContext: MapSectionFilter) -->
+                    <Border x:Name="SectionHintPanel" Grid.Row="1" Margin="12,12,12,0" Padding="10"
+                            CornerRadius="4" BorderThickness="1" BorderBrush="{StaticResource AccentBrush}"
+                            Visibility="{Binding ShowsHint, Converter={StaticResource BoolToVisibilityConverter}}">
+                        <StackPanel>
+                            <TextBlock x:Name="TxtSectionHint" Text="{Binding Hint}" FontSize="13"
+                                       Foreground="{StaticResource TextPrimaryBrush}" TextWrapping="Wrap"/>
+                            <ItemsControl ItemsSource="{Binding Offers}" Focusable="False">
+                                <ItemsControl.ItemsPanel>
+                                    <ItemsPanelTemplate>
+                                        <WrapPanel/>
+                                    </ItemsPanelTemplate>
+                                </ItemsControl.ItemsPanel>
+                                <ItemsControl.ItemTemplate>
+                                    <DataTemplate>
+                                        <Button Click="SectionOffer_Click" Margin="0,8,8,0" Padding="8,4"
+                                                BorderBrush="{StaticResource AccentBrush}"
+                                                AutomationProperties.AutomationId="{Binding AutomationId}"
+                                                AutomationProperties.Name="{Binding Text}">
+                                            <TextBlock Text="{Binding Text}" FontSize="13" TextWrapping="Wrap"/>
+                                        </Button>
+                                    </DataTemplate>
+                                </ItemsControl.ItemTemplate>
+                            </ItemsControl>
                         </StackPanel>
                     </Border>
 
                     <!-- 퀘스트 목록 -->
-                    <ScrollViewer Grid.Row="1" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer x:Name="QuestObjectivesScroll" Grid.Row="2" VerticalScrollBarVisibility="Auto">
                         <ItemsControl x:Name="QuestObjectivesList" Margin="12">
                             <ItemsControl.Resources>
+                                <!-- The section of a quest, before its name. Nothing for a null label:
+                                     the data has no sections. -->
+                                <DataTemplate x:Key="SectionLabelTemplate">
+                                    <Border x:Name="SectionLabel" Background="{StaticResource BorderBrush}"
+                                            CornerRadius="3" Padding="5,2" Margin="0,0,8,0" VerticalAlignment="Center">
+                                        <TextBlock Text="{Binding}" FontSize="11" FontWeight="SemiBold"
+                                                   Foreground="{StaticResource TextPrimaryBrush}"/>
+                                    </Border>
+                                    <DataTemplate.Triggers>
+                                        <DataTrigger Binding="{Binding}" Value="{x:Null}">
+                                            <Setter TargetName="SectionLabel" Property="Visibility" Value="Collapsed"/>
+                                        </DataTrigger>
+                                    </DataTemplate.Triggers>
+                                </DataTemplate>
                                 <!-- 퀘스트 그룹 헤더 템플릿 -->
                                 <DataTemplate x:Key="QuestGroupHeaderTemplate">
                                     <Border Background="{StaticResource BackgroundMediumBrush}"
@@ -233,17 +344,20 @@
                                             BorderBrush="{Binding HeaderBrush}" BorderThickness="0,0,0,2">
                                         <Grid>
                                             <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="Auto"/>
                                                 <ColumnDefinition Width="*"/>
                                                 <ColumnDefinition Width="Auto"/>
                                                 <ColumnDefinition Width="Auto"/>
                                             </Grid.ColumnDefinitions>
-                                            <TextBlock Text="{Binding QuestName}"
+                                            <ContentPresenter Content="{Binding SectionLabel}"
+                                                              ContentTemplate="{StaticResource SectionLabelTemplate}"/>
+                                            <TextBlock Grid.Column="1" Text="{Binding QuestName}"
                                                        FontSize="17" FontWeight="Bold"
                                                        Foreground="{Binding HeaderBrush}"
                                                        TextDecorations="{Binding TextDecoration}"
                                                        TextWrapping="Wrap" TextTrimming="CharacterEllipsis"/>
                                             <!-- Wiki 링크 버튼 -->
-                                            <Button Grid.Column="1" Content="Wiki"
+                                            <Button Grid.Column="2" Content="Wiki"
                                                     Click="WikiLinkButton_Click"
                                                     Tag="{Binding WikiLink}"
                                                     Visibility="{Binding HasWikiLink, Converter={StaticResource BoolToVisibilityConverter}}"
@@ -278,7 +392,7 @@
                                                     </Style>
                                                 </Button.Style>
                                             </Button>
-                                            <Border Grid.Column="2" Background="{Binding HeaderBrush}"
+                                            <Border Grid.Column="3" Background="{Binding HeaderBrush}"
                                                     CornerRadius="10" Padding="8,2" Margin="8,0,0,0"
                                                     VerticalAlignment="Center">
                                                 <TextBlock Text="{Binding Progress}"
@@ -326,12 +440,15 @@
 
                                             <StackPanel Grid.Column="1">
                                                 <!-- 퀘스트 이름 (그룹화 시 숨김) -->
-                                                <TextBlock Text="{Binding QuestName}"
-                                                           FontSize="14" FontWeight="SemiBold"
-                                                           Foreground="{StaticResource AccentBrush}"
-                                                           TextWrapping="Wrap" Margin="0,0,0,4"
-                                                           TextDecorations="{Binding TextDecoration}"
-                                                           Visibility="{Binding QuestNameVisibility}"/>
+                                                <DockPanel Margin="0,0,0,4" Visibility="{Binding QuestNameVisibility}">
+                                                    <ContentPresenter Content="{Binding SectionLabel}"
+                                                                      ContentTemplate="{StaticResource SectionLabelTemplate}"/>
+                                                    <TextBlock Text="{Binding QuestName}"
+                                                               FontSize="14" FontWeight="SemiBold"
+                                                               Foreground="{StaticResource AccentBrush}"
+                                                               TextWrapping="Wrap"
+                                                               TextDecorations="{Binding TextDecoration}"/>
+                                                </DockPanel>
                                                 <!-- 목표 타입 배지 + 층 배지 + 다른 맵 배지 -->
                                                 <StackPanel Orientation="Horizontal" Margin="0,0,0,4">
                                                     <Border Background="{Binding TypeBrush}"
