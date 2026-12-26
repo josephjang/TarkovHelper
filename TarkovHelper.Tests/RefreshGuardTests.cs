@@ -437,7 +437,7 @@ public sealed class RefreshGuardTests
             StubHttp(service, request =>
             {
                 requested.Add(request.RequestUri!.AbsolutePath);
-                return new HttpResponseMessage(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(new byte[] { 1 }) };
+                return OkAnswer(request.RequestUri.AbsolutePath.EndsWith(".jpg") ? JpegStart : WebpStart);
             });
             var items = new (string, string?)[]
             {
@@ -459,6 +459,77 @@ public sealed class RefreshGuardTests
             DeleteDirectory(basePath);
         }
     }
+
+    private const string JpegStart = "FFD8FFE0";
+    private const string WebpStart = "524946460000000057454250";
+
+    [Theory]
+    [InlineData("89504E470D0A1A0A")]
+    [InlineData(JpegStart)]
+    [InlineData("474946383961")]
+    [InlineData(WebpStart)]
+    public async Task Every_picture_format_the_servers_use_is_stored(string body)
+    {
+        var (result, _, files) = await DownloadOneIconAsync(body);
+
+        Assert.Equal((1, 0), (result.Downloaded, result.Failed));
+        Assert.Equal(new[] { "item.png" }, files);
+    }
+
+    [Theory]
+    [InlineData("3C68746D6C3E636865636B696E6720796F75722062726F777365723C2F68746D6C3E")] // An HTML page.
+    [InlineData("524946460000000057415645")] // RIFF, but a sound file.
+    [InlineData("52494646")]
+    [InlineData("")]
+    public async Task An_answer_that_is_not_a_picture_leaves_no_file_and_counts_as_failed(string body)
+    {
+        // An icon that exists is never fetched again, so a stored web page would stay for good.
+        var (result, error, files) = await DownloadOneIconAsync(body);
+
+        Assert.Equal((0, 1), (result.Downloaded, result.Failed));
+        Assert.Equal("the answer is not a picture", error);
+        Assert.Empty(files);
+    }
+
+    [Theory]
+    [InlineData("item.png.tmp")] // The write itself fails.
+    [InlineData("item.png")] // The write succeeds and the move to the final name fails.
+    public async Task A_write_that_fails_leaves_no_file(string blockedName)
+    {
+        // A directory of the same name makes the operation fail.
+        var (result, _, files) = await DownloadOneIconAsync(WebpStart, blockedName);
+
+        Assert.Equal((0, 1), (result.Downloaded, result.Failed));
+        Assert.Empty(files);
+    }
+
+    /// <summary>Downloads one icon from a server that answers 200 with the given bytes.</summary>
+    private static async Task<(IconDownloadResult Result, string? Error, string?[] Files)> DownloadOneIconAsync(
+        string body, string? blockedName = null)
+    {
+        var basePath = Path.Combine(Path.GetTempPath(), "icon-download-" + Guid.NewGuid().ToString("N"));
+        try
+        {
+            using var service = new WikiCacheService(basePath);
+            StubHttp(service, _ => OkAnswer(body));
+            var iconDir = Path.Combine(basePath, "icons");
+            if (blockedName != null)
+                Directory.CreateDirectory(Path.Combine(iconDir, blockedName));
+
+            var result = await service.DownloadIconsAsync(
+                new (string, string?)[] { ("item", "https://assets.tarkov.dev/item.webp") });
+
+            var error = service.GetAndClearFailedDownloads().GetValueOrDefault("item").Error;
+            return (result, error, Directory.GetFiles(iconDir).Select(Path.GetFileName).ToArray());
+        }
+        finally
+        {
+            DeleteDirectory(basePath);
+        }
+    }
+
+    private static HttpResponseMessage OkAnswer(string body) =>
+        new(System.Net.HttpStatusCode.OK) { Content = new ByteArrayContent(Convert.FromHexString(body)) };
 
     private static void StubHttp(WikiCacheService service, Func<HttpRequestMessage, HttpResponseMessage> answer)
     {
