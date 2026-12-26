@@ -166,9 +166,9 @@ public partial class LocalizationService
 
     public string HeaderProfileTooltip => CurrentLanguage switch
     {
-        AppLanguage.KO => "플레이어 프로필 — 레벨, 스캐브 평판, DSP, 에디션, 프레스티지, 충성도",
-        AppLanguage.JA => "プレイヤープロフィール — レベル、スカーヴ評判、DSP、エディション、プレステージ、ロイヤルティ",
-        _ => "Player profile — level, Scav Rep, DSP, edition, prestige, loyalty"
+        AppLanguage.KO => "플레이어 프로필 — 레벨, 스캐브 평판, 에디션, 프레스티지, 충성도",
+        AppLanguage.JA => "プレイヤープロフィール — レベル、スカーヴ評判、エディション、プレステージ、ロイヤルティ",
+        _ => "Player profile — level, Scav Rep, edition, prestige, loyalty"
     };
 
     /// <summary>Concise UIA name for the profile chip (the tooltip is too verbose for a Name).</summary>

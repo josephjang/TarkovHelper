@@ -644,6 +644,7 @@ public partial class MainWindow : Window
             // here rather than in Window_Loaded beside the other Update*UI calls: at that point
             // QuestDbService has nothing loaded and the roster would be empty.
             BuildLoyaltyGroup();
+            UpdateDspGroupVisibility();
 
             // Show tab area with Quests selected
             TxtWelcome.Visibility = Visibility.Collapsed;
@@ -1243,6 +1244,18 @@ public partial class MainWindow : Window
     }
 
     /// <summary>
+    /// Shows the DSP selector only when a loaded quest has a decode count. Without such a quest
+    /// the value changes nothing, and the button tooltips name quests the player cannot find. The
+    /// stored value stays, so it applies again when a publish brings such a quest back.
+    /// </summary>
+    private void UpdateDspGroupVisibility()
+    {
+        DspGroup.Visibility = QuestProgressService.Instance.HasDecodeCountQuest
+            ? Visibility.Visible
+            : Visibility.Collapsed;
+    }
+
+    /// <summary>
     /// Handle DSP Decode button click
     /// </summary>
     private void BtnDsp_Click(object sender, RoutedEventArgs e)
@@ -1418,7 +1431,8 @@ public partial class MainWindow : Window
 
     /// <summary>
     /// Republish a data publish's quest rows to the services that hold a task set, then rebuild
-    /// the loyalty inputs from them. Both are owned here because
+    /// the loyalty inputs and show or hide the DSP selector from them. The republish is owned
+    /// here because
     /// <see cref="QuestProgressService"/> and <see cref="QuestGraphService"/> are the only two
     /// caches that do NOT reload themselves on a publish: they are handed their tasks, and
     /// without this a background publish would leave every quest surface (which all render
@@ -1458,6 +1472,7 @@ public partial class MainWindow : Window
             }
 
             BuildLoyaltyGroup();
+            UpdateDspGroupVisibility();
         });
     }
 

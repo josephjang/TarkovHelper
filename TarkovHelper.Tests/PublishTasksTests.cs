@@ -113,6 +113,37 @@ public sealed class PublishTasksTests
     }
 
     /// <summary>
+    /// The profile drawer shows its DSP selector from this answer, so it follows each publish: a
+    /// data set without a decode count hides the selector, and one that brings a quest back shows
+    /// it. A count of 0 is a requirement too, because the gate compares for equality.
+    /// </summary>
+    [Theory]
+    [InlineData(0)]
+    [InlineData(3)]
+    public void The_decode_count_answer_follows_each_publish(int decodeCount)
+    {
+        var plain = Quest("id-debut", "debut");
+        var gated = Quest("id-software", "make-amends-software");
+        gated.RequiredDecodeCount = decodeCount;
+        var service = ProgressServiceHarness.Create(
+            new ProgressStoreFake(),
+            ProgressSnapshot.From(
+                Profile, 1, new Dictionary<string, QuestStatus>(), new Dictionary<string, bool>()),
+            plain);
+
+        Assert.False(service.HasDecodeCountQuest);
+
+        service.PublishTasks(new List<TarkovTask> { plain, gated });
+        Assert.True(service.HasDecodeCountQuest);
+
+        service.PublishTasks(new List<TarkovTask> { plain });
+        Assert.False(service.HasDecodeCountQuest);
+
+        service.PublishTasks(new List<TarkovTask>());
+        Assert.False(service.HasDecodeCountQuest);
+    }
+
+    /// <summary>
     /// The graph half of the same republish: re-initializing with a list whose Kappa flags differ
     /// moves the denominator, which is what makes a publish that adds or removes a Kappa flag
     /// visible in-session. Without the republish this number stays on the previous publish while

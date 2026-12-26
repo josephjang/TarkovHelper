@@ -456,7 +456,7 @@
                         <Button x:Name="BtnProfile" MinHeight="30" Padding="9,4"
                                 Margin="0,0,12,0" Click="BtnProfile_Click"
                                 AutomationProperties.Name="Player profile"
-                                ToolTip="Player profile — level, Scav Rep, DSP, edition, prestige">
+                                ToolTip="Player profile — level, Scav Rep, edition, prestige">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock Text="&#xE77B;" FontFamily="{StaticResource IconFont}"
                                            FontSize="{DynamicResource FontSizeXSmall}"
@@ -609,7 +609,7 @@
                  ProfileDrawerFitTests measures both halves of that. -->
             <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
                 <StackPanel Margin="16,12">
-                    <!-- A WrapPanel, not a StackPanel: at the 600px minimum window these five groups are
+                    <!-- A WrapPanel, not a StackPanel: at the 600px minimum window these groups can be
                          wider than the drawer, and a horizontal StackPanel centres them and clips both
                          ends, so the level stepper leaves the screen entirely. Wrapping matches the
                          loyalty row below and costs nothing at the widths that already fit. -->
@@ -674,10 +674,14 @@
                             </StackPanel>
                         </Border>
 
-                        <!-- DSP Decode Count Control -->
-                        <Border Background="{StaticResource BackgroundMediumBrush}"
+                        <!-- DSP Decode Count Control. Collapsed until UpdateDspGroupVisibility
+                             finds a loaded quest with a decode count: without one the value
+                             changes nothing. -->
+                        <Border x:Name="DspGroup"
+                                Background="{StaticResource BackgroundMediumBrush}"
                                 CornerRadius="4" Padding="8,6" Margin="0,0,16,8"
-                                VerticalAlignment="Center">
+                                VerticalAlignment="Center"
+                                Visibility="Collapsed">
                             <StackPanel Orientation="Horizontal">
                                 <TextBlock x:Name="TxtDspLabel" Text="DSP" FontSize="{DynamicResource FontSizeXSmall}" FontWeight="SemiBold"
                                            Foreground="{StaticResource TextSecondaryBrush}"
