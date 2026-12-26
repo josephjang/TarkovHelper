@@ -176,9 +176,9 @@ guard reports.
 - R10: `tools/DataDiff` also reports what the 1.1 report could not show. It
   lists the old and the new value of each changed location, prestige level,
   faction, decode count, name and game id. It lists the changed required items
-  of each quest, and each map position that moved, stayed on a new text or was
-  lost. The publish PR gives the findings of the report between the 1.1.0
-  database and the candidate.
+  of each quest. It lists each map position that moved, stayed on a new text,
+  is on another map or was lost. The publish PR gives the findings of the report
+  between the 1.1.0 database and the candidate.
 - R11: The build starts from empty caches, so every input has the date of the
   build. One archive outside the build output of the editor keeps these inputs.
   They are the wiki page cache, the task and item caches, and the raw responses
@@ -274,21 +274,25 @@ guard reports.
   pictures of them. Those three files are added by hand in the publish commit.
   The picture link of one item with a game record, the Scourge version of the FN
   P90, answers 404. Its file is the picture of the same weapon as a preset, also
-  added by hand. The guard stops a run on a dead link, and the message names the
-  file to add.
+  added by hand. The guard stops a run on a dead link, and also when the answer
+  is not a picture. The message names the file to add. When more than ten files
+  are missing, the message names ten and the run log lists all of them.
 - **D8: A map position follows the text of its objective.** The refresh
-  compares the old and the new objectives of one quest, and applies four rules
+  compares the old and the new objectives of one quest, and applies these rules
   in order.
   - An objective with the same text takes the position with it, also when its
     place in the list changed. The comparison ignores case and extra spaces.
   - A text that occurs more than once in either list identifies no single
     objective. Such an objective keeps its position only when the text at its
     place is the same.
+  - A place that several old objectives share identifies none of them. Only
+    their text can keep such a position.
   - An objective with new text keeps the position of its place, unless another
     objective took that position by its text.
   - A position is dropped when the map of the objective changed. The map is the
     `MapName` of the objective, or the `Location` of the quest when that is
-    empty. All remaining positions are dropped.
+    empty. Two names of one map, such as Lab and The Lab, count as one map. All
+    remaining positions are dropped.
 
   On the trial data, 347 of 440 positions stay and 17 move with their text.
   Another 58 stay on an objective with new wording, and 18 are dropped. A person
@@ -324,9 +328,12 @@ guard reports.
   renamed Ammo boxes to Ammo packs, moved 33 items from Valuables to Tarko
   figurines, and renamed BattlePass documents. The app gets the first two new
   names in its category groups and keeps the old ones. BattlePass documents
-  never had a group. A table of old names in the pipeline was rejected, because
-  it would grow with each change of the wiki. A released build shows Tarko
-  figurines as its own group in the item filter until its next update.
+  never had a group. The app also did not know the category Currency, which now
+  belongs to the group Money. A test fails for each published category without a
+  group, unless the test names it as left out on purpose. A table of old names
+  in the pipeline was rejected, because it would grow with each change of the
+  wiki. A released build shows Tarko figurines as its own group in the item
+  filter until its next update.
 - **D12: The review tool grows with this change.** The report of
   `tools/DataDiff` gives counts for some fields and nothing for required items.
   On the trial data, 33 staying quests have other required items than before. A
