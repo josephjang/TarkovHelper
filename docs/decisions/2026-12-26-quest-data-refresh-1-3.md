@@ -4,11 +4,13 @@
 
 The published game database is db_version 1.1.0. It describes the quests of
 game patch 1.1, and the game is now at 1.3.5.1. This change rebuilds the
-database from the same two sources with the existing refresh pipeline, and
-publishes it as 1.3.0. The quest set, the prerequisites, the minimum levels and
-the Kappa set then match the game data again. The rules of the pipeline, the
-data sources and the data format stay as they are. The tests that pin facts of
-the 1.1 publish change to the facts of this publish.
+database from the same two sources with the refresh pipeline of TarkovDBEditor,
+and publishes it as 1.3.0. The quest set, the prerequisites, the minimum
+levels, the faction limits and the Kappa set then match the game data again. A
+trial run on 2026-12-26 showed that the pipeline loses three things today: the
+prestige requirements, the icons of new items, and the link between a map
+position and its objective. This change repairs those three first. The data
+sources and the data format stay as they are.
 
 ## Problem
 
@@ -40,13 +42,16 @@ published database with the two sources shows these differences.
   container. The JSON API flags 11: Postman Pat - Part 1 and Part 2 lost the
   flag. The pipeline builds the prerequisites of Collector from the flags, so
   the app lists two quests too many for Collector.
-- **Three more rules differ on quests that stay.** Consolation Prize has a
+- **Thirty-two quests of one faction show to both.** The game data now limits
+  them to BEAR or to USEC, 16 each. Examples are Corporate Perks (BEAR) and The
+  Secret to Productivity (USEC). The app holds no faction for them, so a player
+  sees 16 quests that their character can never accept. The wiki states the
+  same limit on 30 of the 32 pages.
+- **Two more rules differ on quests that stay.** Consolation Prize has a
   minimum level of 46 in the game data and none in the app. Professional
-  Fitness - Part 1 requires the new quest Arena Business. Building Foundations
-  no longer requires Inevitable Response.
-- **The objective text has an unknown age.** The wiki edited the page of every
-  one of the 453 compared quests after the last publish. The differences in
-  objective text and required items are known only after the build.
+  Fitness - Part 1 requires the new quest Arena Business.
+- **Objectives are out of date.** The list of objectives differs in number,
+  order or text on 138 of the quests. 156 items of the game are missing.
 
 The data reaches a user through the data channel. The app reads
 `data/v1/manifest.json` and downloads the database when the version token
@@ -62,19 +67,40 @@ game record. One exception imports a page on the wiki's word alone: the page
 carries the wiki's "must be playing in the seasonal mode" requirement line.
 `feature-quest-data-1-1-refresh.md` records why each source alone is wrong.
 
+A trial run of the pipeline on 2026-12-26, on a copy of the published database,
+completed in one minute and passed every guard. It produced 465 quests: 488,
+less the 34 removals, plus the 11 additions. It also showed three losses that no
+guard reports.
+
+- **The prestige requirement disappears.** New Beginning (Prestige 2), (Prestige
+  3) and (Prestige 4) require prestige level 1, 2 and 3. The pipeline reads the
+  level from a sentence on the wiki page, and the wiki has deleted that sentence.
+  The app would then offer the three quests to every player.
+- **New items get no icon.** The image server of the wiki now answers every
+  automated request with a browser challenge (HTTP 403). All 156 downloads
+  failed. The run still reported success.
+- **Map positions move to the wrong objective.** The editor stores hand-entered
+  map positions with an objective, and the refresh finds the objective again by
+  its place in the list. When the wiki inserts or reorders a line, the position
+  stays at the old place. The map would then show Pyramid Scheme, Chumming and
+  Beneath The Streets objectives at the spot of another objective.
+
 ## Goals
 
-- The quest list, the prerequisites, the minimum levels and the Kappa set of
-  the app match the game data of the build day.
+- The quest list, the prerequisites, the minimum levels, the faction and
+  prestige limits and the Kappa set of the app match the game data of the build
+  day.
+- A map position stays with the objective that it was entered for.
 - A player keeps the recorded progress of every quest that stays.
 - A reviewer sees every added, removed and changed quest before the publish.
 - A later change can rebuild the database from the wiki pages of this build.
 
 ## Non-Goals
 
-- The rules of the pipeline stay as `feature-quest-data-1-1-refresh.md` built
-  them. They are the import rule, the choice between two game records of one
-  page, and the guard thresholds. This change only runs them.
+- The import rule, the choice between two game records of one page, and the
+  guard thresholds stay as `feature-quest-data-1-1-refresh.md` built them.
+- A general guard for silent losses belongs to issue 52 of this repository. This
+  change adds a test for each of the three losses that it repairs.
 - The data sources stay json.tarkov.dev and the wiki (D5).
 - The data format stays 1. The publish keeps every column, so `data/index.json`
   keeps its value.
@@ -86,6 +112,9 @@ carries the wiki's "must be playing in the seasonal mode" requirement line.
   records.
 - Map markers and floor data stay as published. The refresh writes the quest,
   item, trader and hideout tables only.
+- Icons that the repository already has stay as they are, also when the wiki has
+  a newer picture.
+- New map positions for new or changed objectives are later editing work.
 
 ## Requirements
 
@@ -105,7 +134,9 @@ carries the wiki's "must be playing in the seasonal mode" requirement line.
   Collector requires every other flagged quest, and those quests only. On
   2026-12-26 that is 11 flagged quests and 10 prerequisites.
 - R6: Items, traders and hideout data come from the same run as the quests
-  (D1). Every item of the new database has an icon file in the repository.
+  (D1). Every item with a game id has an icon file in the repository. The PR
+  names each item without an icon. In the trial run, 13 of the 156 new items
+  have no game id, and quests use three of those.
 - R7: `data/v1/manifest.json` carries the version `1.3.0` and data format 1.
 - R8: v2026.8.0 and v2026.9.0, the released builds that read the data channel,
   load the new database and show the recorded progress of a quest that stays.
@@ -117,13 +148,22 @@ carries the wiki's "must be playing in the seasonal mode" requirement line.
   `PublishConstraintTests` pin such facts today. Three are counts: 13 Kappa
   quests, 12 prerequisites of Collector and 488 quests. Two more are a seasonal
   quest that the wiki alone supplies, and at least one quest without a game id.
-- R10: The publish PR carries the `tools/DataDiff` report between the 1.1.0
-  database and the candidate, with the refresh log. It also names each
-  objective that loses its map position (`QuestObjectives.LocationPoints`)
-  while its quest stays.
+- R10: The publish PR gives the findings of the `tools/DataDiff` report between
+  the 1.1.0 database and the candidate. It also names each objective that loses
+  its map position while its quest stays, and each position that stayed on an
+  objective with new text.
 - R11: The wiki page cache and the task cache of the build are kept as one
-  archive outside the build output of the editor. The publish PR states where
-  the archive is and its SHA-256 digest.
+  archive outside the build output of the editor. The publish PR states its
+  SHA-256 digest.
+- R12: `Quests.RequiredPrestigeLevel` equals the prestige level that the JSON
+  API requires for the quest. On 2026-12-26 that is level 1, 2 and 3 for New
+  Beginning (Prestige 2), (Prestige 3) and (Prestige 4), and none for the rest.
+- R13: `Quests.Faction` names a side on exactly the quests that the JSON API
+  limits to that side. The five pages that hold a record for each side stay
+  without a faction, as `feature-quest-data-1-1-refresh.md` decided.
+- R14: A map position (`QuestObjectives.LocationPoints` and `OptionalPoints`)
+  follows the text of its objective inside the quest (D8). No objective of the
+  published database shows the position of a different objective.
 
 ## Decisions
 
@@ -164,6 +204,39 @@ carries the wiki's "must be playing in the seasonal mode" requirement line.
   The task file of json.tarkov.dev was built on the day of the check. Revisit
   when a source that reads the game files publishes the data of the current
   patch and continues to do so.
+- **D6: The prestige requirement comes from the JSON API.** The task record
+  names the prestige it requires, and the same file gives the level of that
+  prestige. A new wording for the wiki parser was rejected, because the page no
+  longer states the level at all. A level taken from the page title was rejected,
+  because the title gives the next prestige and not the required one. The wiki
+  parser stays for a seasonal page without a game record, as it does for the
+  other game rules.
+- **D7: The icon of an item with a game record comes from tarkov.dev.** The item
+  file of json.tarkov.dev, which the refresh already reads, links a picture of
+  each item. Its grid picture has the format and the pixel size of the icons
+  that the wiki served before. Ways around the browser challenge of the wiki
+  were rejected, because the challenge says that the site does not want
+  automated downloads. An item without a game record keeps the wiki link, and
+  the run reports it as an item without an icon. A run in which an item with a
+  game record gets no icon fails before it writes the database.
+- **D8: A map position follows the text of its objective.** The refresh compares
+  the old and the new objectives of one quest. An objective with the same text
+  takes the position with it, also when its place in the list changed. An
+  objective with new text keeps the position of its place in two conditions: no
+  other objective took that position, and the two lines do not name different
+  maps. All other positions are dropped. On the trial data, 347 positions stay,
+  18 move with their text, 61 stay on an objective with new wording, and 14 are
+  dropped. A person reads the 61, because a new wording can also be a new task.
+  A position that then belongs to a different task is cleared by hand. A rule
+  that measures how similar two texts are was rejected: it needs a limit, and a
+  wrong limit fails silently. A missing position is better than a wrong one,
+  because the player follows the marker.
+- **D9: A temporary console program runs the refresh steps.** It calls the
+  services behind the menu commands of TarkovDBEditor in the order of the
+  runbook in `feature-quest-data-1-1-refresh.spec.md`. The trial run used it. It
+  stays out of the repository. A permanent command was rejected here, because it
+  would copy the steps that the menu handlers hold today. Revisit when a refresh
+  runs on a schedule.
 
 ## Risks
 
@@ -180,32 +253,25 @@ carries the wiki's "must be playing in the seasonal mode" requirement line.
 - **Make Amends can still exist in the game.** The wiki keeps its pages live.
   If the JSON API is wrong, seven quests that a player can do are absent until
   the next refresh. D3 accepts this, and the recorded progress is kept.
-- **Objective text and required items can differ on many quests.** On 44 of the
-  453 compared quests, the number of published objectives differs from the
-  number in the JSON API. This is only a rough sign of the lists that changed.
-  The part of the report that lists the changed objective lists needs the most
-  review time.
-- **A check mark and a map position follow the position in the list.** The app
-  stores a check mark by the position of its objective. The editor carries the
-  hand-entered map position of an objective with the objective's row, and the
-  position in the list identifies that row. 447 of the 1,433 published
-  objectives have a map position. Where a list changes, a mark or a position
-  can land on another objective. The report lists those quests, and R10 names
-  the lost positions.
+- **A check mark can land on another objective.** The app stores a check mark by
+  the place of its objective in the list. On 138 quests the list differs, so a
+  player who checked single objectives there can see a mark on the wrong line.
+  The completion of the quest is not affected.
+- **Fourteen renamed items lose their inventory count.** The app stores the count
+  under the name of the item. The report lists the 14 names, for example
+  Documents case, which is now Document case.
+- **A player with a faction setting sees fewer quests.** The 32 quests get a
+  faction, and the app marks the quests of the other side as unavailable. A
+  recorded completion stays visible, because the app reads it before the
+  faction.
 - **A new item has no icon in a released build until the next app release.**
-  Icons ship in the release package. An app release follows the publish when
-  the report shows new items.
+  Icons ship in the release package. An app release follows the publish.
 - **Log sync recognises one game record for each quest.** The JSON API has a
   second record for eight published quests: Drip-Out - Part 1 and Part 2,
   Textile - Part 1 and Part 2, Battery Change, The Price of Independence, The
   Huntsman Path - Administrator and The Tarkov Shooter - Part 5. The resolver
   keeps one record by its fixed order of evidence, and the report names each
   page. Events of the other record leave the quest as it is.
-- **How the refresh steps run is open.** The steps are menu commands of
-  TarkovDBEditor, so a person runs them today. A console program can call the
-  services behind the commands in the same order. The repository has no such
-  program, and a full run of one is unconfirmed. The choice between the two
-  ways is open, and the build waits for it.
 - **R8 has no automated check yet.** `LegacySmokeE2ETests` runs a released
   build against a candidate database, and it was written for v2026.7.0. That
   build reads the frozen endpoint, so this publish stays away from it. Whether
