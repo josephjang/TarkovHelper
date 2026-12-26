@@ -3056,6 +3056,10 @@ namespace TarkovDBEditor.Services
                     logBuilder?.AppendLine($"Inserted: {itemStats.Inserted}, Updated: {itemStats.Updated}, Deleted: {itemStats.Deleted}");
                 }
 
+                // Read before the quests are written: an objective that names no map takes its map
+                // from the quest, and the write below replaces the old location.
+                var previousLocations = await LoadQuestLocationsAsync(connection, transaction);
+
                 // Quests 테이블 업데이트
                 if (quests != null && quests.Count > 0)
                 {
@@ -3119,7 +3123,8 @@ namespace TarkovDBEditor.Services
 
                     await CreateQuestObjectivesTableIfNotExistsAsync(connection, transaction);
                     await RegisterQuestObjectivesSchemaAsync(connection, transaction);
-                    var objStats = await UpsertQuestObjectivesAsync(connection, transaction, questObjectives, logBuilder, progress);
+                    var objStats = await UpsertQuestObjectivesAsync(
+                        connection, transaction, questObjectives, previousLocations, logBuilder, progress);
 
                     logBuilder?.AppendLine($"Inserted: {objStats.Inserted}, Updated: {objStats.Updated}, Deleted: {objStats.Deleted}");
                 }
@@ -4244,22 +4249,109 @@ namespace TarkovDBEditor.Services
             cmd.Parameters.AddWithValue("@UpdatedAt", now);
         }
 
+        /// <summary>Quest row key to its title and location; empty before the first refresh.</summary>
+        private static async Task<Dictionary<string, (string Name, string? Location)>> LoadQuestLocationsAsync(
+            SqliteConnection connection, SqliteTransaction transaction)
+        {
+            var locations = new Dictionary<string, (string Name, string? Location)>(StringComparer.Ordinal);
+
+            using (var existsCmd = new SqliteCommand(
+                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='Quests'", connection, transaction))
+            {
+                if (Convert.ToInt32(await existsCmd.ExecuteScalarAsync()) == 0)
+                    return locations;
+            }
+
+            using var cmd = new SqliteCommand("SELECT Id, Name, Location FROM Quests", connection, transaction);
+            using var reader = await cmd.ExecuteReaderAsync();
+            while (await reader.ReadAsync())
+                locations[reader.GetString(0)] = (reader.GetString(1), reader.IsDBNull(2) ? null : reader.GetString(2));
+
+            return locations;
+        }
+
+        /// <summary>
+        /// The hand-entered positions each refreshed objective takes over, by the quest and the
+        /// objective's new place in it. Every position that did not simply stay is logged, because a person reviews
+        /// them before a publish.
+        /// </summary>
+        private static Dictionary<(string QuestId, int SortOrder), (string? LocationPoints, string? OptionalPoints)> CarryPositions(
+            IEnumerable<(string QuestId, ObjectivePositionCarryOver.Before Row)> previousRows,
+            IEnumerable<DbQuestObjective> objectives,
+            IReadOnlyDictionary<string, (string Name, string? Location)> previousLocations,
+            IReadOnlyDictionary<string, (string Name, string? Location)> currentLocations,
+            StringBuilder? logBuilder,
+            Action<string>? progress)
+        {
+            static string? MapOf(
+                string? mapName, string questId, IReadOnlyDictionary<string, (string Name, string? Location)> locations) =>
+                !string.IsNullOrEmpty(mapName)
+                    ? mapName
+                    : locations.TryGetValue(questId, out var quest) ? quest.Location : null;
+
+            var carried = new Dictionary<(string, int), (string?, string?)>();
+            var counts = new Dictionary<ObjectivePositionCarryOver.Outcome, int>();
+            var objectivesByQuest = objectives.ToLookup(o => o.QuestId, StringComparer.Ordinal);
+
+            foreach (var quest in previousRows.GroupBy(r => r.QuestId, StringComparer.Ordinal))
+            {
+                // The positions of a quest that left go with it; that is not a lost position.
+                if (!currentLocations.TryGetValue(quest.Key, out var current))
+                    continue;
+
+                var decisions = ObjectivePositionCarryOver.Decide(
+                    quest.Select(r => r.Row with { Map = MapOf(r.Row.Map, quest.Key, previousLocations) }).ToList(),
+                    objectivesByQuest[quest.Key]
+                        .Select(o => new ObjectivePositionCarryOver.After(
+                            o.SortOrder, o.Description, MapOf(o.MapName, quest.Key, currentLocations)))
+                        .ToList());
+
+                foreach (var (outcome, from, to) in decisions)
+                {
+                    counts[outcome] = counts.GetValueOrDefault(outcome) + 1;
+
+                    if (outcome != ObjectivePositionCarryOver.Outcome.Dropped)
+                    {
+                        carried[(quest.Key, to!.SortOrder)] = (from.LocationPoints, from.OptionalPoints);
+                    }
+
+                    if (outcome != ObjectivePositionCarryOver.Outcome.Kept)
+                    {
+                        logBuilder?.AppendLine(
+                            $"  [POSITION {outcome}] {current.Name}: #{from.SortOrder} \"{from.Description}\" ({from.Map}) -> "
+                            + (to == null ? "none" : $"#{to.SortOrder} \"{to.Description}\" ({to.Map})"));
+                    }
+                }
+            }
+
+            var summary = "Map positions: " + string.Join(", ",
+                Enum.GetValues<ObjectivePositionCarryOver.Outcome>()
+                    .Select(o => $"{counts.GetValueOrDefault(o)} {o.ToString().ToLowerInvariant()}"));
+            progress?.Invoke(summary);
+            logBuilder?.AppendLine("  " + summary);
+
+            return carried;
+        }
+
         private async Task<UpsertStats> UpsertQuestObjectivesAsync(
             SqliteConnection connection,
             SqliteTransaction transaction,
             List<DbQuestObjective> objectives,
+            IReadOnlyDictionary<string, (string Name, string? Location)> previousLocations,
             StringBuilder? logBuilder,
             Action<string>? progress)
         {
             var stats = new UpsertStats();
             var now = DateTime.UtcNow.ToString("o");
 
-            // 기존 데이터 로드 (Id 기준으로 승인 상태 및 좌표 유지)
-            var existingData = new Dictionary<string, (bool IsApproved, string? ApprovedAt, string? ContentHash, string? LocationPoints)>();
+            // 기존 데이터 로드 (Id 기준으로 승인 상태 유지, 좌표는 CarryPositions 참고)
+            var existingData = new Dictionary<string, (bool IsApproved, string? ApprovedAt, string? ContentHash)>();
+            var previousRows = new List<(string QuestId, ObjectivePositionCarryOver.Before Row)>();
             var existingIds = new HashSet<string>();
             var existingObjectives = new List<string>();
             var selectSql =
-                "SELECT Id, IsApproved, ApprovedAt, ContentHash, LocationPoints, QuestId, SortOrder FROM QuestObjectives";
+                "SELECT Id, IsApproved, ApprovedAt, ContentHash, LocationPoints, QuestId, SortOrder, "
+                + "OptionalPoints, Description, MapName FROM QuestObjectives";
             using (var selectCmd = new SqliteCommand(selectSql, connection, transaction))
             using (var reader = await selectCmd.ExecuteReaderAsync())
             {
@@ -4269,12 +4361,17 @@ namespace TarkovDBEditor.Services
                     var isApproved = !reader.IsDBNull(1) && reader.GetInt64(1) != 0;
                     var approvedAt = reader.IsDBNull(2) ? null : reader.GetString(2);
                     var contentHash = reader.IsDBNull(3) ? null : reader.GetString(3);
-                    var locationPoints = reader.IsDBNull(4) ? null : reader.GetString(4);
+                    var questId = reader.IsDBNull(5) ? "" : reader.GetString(5);
+                    var sortOrder = reader.IsDBNull(6) ? 0 : reader.GetInt32(6);
                     existingIds.Add(id);
-                    existingData[id] = (isApproved, approvedAt, contentHash, locationPoints);
-                    existingObjectives.Add(RowHash.Natural(
-                        reader.IsDBNull(5) ? "" : reader.GetString(5),
-                        reader.IsDBNull(6) ? 0 : reader.GetInt32(6)));
+                    existingData[id] = (isApproved, approvedAt, contentHash);
+                    existingObjectives.Add(RowHash.Natural(questId, sortOrder));
+                    previousRows.Add((questId, new ObjectivePositionCarryOver.Before(
+                        sortOrder,
+                        reader.IsDBNull(8) ? "" : reader.GetString(8),
+                        reader.IsDBNull(9) ? null : reader.GetString(9),
+                        reader.IsDBNull(4) ? null : reader.GetString(4),
+                        reader.IsDBNull(7) ? null : reader.GetString(7))));
                 }
             }
 
@@ -4299,7 +4396,11 @@ namespace TarkovDBEditor.Services
                 stats.Deleted++;
             }
 
-            // Upsert (기존 승인 상태 및 좌표 유지, 변경 시 승인 해제)
+            var positions = CarryPositions(
+                previousRows, objectives, previousLocations,
+                await LoadQuestLocationsAsync(connection, transaction), logBuilder, progress);
+
+            // Upsert (기존 승인 상태 유지, 변경 시 승인 해제)
             foreach (var obj in objectives)
             {
                 var newHash = obj.ComputeContentHash();
@@ -4307,7 +4408,7 @@ namespace TarkovDBEditor.Services
 
                 bool isApproved = false;
                 string? approvedAt = null;
-                string? locationPoints = null;
+                var position = positions.GetValueOrDefault((obj.QuestId, obj.SortOrder));
 
                 // 기존 데이터 확인
                 if (exists && existingData.TryGetValue(obj.Id, out var existing))
@@ -4323,9 +4424,6 @@ namespace TarkovDBEditor.Services
                     {
                         logBuilder?.AppendLine($"  [CHANGED] {obj.Id} - approval reset due to content change");
                     }
-
-                    // 좌표 정보는 항상 유지 (사용자가 입력한 값)
-                    locationPoints = existing.LocationPoints;
                 }
 
                 if (!exists)
@@ -4334,16 +4432,16 @@ namespace TarkovDBEditor.Services
                     var insertSql = @"
                         INSERT INTO QuestObjectives (
                             Id, QuestId, SortOrder, ObjectiveType, Description, TargetType, TargetCount,
-                            ItemId, ItemName, RequiresFIR, MapName, LocationName, LocationPoints,
+                            ItemId, ItemName, RequiresFIR, MapName, LocationName, LocationPoints, OptionalPoints,
                             Conditions, DogtagMinLevel, DogtagFaction, ContentHash, IsApproved, ApprovedAt, UpdatedAt
                         ) VALUES (
                             @Id, @QuestId, @SortOrder, @ObjectiveType, @Description, @TargetType, @TargetCount,
-                            @ItemId, @ItemName, @RequiresFIR, @MapName, @LocationName, @LocationPoints,
+                            @ItemId, @ItemName, @RequiresFIR, @MapName, @LocationName, @LocationPoints, @OptionalPoints,
                             @Conditions, @DogtagMinLevel, @DogtagFaction, @ContentHash, @IsApproved, @ApprovedAt, @UpdatedAt
                         )";
 
                     using var insertCmd = new SqliteCommand(insertSql, connection, transaction);
-                    AddObjectiveParameters(insertCmd, obj, newHash, isApproved, approvedAt, locationPoints, now);
+                    AddObjectiveParameters(insertCmd, obj, newHash, isApproved, approvedAt, position, now);
                     await insertCmd.ExecuteNonQueryAsync();
                     stats.Inserted++;
                 }
@@ -4356,12 +4454,13 @@ namespace TarkovDBEditor.Services
                             Description = @Description, TargetType = @TargetType, TargetCount = @TargetCount,
                             ItemId = @ItemId, ItemName = @ItemName, RequiresFIR = @RequiresFIR,
                             MapName = @MapName, LocationName = @LocationName, LocationPoints = @LocationPoints,
+                            OptionalPoints = @OptionalPoints,
                             Conditions = @Conditions, DogtagMinLevel = @DogtagMinLevel, DogtagFaction = @DogtagFaction,
                             ContentHash = @ContentHash, IsApproved = @IsApproved, ApprovedAt = @ApprovedAt, UpdatedAt = @UpdatedAt
                         WHERE Id = @Id";
 
                     using var updateCmd = new SqliteCommand(updateSql, connection, transaction);
-                    AddObjectiveParameters(updateCmd, obj, newHash, isApproved, approvedAt, locationPoints, now);
+                    AddObjectiveParameters(updateCmd, obj, newHash, isApproved, approvedAt, position, now);
                     await updateCmd.ExecuteNonQueryAsync();
                     stats.Updated++;
                 }
@@ -4372,7 +4471,7 @@ namespace TarkovDBEditor.Services
         }
 
         private void AddObjectiveParameters(SqliteCommand cmd, DbQuestObjective obj, string contentHash,
-            bool isApproved, string? approvedAt, string? locationPoints, string now)
+            bool isApproved, string? approvedAt, (string? LocationPoints, string? OptionalPoints) position, string now)
         {
             cmd.Parameters.AddWithValue("@Id", obj.Id);
             cmd.Parameters.AddWithValue("@QuestId", obj.QuestId);
@@ -4388,7 +4487,8 @@ namespace TarkovDBEditor.Services
             cmd.Parameters.AddWithValue("@DogtagFaction", (object?)obj.DogtagFaction ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@MapName", (object?)obj.MapName ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@LocationName", (object?)obj.LocationName ?? DBNull.Value);
-            cmd.Parameters.AddWithValue("@LocationPoints", (object?)locationPoints ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@LocationPoints", (object?)position.LocationPoints ?? DBNull.Value);
+            cmd.Parameters.AddWithValue("@OptionalPoints", (object?)position.OptionalPoints ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@Conditions", (object?)obj.Conditions ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@ContentHash", contentHash);
             cmd.Parameters.AddWithValue("@IsApproved", isApproved ? 1 : 0);
