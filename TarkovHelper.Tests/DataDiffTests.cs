@@ -281,6 +281,7 @@ public sealed class DataDiffTests : IDisposable
     [InlineData("RequiredPrestigeLevel", "2", "NULL", "| Stirrup | 2 | _(none)_ |")]
     [InlineData("RequiredDecodeCount", "3", "NULL", "| Stirrup | 3 | _(none)_ |")]
     [InlineData("NameKO", "'A'", "'B'", "| Stirrup | A | B |")]
+    [InlineData("NameEN", "'A | B'", "'C'", "| Stirrup | A \\| B | C |")]
     public void Lists_the_old_and_the_new_value_of_every_quest_field(
         string column, string before, string after, string row)
     {
@@ -292,6 +293,34 @@ public sealed class DataDiffTests : IDisposable
         Run(candidate, $"UPDATE Quests SET {column} = {after}");
 
         Assert.Contains(row, Section(Render(previous, candidate), $"### {column}"));
+    }
+
+    [Fact]
+    public void A_pipe_in_a_name_does_not_start_a_new_table_column()
+    {
+        var previous = Database("previous.db",
+            quests: new[] { Quest("key-1", "Stir | rup", minLevel: 1) },
+            items: new[] { ("item-1", "Old | item", (string?)null) },
+            objectives: new[] { ("key-1", 0, "Old text") });
+        var candidate = Database("candidate.db",
+            quests: new[] { Quest("key-1", "Stir | rup", minLevel: 2) },
+            items: new[] { ("item-1", "New | item", (string?)null) },
+            objectives: new[] { ("key-1", 0, "New text") });
+        AddPositions(previous, "LocationPoints", (0, "[1]"));
+        AddPositions(candidate, "LocationPoints", (0, "[1]"));
+        Run(previous, "UPDATE Quests SET Location = 'A | B'");
+        Run(candidate, "UPDATE Quests SET Location = 'A | B'");
+        AddRequiredItems(previous);
+        AddRequiredItems(candidate, ("key-1", "Malboro", 5, 0));
+
+        var report = Render(previous, candidate);
+
+        Assert.Contains(@"| Stir \| rup | 1 | 2 |", Section(report, "### MinLevel"));
+        Assert.Contains(
+            @"| NewText | Stir \| rup | #0 Old text (A \| B) | #0 New text (A \| B) |",
+            Section(report, "## Map positions"));
+        Assert.Contains(@"| Stir \| rup | 5 x Malboro (Handover) | - |", Section(report, "## Required items"));
+        Assert.Contains(@"| Old \| item | New \| item |", Section(report, "## Items"));
     }
 
     [Fact]
