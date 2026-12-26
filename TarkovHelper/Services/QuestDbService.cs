@@ -38,6 +38,7 @@ public sealed class QuestDbService
     private Dictionary<string, TarkovTask> _questsByNormalizedName = new(StringComparer.OrdinalIgnoreCase);
     private IReadOnlyList<LoyaltyTrader> _loyaltyTraders = Array.Empty<LoyaltyTrader>();
     private bool _isLoaded;
+    private bool _hasLoyaltySections;
 
     public bool IsLoaded => _isLoaded;
     public int QuestCount => _allQuests.Count;
@@ -58,6 +59,13 @@ public sealed class QuestDbService
     /// </para>
     /// </summary>
     public IReadOnlyList<LoyaltyTrader> LoyaltyTraders => _loyaltyTraders;
+
+    /// <summary>
+    /// Whether the loaded database publishes a section for its quests. False before a load and
+    /// with a database that lacks the column. The quest list and the map then hide everything
+    /// that is about sections: with no data every quest would sit in one group named Other.
+    /// </summary>
+    public bool HasLoyaltySections => _hasLoyaltySections;
 
     /// <summary>
     /// 데이터가 새로고침되었을 때 발생하는 이벤트.
@@ -133,7 +141,7 @@ public sealed class QuestDbService
             }
 
             // 1. 기본 퀘스트 정보 로드
-            var quests = await LoadBaseQuestsAsync(connection);
+            var (quests, hasLoyaltySections) = await LoadBaseQuestsAsync(connection);
             var questLookup = quests.ToDictionary(q => q.Ids?.FirstOrDefault() ?? "", q => q, StringComparer.OrdinalIgnoreCase);
 
             // 2. 선행 퀘스트 요구사항 로드
@@ -194,6 +202,7 @@ public sealed class QuestDbService
             _questsById = newQuestsById;
             _questsByNormalizedName = newQuestsByNormalizedName;
             _loyaltyTraders = newLoyaltyTraders;
+            _hasLoyaltySections = hasLoyaltySections;
             _isLoaded = true;
             _log.Info($"Loaded {quests.Count} quests from DB");
             return true;
@@ -223,7 +232,7 @@ public sealed class QuestDbService
     /// <summary>
     /// 컬럼이 존재하는지 확인
     /// </summary>
-    private async Task<bool> ColumnExistsAsync(SqliteConnection connection, string tableName, string columnName)
+    private static async Task<bool> ColumnExistsAsync(SqliteConnection connection, string tableName, string columnName)
     {
         var sql = $"PRAGMA table_info({tableName})";
         await using var cmd = new SqliteCommand(sql, connection);
@@ -240,8 +249,14 @@ public sealed class QuestDbService
 
     /// <summary>
     /// 기본 퀘스트 정보 로드
+    /// <para>
+    /// Static and internal for the same reason as
+    /// <see cref="AttachQuestTraderRequirementsAsync"/>: a test can then drive it against an
+    /// in-memory database whose columns the published one cannot show.
+    /// </para>
     /// </summary>
-    private async Task<List<TarkovTask>> LoadBaseQuestsAsync(SqliteConnection connection)
+    internal static async Task<(List<TarkovTask> Quests, bool HasLoyaltySections)> LoadBaseQuestsAsync(
+        SqliteConnection connection)
     {
         var quests = new List<TarkovTask>();
 
@@ -253,6 +268,7 @@ public sealed class QuestDbService
         var hasRequiredPrestigeLevel = await ColumnExistsAsync(connection, "Quests", "RequiredPrestigeLevel");
         var hasRequiredDecodeCount = await ColumnExistsAsync(connection, "Quests", "RequiredDecodeCount");
         var hasWikiPageLink = await ColumnExistsAsync(connection, "Quests", "WikiPageLink");
+        var hasLoyaltySection = await ColumnExistsAsync(connection, "Quests", "LoyaltySection");
         _log.Debug($"BsgId column exists: {hasBsgId}");
 
         // NormalizedName이 없으면 Name에서 생성.
@@ -275,7 +291,8 @@ public sealed class QuestDbService
                 {(hasExcludedEdition ? "ExcludedEdition" : "NULL")} as ExcludedEdition,
                 {(hasRequiredPrestigeLevel ? "RequiredPrestigeLevel" : "NULL")} as RequiredPrestigeLevel,
                 {(hasRequiredDecodeCount ? "RequiredDecodeCount" : "NULL")} as RequiredDecodeCount,
-                {(hasWikiPageLink ? "WikiPageLink" : "NULL")} as WikiPageLink
+                {(hasWikiPageLink ? "WikiPageLink" : "NULL")} as WikiPageLink,
+                {(hasLoyaltySection ? "LoyaltySection" : "NULL")} as LoyaltySection
             FROM Quests
             ORDER BY Name";
 
@@ -322,7 +339,8 @@ public sealed class QuestDbService
                 ExcludedEdition = reader.IsDBNull(13) ? null : reader.GetString(13),
                 RequiredPrestigeLevel = reader.IsDBNull(14) ? null : reader.GetInt32(14),
                 RequiredDecodeCount = reader.IsDBNull(15) ? null : reader.GetInt32(15),
-                WikiPageLink = reader.IsDBNull(16) ? null : reader.GetString(16)
+                WikiPageLink = reader.IsDBNull(16) ? null : reader.GetString(16),
+                LoyaltySection = LoyaltySections.Parse(reader.IsDBNull(17) ? null : reader.GetString(17))
             };
 
             // BsgId가 있으면 Ids에 추가
@@ -342,13 +360,13 @@ public sealed class QuestDbService
             _log.Debug($"Sample quest IDs: {string.Join(", ", quests[0].Ids ?? [])} - {quests[0].Name}");
         }
 
-        return quests;
+        return (quests, hasLoyaltySection);
     }
 
     /// <summary>
     /// Location 문자열을 맵 리스트로 파싱
     /// </summary>
-    private List<string>? ParseMaps(string? location)
+    private static List<string>? ParseMaps(string? location)
     {
         if (string.IsNullOrWhiteSpace(location))
             return null;

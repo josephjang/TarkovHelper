@@ -144,6 +144,13 @@ namespace TarkovHelper.Models
         public int? RequiredDecodeCount { get; set; }
 
         /// <summary>
+        /// The quest's section in the game's task screen: a display category, never a gate.
+        /// <see cref="Models.LoyaltySection.Other"/> when the database names none.
+        /// </summary>
+        [JsonPropertyName("loyaltySection")]
+        public LoyaltySection LoyaltySection { get; set; }
+
+        /// <summary>
         /// Alternative quests (mutually exclusive - completing one fails the others)
         /// These are "Other choices" quests from wiki's |related field
         /// </summary>
