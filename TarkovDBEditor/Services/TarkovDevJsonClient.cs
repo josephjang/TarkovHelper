@@ -132,7 +132,12 @@ namespace TarkovDBEditor.Services
                 return null;
             }
 
-            var rawTasks = ReadCollection<JsonTasksData, JsonTask>(group, TasksPath, "tasks", d => d.Tasks);
+            List<JsonPrestige>? prestige = null;
+            var rawTasks = ReadCollection<JsonTasksData, JsonTask>(group, TasksPath, "tasks", d =>
+            {
+                prestige = d.Prestige;
+                return d.Tasks;
+            });
 
             var locales = ReadLocales(group, TasksPath);
             var quests = new List<TarkovDevQuestCacheItem>(rawTasks.Count);
@@ -163,6 +168,7 @@ namespace TarkovDBEditor.Services
                     KappaRequired = task.KappaRequired,
                     FactionName = task.FactionName,
                     AvailableDelaySecondsMin = task.AvailableDelaySecondsMin,
+                    RequiredPrestigeLevel = ResolvePrestigeLevel(task, nameEn, prestige),
                     TraderLevelRequirements = BuildTraderLevelRequirements(task.TraderRequirements, droppedGates),
                     TaskRequirements = BuildTaskRequirements(task.TaskRequirements),
                     FailConditions = BuildFailConditions(task.FailConditions),
@@ -172,6 +178,27 @@ namespace TarkovDBEditor.Services
             progress?.Invoke($"Fetched {quests.Count} tasks from json.tarkov.dev");
             droppedGates.Report(progress);
             return Fetched(quests, group);
+        }
+
+        /// <summary>
+        /// The prestige level a task requires, or null when it requires none. A task names a
+        /// prestige by id and the same file lists the prestiges, so an id with no level means the
+        /// file changed shape. The run stops there: a null would offer the quest to everyone.
+        /// </summary>
+        private static int? ResolvePrestigeLevel(JsonTask task, string nameEn, List<JsonPrestige>? prestige)
+        {
+            if (string.IsNullOrEmpty(task.RequiredPrestige))
+                return null;
+
+            var level = prestige?.FirstOrDefault(p => p.Id == task.RequiredPrestige)?.PrestigeLevel ?? 0;
+            if (level <= 0)
+            {
+                throw new InvalidOperationException(
+                    $"{TasksPath}: '{nameEn}' ({task.Id}) requires prestige '{task.RequiredPrestige}', "
+                    + "and the file gives no level for that prestige.");
+            }
+
+            return level;
         }
 
         /// <summary>
@@ -904,6 +931,15 @@ namespace TarkovDBEditor.Services
         {
             [JsonPropertyName("tasks")]
             public Dictionary<string, JsonTask>? Tasks { get; set; }
+
+            [JsonPropertyName("prestige")]
+            public List<JsonPrestige>? Prestige { get; set; }
+        }
+
+        private sealed class JsonPrestige
+        {
+            [JsonPropertyName("id")] public string? Id { get; set; }
+            [JsonPropertyName("prestigeLevel")] public int PrestigeLevel { get; set; }
         }
 
         private sealed class JsonTask
@@ -917,6 +953,9 @@ namespace TarkovDBEditor.Services
             [JsonPropertyName("kappaRequired")] public bool KappaRequired { get; set; }
             [JsonPropertyName("factionName")] public string? FactionName { get; set; }
             [JsonPropertyName("availableDelaySecondsMin")] public int AvailableDelaySecondsMin { get; set; }
+
+            /// <summary>The id of a prestige, not its level.</summary>
+            [JsonPropertyName("requiredPrestige")] public string? RequiredPrestige { get; set; }
             [JsonPropertyName("taskRequirements")] public List<JsonTaskRequirement>? TaskRequirements { get; set; }
             [JsonPropertyName("traderRequirements")] public List<JsonTraderRequirement>? TraderRequirements { get; set; }
             [JsonPropertyName("failConditions")] public List<JsonTaskFailCondition>? FailConditions { get; set; }

@@ -933,6 +933,10 @@ namespace TarkovDBEditor.Services
         [JsonPropertyName("availableDelaySecondsMin")]
         public int AvailableDelaySecondsMin { get; set; }
 
+        /// <summary>Prestige level the player needs; null when the task requires none.</summary>
+        [JsonPropertyName("requiredPrestigeLevel")]
+        public int? RequiredPrestigeLevel { get; set; }
+
         /// <summary>
         /// Loyalty gates only; reputation gates the app cannot express are dropped. Never null,
         /// for the same reason as <see cref="FailConditions"/> below.

@@ -1418,7 +1418,6 @@ namespace TarkovDBEditor.Services
                 RequiredEdition = cached?.RequiredEdition ?? WikiQuestService.ExtractRequiredEdition(content),
                 ExcludedEdition = cached?.ExcludedEdition ?? WikiQuestService.ExtractExcludedEdition(content),
                 RequiredDecodeCount = cached?.RequiredDecodeCount ?? WikiQuestService.ExtractRequiredDecodeCount(content),
-                RequiredPrestigeLevel = WikiQuestService.ExtractRequiredPrestigeLevel(content),
             };
 
             var wikiTrader = NormalizeTraderName(cached?.Trader) ?? ExtractTraderFromContent(content);
@@ -1432,6 +1431,7 @@ namespace TarkovDBEditor.Services
                 row.MinLevel = cached?.MinLevel ?? WikiQuestService.ExtractMinLevel(content);
                 row.KappaRequired = false;
                 row.Faction = cached?.Faction ?? WikiQuestService.ExtractFaction(content);
+                row.RequiredPrestigeLevel = WikiQuestService.ExtractRequiredPrestigeLevel(content);
                 return row;
             }
 
@@ -1450,6 +1450,9 @@ namespace TarkovDBEditor.Services
             row.MinLevel = task.MinPlayerLevel > 0 ? task.MinPlayerLevel : null;
             row.KappaRequired = task.KappaRequired;
             row.Faction = quest.FactionPairShared ? null : MapFaction(task.FactionName, quest.Title);
+            // Not from the wiki: its pages no longer state the level, so the parser above reads
+            // "none" for a quest that does have a prestige requirement.
+            row.RequiredPrestigeLevel = task.RequiredPrestigeLevel;
             return row;
         }
 
