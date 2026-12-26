@@ -1,0 +1,281 @@
+# Change Proposal: Loyalty sections in the quest list and on the map
+
+## Summary
+
+The 1.1 game shows a trader's tasks in sections: loyalty level 1 to 4, then
+main tasks. The Quests tab groups its list under the same sections. Each
+section header shows how many of its quests are done and how many are
+Active. The Map tab's quest drawer gains one chip per section, and the
+selected chips limit the objective markers and the drawer list. With no chip
+selected, the map shows what it shows today. The section of each quest is
+new published data, read from the wiki. Quest status, the existing filters
+and the order inside a section do not change.
+
+## Problem
+
+Since EFT 1.1 the game's task screen shows a trader's tasks in sections.
+"Loyalty level 1" to "Loyalty level 4" hold the trader's side tasks. "Main
+tasks" holds the story chains. A last section holds the daily and weekly
+operational tasks. This document calls a quest's place in that layout its
+section, and writes the five that matter here as LL1, LL2, LL3, LL4 and main.
+
+The app does not know a quest's section. `QuestProgressService.GetStatus`
+reads `QuestTraderRequirements` for its loyalty gate, but that table is a
+different thing. It has a row for 91 of the 291 quests that sit in an LL
+section. Two earlier documents deferred the category because no source
+published it: `feature-eft-1-1-roadmap.md` and
+`feature-quest-data-1-1-refresh.md`. That has changed. The wiki's quest
+infobox gained an `LL requirement` field in September 2026. On 2026-12-26
+the field carries a level on 291 of the 488 quests that the bundled database
+publishes (db_version 1.1.0). It is filled for all seven traders that have
+four loyalty levels, and for five Fence quests.
+
+The section tells a player how hard a quest is. The table counts the tasks
+that the JSON API serves for those seven traders. The section of each task
+comes from the wiki, joined by task id on 2026-12-26.
+
+| Section | Tasks | Required player level, median (highest) | Reward XP, median | Has a kill objective | Has a prerequisite quest |
+|---|---|---|---|---|---|
+| LL1 | 70 | 0 (1) | 3,000 | 24% | 0% |
+| LL2 | 94 | 0 (25) | 10,000 | 23% | 2% |
+| LL3 | 83 | 0 (29) | 28,000 | 35% | 10% |
+| LL4 | 51 | 36 (55) | 65,000 | 65% | 12% |
+| Main | 104 | 12 (50) | 28,000 | 28% | 91% |
+
+The Quests tab cannot show this. `QuestListPage` shows one flat list in a
+static progression order: a quest follows its prerequisites.
+`feature-quest-unlock-sort.md` chose that order when quests formed long
+chains. The last column of the table shows what 1.1 left of it. Almost no
+quest in an LL section has a prerequisite. The order therefore says nothing
+about which of them to do first.
+
+A read-only script over the bundled database shows the size of the problem.
+It follows the gate order of `QuestProgressService.GetStatus` for a fresh
+profile at level 15 with every trader at loyalty 1. It is a script and not
+the app, so its counts are approximate. About 206 quests are Active: 70 in
+LL1, 61 in LL2, 43 in LL3, 15 in LL4, 9 main and 8 without a section. The
+list shows them mixed together. A player who wants to finish the LL1 quests
+first cannot learn from the app which quests those are.
+
+The Map tab has the same problem in a smaller space.
+`MapQuestMarkerManager.RefreshMarkers` draws a marker for every unfinished
+objective of every Active quest on the selected map. The quest drawer, the
+panel at the left of the map that lists those objectives, filters by status
+and by objective type. Neither filter separates the quests for a new player
+from the quests for later. The table gives the markers of the same fresh
+profile.
+
+| Map | Quests | Markers | LL1 | LL2 | LL3 | Main or no section |
+|---|---|---|---|---|---|---|
+| Shoreline | 14 | 27 | 5 | 16 | 6 | 0 |
+| Customs | 19 | 26 | 23 | 3 | 0 | 0 |
+| Streets of Tarkov | 13 | 26 | 0 | 14 | 12 | 0 |
+| Woods | 14 | 25 | 16 | 3 | 2 | 4 |
+| Interchange | 7 | 17 | 7 | 10 | 0 | 0 |
+| Factory | 10 | 16 | 1 | 14 | 1 | 0 |
+| Reserve | 6 | 14 | 0 | 0 | 14 | 0 |
+| Lighthouse | 6 | 11 | 0 | 0 | 11 | 0 |
+| Ground Zero | 6 | 7 | 6 | 1 | 0 | 0 |
+
+The table also shows that the sections divide the maps. Most LL1 work is on
+Customs, Woods and Ground Zero. Most LL2 work is on Streets of Tarkov,
+Shoreline and Factory. Reserve and Lighthouse hold LL3 work only. A player
+who starts with the lower sections therefore also knows which map to play
+next. A map that shows only the chosen sections also shows fewer markers.
+
+## Goals
+
+- A player can plan in the Quests tab from the lowest section upward, and can
+  see for each section how much is done and how much is available.
+- A player can limit the map to the sections chosen for a raid, one or
+  several, and can return to the full view in one step.
+- The app groups quests as the game's task screen does, so a quest found in
+  one is easy to find in the other.
+- A user who turns the grouping off, and a database without the section data,
+  get today's behavior.
+
+## Non-Goals
+
+- Changing quest status. The section is a display category.
+  `QuestProgressService.GetStatus` gates a quest on trader loyalty only where
+  `QuestTraderRequirements` has a row. It also does not model the 1.1
+  conditions that count the completed tasks of a section, which the JSON API
+  carries on 168 tasks. The fresh profile above has 58 Active quests in LL3
+  and LL4, although the wiki gives them a loyalty requirement of 3 or 4. That
+  is a defect of the unlock judgment and gets its own change. The wiki's
+  `LL quests` field, the count of completed tasks that a quest needs, belongs
+  to that change. This view does not hide the defect and does not depend on
+  its fix.
+- Fixing the quest list's map filter, which hides quests whose location is
+  "Any" (issue #59).
+- Operational (daily and weekly) tasks. No source publishes them.
+- Selecting sections for the user, for example the lowest section with work
+  on the selected map (D2).
+- Refreshing the quest set to the current game patch. The section is added to
+  the quests that the database publishes at that time.
+- Reproducing the game's per-trader tabs, or its collapsible chains inside
+  "Main tasks".
+- Changing the progression order inside a section, the status chips, or the
+  trader, map and search filters.
+- Quest markers on the overlay minimap. `OverlayMiniMapWindow` draws none
+  today, and this change does not switch them on.
+
+## Requirements
+
+- R1: The published database carries one optional section value for each
+  quest: loyalty level 1, 2, 3 or 4, main, or no value. `WikiQuestService` in
+  TarkovDBEditor reads it from the `LL requirement` field of the wiki quest
+  infobox.
+- R2: A quest with a blank field is main when another quest of its trader
+  carries a level. Every other quest without a level has no value.
+- R3: The value is an additive column inside the current data format. A
+  released client reads the new database unchanged. `DataFormatDriftTests`
+  passes after its baseline adopts the addition.
+- R4: The database build reports each quest whose wiki section disagrees with
+  the JSON API. The rule is that quests which share one `globalVariable`
+  requirement share one trader and one section. The report names the quest
+  and does not change the published value.
+- R5: `QuestDbService` detects the column on read, as it does for its other
+  optional columns. With a database that lacks it, the list is flat, the
+  grouping checkbox and the map chips are hidden, and nothing else changes.
+- R6: With grouping on, `QuestListPage` shows the quests that pass the filters
+  under section headers in this order: LL1, LL2, LL3, LL4, main, then one
+  group for quests without a value. A section with no quest to show has no
+  header.
+- R7: Grouping applies with every value of the trader filter, "all traders"
+  included.
+- R8: Inside a section, quests keep the progression order of today's flat
+  list.
+- R9: A header shows the section name, the done and total counts, and the
+  Active count. The counts cover the quests that pass every filter except the
+  status chips. They change in the same refresh as the chips.
+- R10: A click on a header collapses or expands its section. All sections
+  start expanded. The collapsed set persists across restarts.
+- R11: A checkbox in the filter bar turns grouping on and off. It is on by
+  default, and its state persists. Off gives today's flat list in today's
+  order.
+- R12: Navigation to a quest from a prerequisite link, the Items tab or the
+  Collector tab still selects the quest and scrolls to it. A collapsed section
+  that holds the quest expands.
+- R13: The quest drawer on `MapPage` shows one chip for each section in the
+  list's order, the group without a value included. A chip shows how many
+  Active quests of its section have an unfinished objective on the selected
+  map.
+- R14: The user can select any number of chips. With one or more selected,
+  the objective markers and the drawer list hold only quests of the selected
+  sections. With none selected, they hold all sections, as today.
+- R15: The selection is one setting for all maps. It survives a map change
+  and a restart.
+- R16: When chips are selected and no objective on the selected map belongs
+  to them, the drawer says so. It names each section that has objectives on
+  that map, and one click on a name adds that section to the selection.
+- R17: The drawer list shows the section of each quest. It orders quests by
+  section before its existing order.
+- R18: The section selection combines with the drawer's status filter, its
+  type filter and its hidden quests. A quest shows only when it passes all of
+  them.
+- R19: Section names use the game's own wording in English, Korean and
+  Japanese. Every new control has strings in the three languages.
+- R20: `feature-quest-unlock-sort.md` carries a `Superseded in part by` note
+  that names this document.
+
+## Decisions
+
+- **D1: The list groups by section across traders, not only when one trader
+  is selected.** Grouping only under a single-trader filter was considered.
+  It copies the game's screen exactly, because the game shows one trader at a
+  time. It was rejected because the section means the same across traders.
+  The first table holds for the seven traders together, and so does the
+  split by map. A player can then answer "what first" without choosing a
+  trader.
+  With one trader selected, the result is the game's layout anyway. Revisit
+  if a patch makes one trader's sections differ in difficulty from another's.
+
+- **D2: The map selects sections with multi-select chips, and no selection
+  means all sections.** Two other forms were considered. The first is a
+  ceiling ("show up to LL2"). It assumes that the sections form one order, but
+  main and the group without a value have no place in that order. Chips can
+  express a ceiling (select LL1 and LL2), and also what a ceiling cannot:
+  LL3 only on Reserve, or main only. The second is an automatic default, the
+  lowest section with objectives on the selected map. It was rejected for the
+  first version because it changes the map without an action by the user, and
+  no recorded need asks for it. Revisit when users report that they select
+  the chips again on every map change.
+
+- **D3: Main comes after LL4, as in the game.** Placing main first was
+  considered, because many players plan around the story chains. It was
+  rejected for now for two reasons. The game's order lets a player compare
+  the two screens line by line, and it keeps LL1 at the top, where a new
+  player starts. The prerequisite data also favors it. In 44 prerequisite
+  rows a main quest needs a quest from an LL section. In 12 rows it is the
+  reverse. Revisit after players have used the view for the first weeks of a
+  wipe. If they plan around main first, move it or make its position a
+  setting.
+
+- **D4: Grouping is on by default.** Off by default was considered, because
+  it changes nothing for a user who does not ask. It was rejected because the
+  game shows sections by default, so a 1.1 player expects them. A default
+  flat list would also keep the problem above for every user who does not
+  find the checkbox. The cost is that the list changes for every user on
+  update. The checkbox restores the flat list with one click. Revisit if
+  feedback after the release asks for the flat list as the default.
+
+- **D5: With grouping on, the section decides a quest's position before its
+  prerequisites do.** A quest can then appear above its prerequisite, when the
+  prerequisite sits in a later section. In 12 of the 216 prerequisite rows of
+  the bundled database, an LL3 or LL4 quest needs a main quest. One example
+  is Broadcast - Part 3, which needs Broadcast - Part 2. Moving such quests
+  so that every prerequisite comes first was rejected. A quest in a section
+  other than the game's defeats the purpose of the grouping, and the detail
+  pane still names the prerequisite. The prerequisite order holds inside each
+  section, and everywhere with grouping off. Revisit if users report that
+  they cannot find a prerequisite.
+
+- **D6: The wiki is the source of the section, and the JSON API is the
+  check.** Deriving the section from the API's `globalVariable` requirements
+  alone was rejected. Only quests that need a count of completed tasks carry
+  that requirement: 167 of the 302 tasks with a wiki level have one. The
+  first quests of a group carry none, so the API cannot place every quest.
+  The wiki names the section on each quest page, but people fill it in by
+  hand, which is why R4 exists. The check is useful today. Of the 27
+  variables, 26 map to one trader and one section. The last one exposes one
+  quest page without a value (The Tarkov Butcher). Revisit when the API
+  publishes the section as a field of its own.
+
+- **D7: Quests without a section form one last group.** Hiding them was
+  rejected because the list must hold every quest that passes the filters.
+  Counting them as main was rejected because it gives them a label that the
+  game does not. The group holds the quests of traders without loyalty
+  sections (BTR Driver, Lightkeeper, Ref) and any quest that the source does
+  not classify. Revisit if the game shows those traders' tasks under a
+  section name of their own.
+
+- **D8: The map keeps one selection for all maps.** One selection per map
+  was considered. It was rejected because the selection states a plan ("LL1
+  and LL2 for now") that does not change with the map. A selection stored for
+  each map would also hide the reason why a map looks empty. R16 covers the
+  case where the selection has no objective on a map. Revisit if users report
+  that they need a different selection for each map.
+
+## Risks
+
+- People maintain the section on the wiki by hand. A wrong or missing value
+  puts a quest in the wrong section or in the last group. Accepted: R4 reports
+  disagreements with the API at build time, and the result of an error is a
+  misplaced row, not a wrong status.
+- R2 makes ten Fence quests main, because five Fence quests carry LL1 on the
+  wiki. Nobody has compared that with the game's Fence screen. Compare them
+  before the data ships, and adjust R2 if the game shows something else.
+- The Active count on a header takes over the gap in the unlock judgment that
+  Non-Goals names. The grouping makes the gap easier to see: an LL4 header can
+  show Active quests for a level 15 player. Accepted: the view shows what
+  `GetStatus` says, and a second status rule in the view would be worse. The
+  fix is the separate change.
+- The default list changes for every user on update (D4).
+- With grouping on, R1 of `feature-quest-unlock-sort.md` holds only inside a
+  section (D5).
+- A grouped WPF list does not virtualize its rows unless grouping is set up
+  for it. The list has 488 rows. Measure scrolling and filter changes with
+  grouping on before release.
+- The drawer is 320 units wide by default, and six chips with counts do not
+  fit on one line. Accepted: the chips wrap to a second line.
