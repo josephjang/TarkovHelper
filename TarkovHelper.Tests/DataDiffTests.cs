@@ -380,6 +380,36 @@ public sealed class DataDiffTests : IDisposable
         Assert.Equal(PositionChangeKind.Lost, Assert.Single(changes, c => c.Previous!.SortOrder == 0).Kind);
     }
 
+    [Fact]
+    public void Objectives_that_share_a_point_are_followed_by_their_text_when_the_list_shifts()
+    {
+        var quests = new[] { Quest("key-1", "Stirrup", bsgId: "5c0be13186f7746309d759c8") };
+        var previous = Database("previous.db", quests: quests, objectives: new[]
+        {
+            ("key-1", 0, "Stash A"), ("key-1", 1, "Stash B"), ("key-1", 2, "Stash C"),
+        });
+        var candidate = Database("candidate.db", quests: quests, objectives: new[]
+        {
+            ("key-1", 0, "Stash B"), ("key-1", 1, "Stash C"),
+        });
+        AddPositions(previous, "LocationPoints", (0, "[1]"), (1, "[1]"), (2, "[1]"));
+        AddPositions(candidate, "LocationPoints", (0, "[1]"), (1, "[1]"));
+
+        var before = DataSnapshot.Read(previous);
+        var after = DataSnapshot.Read(candidate);
+        var changes = DiffReport.ComputePositionChanges(before, after, QuestJoin.Build(before, after));
+
+        // By place, "Stash A" would read as reworded and the position of "Stash C" as lost.
+        Assert.Equal(
+            new (PositionChangeKind, int?, int?)[]
+            {
+                (PositionChangeKind.Lost, 0, null),
+                (PositionChangeKind.NewPlace, 1, 0),
+                (PositionChangeKind.NewPlace, 2, 1),
+            },
+            changes.Select(c => (c.Kind, c.Previous?.SortOrder, c.Candidate?.SortOrder)));
+    }
+
     [Theory]
     // The map of the objective itself.
     [InlineData("Woods", "Customs", "Any", "Any", "NewMap", "| NewMap | Stirrup | #0 Mark it (Woods) | #0 Mark it (Customs) |")]
