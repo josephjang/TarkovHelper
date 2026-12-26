@@ -276,6 +276,115 @@ public sealed class DataDiffTests : IDisposable
         Assert.Contains("| Stirrup | 1 | 2 |", section);
     }
 
+    [Theory]
+    [InlineData("Location", "'Customs, Woods'", "'Customs'", "| Stirrup | Customs, Woods | Customs |")]
+    [InlineData("RequiredPrestigeLevel", "2", "NULL", "| Stirrup | 2 | _(none)_ |")]
+    [InlineData("RequiredDecodeCount", "3", "NULL", "| Stirrup | 3 | _(none)_ |")]
+    [InlineData("NameKO", "'A'", "'B'", "| Stirrup | A | B |")]
+    public void Lists_the_old_and_the_new_value_of_every_quest_field(
+        string column, string before, string after, string row)
+    {
+        // These four were counted and never listed, and the 1.3 trial run lost values in three.
+        var quests = new[] { Quest("key-1", "Stirrup", bsgId: "5c0be13186f7746309d759c8") };
+        var previous = Database("previous.db", quests: quests);
+        var candidate = Database("candidate.db", quests: quests);
+        Run(previous, $"UPDATE Quests SET {column} = {before}");
+        Run(candidate, $"UPDATE Quests SET {column} = {after}");
+
+        Assert.Contains(row, Section(Render(previous, candidate), $"### {column}"));
+    }
+
+    [Fact]
+    public void Follows_each_map_position_by_its_points()
+    {
+        var quests = new[] { Quest("key-1", "Stirrup", bsgId: "5c0be13186f7746309d759c8") };
+        var previous = Database("previous.db", quests: quests, objectives: new[]
+        {
+            ("key-1", 0, "Same"), ("key-1", 1, "Old text"), ("key-1", 2, "Travels"), ("key-1", 3, "Leaves"),
+            ("key-1", 4, "Never had one"),
+        });
+        var candidate = Database("candidate.db", quests: quests, objectives: new[]
+        {
+            ("key-1", 0, "Same"), ("key-1", 1, "New | text"), ("key-1", 2, "Inserted"), ("key-1", 3, "Travels"),
+        });
+        AddPositions(previous, "LocationPoints", (0, "[1]"), (1, "[2]"), (2, "[3]"), (3, "[4]"), (4, "[]"));
+        AddPositions(candidate, "LocationPoints", (0, "[1]"), (1, "[2]"), (3, "[3]"));
+
+        var before = DataSnapshot.Read(previous);
+        var after = DataSnapshot.Read(candidate);
+        var changes = DiffReport.ComputePositionChanges(before, after, QuestJoin.Build(before, after));
+
+        Assert.Equal(
+            new (PositionChangeKind, int?, int?)[]
+            {
+                (PositionChangeKind.Unchanged, 0, 0),
+                (PositionChangeKind.NewText, 1, 1),
+                (PositionChangeKind.NewPlace, 2, 3),
+                (PositionChangeKind.Lost, 3, null),
+            },
+            changes.Select(c => (c.Kind, c.Previous?.SortOrder, c.Candidate?.SortOrder)));
+
+        var section = Section(Render(previous, candidate), "## Map positions");
+        Assert.Contains("- Lost: 1", section);
+        Assert.Contains("| NewText | Stirrup | #1 Old text | #1 New \\| text |", section);
+        Assert.Contains("| Lost | Stirrup | #3 Leaves | - |", section);
+        Assert.DoesNotContain("| Unchanged |", section);
+    }
+
+    [Fact]
+    public void Two_objectives_with_the_same_points_are_matched_to_their_own_places()
+    {
+        var quests = new[] { Quest("key-1", "Stirrup", bsgId: "5c0be13186f7746309d759c8") };
+        var objectives = new[] { ("key-1", 0, "First"), ("key-1", 1, "Second") };
+        var previous = Database("previous.db", quests: quests, objectives: objectives);
+        var candidate = Database("candidate.db", quests: quests, objectives: objectives);
+        AddPositions(previous, "OptionalPoints", (0, "[1]"), (1, "[1]"));
+        AddPositions(candidate, "OptionalPoints", (1, "[1]"));
+
+        var before = DataSnapshot.Read(previous);
+        var after = DataSnapshot.Read(candidate);
+        var changes = DiffReport.ComputePositionChanges(before, after, QuestJoin.Build(before, after));
+
+        Assert.Equal(PositionChangeKind.Unchanged, Assert.Single(changes, c => c.Previous!.SortOrder == 1).Kind);
+        Assert.Equal(PositionChangeKind.Lost, Assert.Single(changes, c => c.Previous!.SortOrder == 0).Kind);
+    }
+
+    [Fact]
+    public void Reports_the_required_items_a_quest_gained_and_lost()
+    {
+        var quests = new[]
+        {
+            Quest("key-1", "Stirrup", bsgId: "5c0be13186f7746309d759c8"),
+            Quest("key-2", "Debut", bsgId: "5936d90786f7742b1420ba5b"),
+        };
+        var previous = Database("previous.db", quests: quests);
+        var candidate = Database("candidate.db", quests: quests);
+        AddRequiredItems(previous, ("key-1", "Malboro", 5, 1), ("key-1", "Malboro", 5, 1), ("key-2", "Bolts", 1, 0));
+        AddRequiredItems(candidate, ("key-1", "Malboro", 5, 1), ("key-1", "Wilston", 5, 0), ("key-2", "Bolts", 1, 0));
+
+        var section = Section(Render(previous, candidate), "## Required items");
+
+        // The second Malboro row is a loss, although one like it stays.
+        Assert.Contains("| Stirrup | 5 x Wilston (Handover) | 5 x Malboro (Handover, found in raid) |", section);
+        Assert.Contains("Quests that stay with other required items: 1", section);
+        Assert.DoesNotContain("Debut", section);
+    }
+
+    [Fact]
+    public void Names_the_items_that_left()
+    {
+        var previous = Database("previous.db", items: new[]
+        {
+            ("item-1", "Ded Moroz figurine", (string?)null), ("item-2", "Bolts", null),
+        });
+        var candidate = Database("candidate.db", items: new[] { ("item-2", "Bolts", (string?)null) });
+
+        var section = Section(Render(previous, candidate), "### Removed items");
+
+        Assert.Contains("- Ded Moroz figurine", section);
+        Assert.DoesNotContain("Bolts", section);
+    }
+
     [Fact]
     public void Reports_the_loyalty_gates_the_candidate_carries()
     {
@@ -932,6 +1041,33 @@ public sealed class DataDiffTests : IDisposable
         SqliteConnection.ClearAllPools();
         return path;
     }
+
+    private static void Run(string path, params string[] statements)
+    {
+        using (var connection = new SqliteConnection($"Data Source={path}"))
+        {
+            connection.Open();
+            foreach (var sql in statements)
+                Execute(connection, sql);
+        }
+
+        SqliteConnection.ClearAllPools();
+    }
+
+    private static void AddPositions(string path, string column, params (int SortOrder, string Points)[] positions) =>
+        Run(path, positions
+            .Select(p => $"UPDATE QuestObjectives SET {column} = '{p.Points}' WHERE SortOrder = {p.SortOrder}")
+            .Prepend($"ALTER TABLE QuestObjectives ADD COLUMN {column} TEXT")
+            .ToArray());
+
+    private static void AddRequiredItems(
+        string path, params (string QuestId, string ItemName, int Count, int RequiresFir)[] items) =>
+        Run(path, items
+            .Select(i => "INSERT INTO QuestRequiredItems VALUES "
+                + $"('{i.QuestId}', '{i.ItemName}', {i.Count}, {i.RequiresFir}, 'Handover')")
+            .Prepend("CREATE TABLE QuestRequiredItems (QuestId TEXT NOT NULL, ItemName TEXT NOT NULL, "
+                + "Count INTEGER NOT NULL, RequiresFIR INTEGER NOT NULL, RequirementType TEXT NOT NULL)")
+            .ToArray());
 
     private static void Execute(SqliteConnection connection, string sql)
     {

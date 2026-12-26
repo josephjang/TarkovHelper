@@ -30,7 +30,18 @@ public sealed record RequirementEdge(string QuestId, string RequiredQuestId, str
 
 public sealed record TraderGate(string QuestId, string TraderName, int RequiredLevel);
 
-public sealed record ObjectiveRow(string QuestId, int SortOrder, string Description);
+/// <param name="Position">
+/// The hand-entered map points, both kinds joined, or null when the objective has none.
+/// </param>
+public sealed record ObjectiveRow(string QuestId, int SortOrder, string Description, string? Map, string? Position);
+
+public sealed record RequiredItemRow(
+    string QuestId,
+    string ItemName,
+    int Count,
+    bool RequiresFIR,
+    string RequirementType,
+    int? DogtagMinLevel);
 
 public sealed record HideoutItemRequirement(string StationId, int Level, string ItemId, int Count);
 
@@ -56,6 +67,7 @@ public sealed class DataSnapshot
     public required List<RequirementEdge> Requirements { get; init; }
     public required List<TraderGate> TraderGates { get; init; }
     public required List<ObjectiveRow> Objectives { get; init; }
+    public required List<RequiredItemRow> RequiredItems { get; init; }
     public required List<HideoutItemRequirement> HideoutItemRequirements { get; init; }
 
     public static DataSnapshot Read(string databasePath)
@@ -77,6 +89,7 @@ public sealed class DataSnapshot
             Requirements = ReadRequirements(connection, schema),
             TraderGates = ReadTraderGates(connection, schema),
             Objectives = ReadObjectives(connection, schema),
+            RequiredItems = ReadRequiredItems(connection, schema),
             HideoutItemRequirements = ReadHideoutItemRequirements(connection, schema),
         };
 
@@ -224,7 +237,9 @@ public sealed class DataSnapshot
             return rows;
 
         using var cmd = new SqliteCommand(
-            Select(schema, "QuestObjectives", "QuestId", "SortOrder", "Description"), connection);
+            Select(schema, "QuestObjectives",
+                "QuestId", "SortOrder", "Description", "MapName", "LocationPoints", "OptionalPoints"),
+            connection);
         using (var reader = cmd.ExecuteReader())
         {
             while (reader.Read())
@@ -232,7 +247,9 @@ public sealed class DataSnapshot
                 rows.Add(new ObjectiveRow(
                     Text(reader, 0),
                     Int(reader, 1) ?? 0,
-                    Text(reader, 2)));
+                    Text(reader, 2),
+                    Str(reader, 3),
+                    PositionOf(Str(reader, 4), Str(reader, 5))));
             }
         }
 
@@ -243,6 +260,40 @@ public sealed class DataSnapshot
             var byQuest = string.CompareOrdinal(left.QuestId, right.QuestId);
             return byQuest != 0 ? byQuest : left.SortOrder.CompareTo(right.SortOrder);
         });
+        return rows;
+    }
+
+    private static string? PositionOf(string? area, string? optional)
+    {
+        static string Points(string? json) => string.IsNullOrWhiteSpace(json) || json.Trim() == "[]" ? "" : json;
+
+        var position = $"{Points(area)}|{Points(optional)}";
+        return position == "|" ? null : position;
+    }
+
+    private static List<RequiredItemRow> ReadRequiredItems(
+        SqliteConnection connection, SortedDictionary<string, TableSchema> schema)
+    {
+        var rows = new List<RequiredItemRow>();
+        if (!schema.ContainsKey("QuestRequiredItems"))
+            return rows;
+
+        using var cmd = new SqliteCommand(
+            Select(schema, "QuestRequiredItems",
+                "QuestId", "ItemName", "Count", "RequiresFIR", "RequirementType", "DogtagMinLevel"),
+            connection);
+        using var reader = cmd.ExecuteReader();
+        while (reader.Read())
+        {
+            rows.Add(new RequiredItemRow(
+                Text(reader, 0),
+                Text(reader, 1),
+                Int(reader, 2) ?? 0,
+                Int(reader, 3) is int fir && fir != 0,
+                Text(reader, 4),
+                Int(reader, 5)));
+        }
+
         return rows;
     }
 

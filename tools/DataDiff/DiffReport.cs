@@ -48,6 +48,8 @@ public static class DiffReport
         RenderPrerequisites(report, previous, candidate);
         RenderTraderGates(report, previous, candidate);
         RenderObjectiveShapeChanges(report, previous, candidate, join);
+        RenderMapPositions(report, previous, candidate, join);
+        RenderRequiredItems(report, previous, candidate, join);
         RenderItems(report, previous, candidate);
         RenderIconCoverage(report, candidate, options.IconDirectory);
         RenderHideout(report, previous, candidate);
@@ -207,30 +209,33 @@ public static class DiffReport
         report.AppendLine("## Quest field changes");
         report.AppendLine();
 
-        var fields = new (string Name, Func<QuestRow, string?> Read, bool ListInFull)[]
+        // Each of these is listed value by value. A count alone says that something changed and
+        // leaves the reviewer to open both databases to see what.
+        var fields = new (string Name, Func<QuestRow, string?> Read)[]
         {
-            ("KappaRequired", q => q.KappaRequired ? "1" : "0", true),
-            ("MinLevel", q => q.MinLevel?.ToString(), true),
-            ("Trader", q => q.Trader, true),
-            ("Faction", q => q.Faction, true),
-            ("RequiredEdition", q => q.RequiredEdition, true),
-            ("ExcludedEdition", q => q.ExcludedEdition, true),
-            ("Location", q => q.Location, false),
-            ("MinScavKarma", q => q.MinScavKarma?.ToString(), false),
-            ("RequiredPrestigeLevel", q => q.RequiredPrestigeLevel?.ToString(), false),
-            ("RequiredDecodeCount", q => q.RequiredDecodeCount?.ToString(), false),
-            ("NameKO", q => q.NameKO, false),
-            ("NameJA", q => q.NameJA, false),
-            ("BsgId", q => q.BsgId, false),
+            ("KappaRequired", q => q.KappaRequired ? "1" : "0"),
+            ("MinLevel", q => q.MinLevel?.ToString()),
+            ("Trader", q => q.Trader),
+            ("Faction", q => q.Faction),
+            ("RequiredEdition", q => q.RequiredEdition),
+            ("ExcludedEdition", q => q.ExcludedEdition),
+            ("Location", q => q.Location),
+            ("MinScavKarma", q => q.MinScavKarma?.ToString()),
+            ("RequiredPrestigeLevel", q => q.RequiredPrestigeLevel?.ToString()),
+            ("RequiredDecodeCount", q => q.RequiredDecodeCount?.ToString()),
+            ("NameEN", q => q.NameEN),
+            ("NameKO", q => q.NameKO),
+            ("NameJA", q => q.NameJA),
+            ("BsgId", q => q.BsgId),
         };
 
         report.AppendLine("| Field | Changed |");
         report.AppendLine("|---|---:|");
-        foreach (var (name, read, _) in fields)
+        foreach (var (name, read) in fields)
             report.AppendLine($"| {name} | {join.Pairs.Count(p => read(p.Previous) != read(p.Candidate))} |");
         report.AppendLine();
 
-        foreach (var (name, read, listInFull) in fields.Where(f => f.ListInFull))
+        foreach (var (name, read) in fields)
         {
             var changed = join.Pairs.Where(p => read(p.Previous) != read(p.Candidate)).ToList();
             if (changed.Count == 0)
@@ -378,6 +383,148 @@ public static class DiffReport
         return changes;
     }
 
+    private static void RenderMapPositions(
+        StringBuilder report, DataSnapshot previous, DataSnapshot candidate, QuestJoin join)
+    {
+        report.AppendLine("## Map positions");
+        report.AppendLine();
+        report.AppendLine("Hand-entered positions of the quests that stay. Every position that is not on the same "
+            + "text at the same place is listed, because a marker on the wrong objective sends the player to the "
+            + "wrong spot.");
+        report.AppendLine();
+
+        var changes = ComputePositionChanges(previous, candidate, join);
+        foreach (var kind in Enum.GetValues<PositionChangeKind>())
+            report.AppendLine($"- {kind}: {changes.Count(c => c.Kind == kind)}");
+        report.AppendLine();
+
+        var toReview = changes.Where(c => c.Kind != PositionChangeKind.Unchanged).ToList();
+        if (toReview.Count == 0)
+            return;
+
+        report.AppendLine("| Change | Quest | Previous objective | Candidate objective |");
+        report.AppendLine("|---|---|---|---|");
+        foreach (var change in toReview.OrderBy(c => c.Kind))
+            report.AppendLine($"| {change.Kind} | {change.Quest} | {Line(change.Previous)} | {Line(change.Candidate)} |");
+        report.AppendLine();
+
+        static string Line(ObjectiveRow? objective) =>
+            objective == null
+                ? "-"
+                : $"#{objective.SortOrder} {Cell(objective.Description)}"
+                  + (string.IsNullOrEmpty(objective.Map) ? "" : $" ({objective.Map})");
+    }
+
+    /// <summary>
+    /// Where each position of a matched quest ended up, found by the points themselves. This
+    /// reads the two databases only, so it also checks the rule the refresh followed.
+    /// </summary>
+    public static List<PositionChange> ComputePositionChanges(
+        DataSnapshot previous, DataSnapshot candidate, QuestJoin join)
+    {
+        var before = previous.Objectives.ToLookup(o => o.QuestId, StringComparer.Ordinal);
+        var after = candidate.Objectives.ToLookup(o => o.QuestId, StringComparer.Ordinal);
+        var changes = new List<PositionChange>();
+
+        foreach (var pair in join.Pairs.OrderBy(p => p.Candidate.Name, StringComparer.Ordinal))
+        {
+            var unclaimed = after[pair.Candidate.Id].Where(o => o.Position != null).ToList();
+            var moved = new List<ObjectiveRow>();
+
+            // The unmoved ones first: two objectives of one quest can hold the same points.
+            foreach (var objective in before[pair.Previous.Id].Where(o => o.Position != null))
+            {
+                var stayed = unclaimed.FirstOrDefault(o =>
+                    o.SortOrder == objective.SortOrder && o.Position == objective.Position);
+                if (stayed == null)
+                {
+                    moved.Add(objective);
+                    continue;
+                }
+
+                unclaimed.Remove(stayed);
+                changes.Add(new PositionChange(
+                    stayed.Description == objective.Description
+                        ? PositionChangeKind.Unchanged
+                        : PositionChangeKind.NewText,
+                    pair.Candidate.Name, objective, stayed));
+            }
+
+            foreach (var objective in moved)
+            {
+                var target = unclaimed.FirstOrDefault(o => o.Position == objective.Position);
+                if (target != null)
+                    unclaimed.Remove(target);
+                changes.Add(new PositionChange(
+                    target == null ? PositionChangeKind.Lost : PositionChangeKind.NewPlace,
+                    pair.Candidate.Name, objective, target));
+            }
+
+            changes.AddRange(unclaimed.Select(o =>
+                new PositionChange(PositionChangeKind.Added, pair.Candidate.Name, null, o)));
+        }
+
+        return changes;
+    }
+
+    private static void RenderRequiredItems(
+        StringBuilder report, DataSnapshot previous, DataSnapshot candidate, QuestJoin join)
+    {
+        report.AppendLine("## Required items");
+        report.AppendLine();
+
+        var changes = ComputeRequiredItemChanges(previous, candidate, join);
+        report.AppendLine($"- Quests that stay with other required items: {changes.Count}");
+        report.AppendLine();
+
+        if (changes.Count == 0)
+            return;
+
+        report.AppendLine("| Quest | Added | Removed |");
+        report.AppendLine("|---|---|---|");
+        foreach (var change in changes)
+            report.AppendLine($"| {change.Quest} | {Join(change.Added)} | {Join(change.Removed)} |");
+        report.AppendLine();
+    }
+
+    /// <summary>
+    /// Every matched quest whose required items differ, with the rows gained and lost. A changed
+    /// count is one row lost and one gained.
+    /// </summary>
+    public static List<RequiredItemChange> ComputeRequiredItemChanges(
+        DataSnapshot previous, DataSnapshot candidate, QuestJoin join)
+    {
+        var before = previous.RequiredItems.ToLookup(i => i.QuestId, Describe, StringComparer.Ordinal);
+        var after = candidate.RequiredItems.ToLookup(i => i.QuestId, Describe, StringComparer.Ordinal);
+        var changes = new List<RequiredItemChange>();
+
+        foreach (var pair in join.Pairs.OrderBy(p => p.Candidate.Name, StringComparer.Ordinal))
+        {
+            var gained = Without(after[pair.Candidate.Id], before[pair.Previous.Id]);
+            var lost = Without(before[pair.Previous.Id], after[pair.Candidate.Id]);
+            if (gained.Count > 0 || lost.Count > 0)
+                changes.Add(new RequiredItemChange(pair.Candidate.Name, gained, lost));
+        }
+
+        return changes;
+
+        static string Describe(RequiredItemRow item) =>
+            $"{item.Count} x {Cell(item.ItemName)} ({item.RequirementType}"
+            + (item.RequiresFIR ? ", found in raid" : "")
+            + (item.DogtagMinLevel is { } level ? $", level {level}" : "")
+            + ")";
+
+        // Not Except, which would hide a second identical row.
+        static List<string> Without(IEnumerable<string> rows, IEnumerable<string> others)
+        {
+            var left = rows.ToList();
+            foreach (var other in others)
+                left.Remove(other);
+            left.Sort(StringComparer.Ordinal);
+            return left;
+        }
+    }
+
     private static void RenderItems(StringBuilder report, DataSnapshot previous, DataSnapshot candidate)
     {
         report.AppendLine("## Items");
@@ -399,6 +546,15 @@ public static class DiffReport
         report.AppendLine();
         report.AppendLine("A renamed item loses its inventory count: counts are keyed by the item's name inside the app.");
         report.AppendLine();
+
+        if (removed.Count > 0)
+        {
+            report.AppendLine("### Removed items");
+            report.AppendLine();
+            foreach (var item in removed.OrderBy(i => i.Name, StringComparer.Ordinal))
+                report.AppendLine($"- {item.Name} ({Code(item.BsgId)})");
+            report.AppendLine();
+        }
 
         if (renamed.Count > 0)
         {
@@ -553,6 +709,9 @@ public static class DiffReport
 
     private static string Value(string? value) => string.IsNullOrEmpty(value) ? "_(none)_" : value;
 
+    /// <summary>Free wiki text inside a table cell, where a bare "|" would start a new column.</summary>
+    private static string Cell(string text) => text.Replace("|", "\\|");
+
     private static string Join(IReadOnlyCollection<string> values) => values.Count == 0 ? "-" : string.Join("<br>", values);
 
     /// <summary>
@@ -617,6 +776,31 @@ public sealed record PrerequisiteChange(string Quest, IReadOnlyList<string> Adde
 
 /// <summary>One matched quest whose objective list changed count or order.</summary>
 public sealed record ObjectiveShapeChange(string Quest, int PreviousCount, int CandidateCount);
+
+public enum PositionChangeKind
+{
+    /// <summary>Same place, same text.</summary>
+    Unchanged,
+
+    /// <summary>Same place, other text.</summary>
+    NewText,
+
+    /// <summary>Another place in the list.</summary>
+    NewPlace,
+
+    /// <summary>On no objective of the candidate.</summary>
+    Lost,
+
+    /// <summary>In the candidate only.</summary>
+    Added,
+}
+
+/// <summary>Where one hand-entered map position was and is now.</summary>
+public sealed record PositionChange(
+    PositionChangeKind Kind, string Quest, ObjectiveRow? Previous, ObjectiveRow? Candidate);
+
+/// <summary>One matched quest whose required items differ, each rendered as it will be read.</summary>
+public sealed record RequiredItemChange(string Quest, IReadOnlyList<string> Added, IReadOnlyList<string> Removed);
 
 public sealed record QuestPair(QuestRow Previous, QuestRow Candidate, QuestMatchKind MatchedBy);
 
