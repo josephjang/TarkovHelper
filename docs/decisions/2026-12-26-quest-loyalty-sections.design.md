@@ -103,7 +103,10 @@ before it looks at the marker switch. The full list feeds the chip counts and th
 hint. The list limited to the selected sections feeds the markers, the progress
 count and the drawer. The drawer then applies its own filters as today. One
 `MapPage` method refreshes the markers first and then the drawer if it is open.
-Progress events, a map change, a chip click and a data update all call it. The
+Progress events, a map change, a chip click, the marker switch and a data update
+all call it. The profile setting events that `QuestListPage` listens to call it
+through a `RefreshCoalescer`, as on that page, because one profile change raises
+many of them. The
 drawer keeps its scroll position and its expanded groups in a refresh that the
 user did not start. `MapPage` also listens to `QuestDbService.DataRefreshed`, so
 the sections are right whichever service finishes first.
@@ -180,7 +183,9 @@ Unit and database tests run with `dotnet test TarkovHelper.Tests`. End-to-end
   three languages. The wording is compared with the game by hand.
 - R20: read by hand in the review.
 - R21: an E2E test completes an objective with the drawer open and reads the chip.
-  A second one switches the markers off and changes the map.
+  A second one switches the markers off, changes the map and switches them on. A
+  third one raises the player level with the Map tab open. A unit test covers a
+  data update that adds the column.
 - Speed: with all 488 quests and grouping on, the time of `ApplyFilters` is measured
   against grouping off. Scrolling is checked by hand.
 
