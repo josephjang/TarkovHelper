@@ -926,7 +926,7 @@ namespace TarkovDBEditor.Services
         {
             try
             {
-                var filePath = PublishableIconPath(wikiId);
+                var filePath = PublishableIconPath(_iconDir, wikiId);
 
                 using var response = await _httpClient.GetAsync(iconUrl, cancellationToken);
                 response.EnsureSuccessStatusCode();
@@ -983,10 +983,11 @@ namespace TarkovDBEditor.Services
         /// Where an item's icon is stored. Always .png, whatever the picture's format: the app and
         /// the publish step look for that name only, and a reader detects the format from the bytes.
         /// </summary>
-        private string PublishableIconPath(string wikiId) => Path.Combine(_iconDir, $"{wikiId}.png");
+        internal static string PublishableIconPath(string iconDir, string wikiId) =>
+            Path.Combine(iconDir, $"{wikiId}.png");
 
         /// <summary>Whether the item has an icon file that a publish would ship.</summary>
-        public bool HasPublishableIcon(string wikiId) => File.Exists(PublishableIconPath(wikiId));
+        public bool HasPublishableIcon(string wikiId) => File.Exists(PublishableIconPath(_iconDir, wikiId));
 
         /// <summary>
         /// 특정 WikiID의 아이콘 파일 경로 가져오기 (없으면 null)
