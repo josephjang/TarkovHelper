@@ -2677,10 +2677,11 @@ namespace TarkovDBEditor.Services
         }
 
         private static async Task<bool> TableExistsAsync(
-            SqliteConnection connection, string tableName, CancellationToken cancellationToken)
+            SqliteConnection connection, string tableName, CancellationToken cancellationToken,
+            SqliteTransaction? transaction = null)
         {
             await using var cmd = new SqliteCommand(
-                "SELECT name FROM sqlite_master WHERE type='table' AND name=@Name", connection);
+                "SELECT name FROM sqlite_master WHERE type='table' AND name=@Name", connection, transaction);
             cmd.Parameters.AddWithValue("@Name", tableName);
             return await cmd.ExecuteScalarAsync(cancellationToken) != null;
         }
@@ -4340,12 +4341,8 @@ namespace TarkovDBEditor.Services
         {
             var locations = new Dictionary<string, (string Name, string? Location)>(StringComparer.Ordinal);
 
-            using (var existsCmd = new SqliteCommand(
-                "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name='Quests'", connection, transaction))
-            {
-                if (Convert.ToInt32(await existsCmd.ExecuteScalarAsync()) == 0)
-                    return locations;
-            }
+            if (!await TableExistsAsync(connection, "Quests", CancellationToken.None, transaction))
+                return locations;
 
             using var cmd = new SqliteCommand("SELECT Id, Name, Location FROM Quests", connection, transaction);
             using var reader = await cmd.ExecuteReaderAsync();
