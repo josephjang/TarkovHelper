@@ -14,6 +14,10 @@ namespace TarkovDBEditor.Services
     /// decides first, and the place only when the text is new. A position whose objective is
     /// unclear is dropped: the player follows the marker, so none is better than a wrong one.
     /// </para>
+    /// <para>
+    /// The table does not keep places unique, so a row added by hand can repeat one. A place that
+    /// several old rows share identifies none of them, and only their text can.
+    /// </para>
     /// </summary>
     internal static class ObjectivePositionCarryOver
     {
@@ -58,12 +62,16 @@ namespace TarkovDBEditor.Services
                 .Union(RepeatedTexts(after.Select(a => a.Description)), StringComparer.Ordinal)
                 .ToHashSet(StringComparer.Ordinal);
 
-            var beforeByPlace = before.ToDictionary(b => b.SortOrder);
+            var beforeByPlace = before
+                .GroupBy(b => b.SortOrder)
+                .Where(g => g.Count() == 1)
+                .ToDictionary(g => g.Key, g => g.Single());
             var beforeByText = before
                 .Where(b => !ambiguous.Contains(TextKey(b.Description)))
                 .ToDictionary(b => TextKey(b.Description), StringComparer.Ordinal);
 
-            var takenBy = new Dictionary<int, After>();
+            // By the row itself, because rows can share a place.
+            var takenBy = new Dictionary<Before, After>(ReferenceEqualityComparer.Instance);
             var newTexts = new List<After>();
 
             foreach (var objective in after)
@@ -75,12 +83,12 @@ namespace TarkovDBEditor.Services
                     if (beforeByPlace.TryGetValue(objective.SortOrder, out var samePlace)
                         && TextKey(samePlace.Description) == text)
                     {
-                        takenBy[samePlace.SortOrder] = objective;
+                        takenBy[samePlace] = objective;
                     }
                 }
                 else if (beforeByText.TryGetValue(text, out var sameText))
                 {
-                    takenBy[sameText.SortOrder] = objective;
+                    takenBy[sameText] = objective;
                 }
                 else
                 {
@@ -95,7 +103,7 @@ namespace TarkovDBEditor.Services
                 if (beforeByPlace.TryGetValue(objective.SortOrder, out var samePlace)
                     && !ambiguous.Contains(TextKey(samePlace.Description)))
                 {
-                    takenBy.TryAdd(samePlace.SortOrder, objective);
+                    takenBy.TryAdd(samePlace, objective);
                 }
             }
 
@@ -104,7 +112,7 @@ namespace TarkovDBEditor.Services
                 .OrderBy(b => b.SortOrder)
                 .Select(b =>
                 {
-                    takenBy.TryGetValue(b.SortOrder, out var to);
+                    takenBy.TryGetValue(b, out var to);
                     return new Decision(OutcomeOf(b, to), b, to);
                 })
                 .ToList();
