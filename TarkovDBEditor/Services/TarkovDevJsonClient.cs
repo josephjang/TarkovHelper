@@ -183,7 +183,8 @@ namespace TarkovDBEditor.Services
         /// <summary>
         /// The prestige level a task requires, or null when it requires none. A task names a
         /// prestige by id and the same file lists the prestiges, so an id with no level means the
-        /// file changed shape. The run stops there: a null would offer the quest to everyone.
+        /// file changed shape. The fetch of the tasks fails there and the previous task cache
+        /// stays, because a null would offer the quest to everyone.
         /// </summary>
         private static int? ResolvePrestigeLevel(JsonTask task, string nameEn, List<JsonPrestige>? prestige)
         {
