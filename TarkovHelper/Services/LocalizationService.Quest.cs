@@ -452,9 +452,9 @@ public partial class LocalizationService
 
     // The detail pane's Kappa section (shown for Collector) and the Kappa quest list window it
     // opens, which the Collector page opens too. One count, one label, app-wide: the flagged
-    // quests are "Kappa quests", never "prerequisites". Collector's twelve prerequisites and
-    // the thirteen flagged quests are different sets, and the old literal "Prerequisites:
-    // (x/13 completed)" sent a player who had done all twelve looking for the one they missed
+    // quests are "Kappa quests", never "prerequisites". Collector's prerequisites and the
+    // flagged quests are different sets, and the old literal "Prerequisites: (x/13 completed)"
+    // sent a player who had done all the prerequisites looking for the one they missed
     // (feature-kappa-collector-1-1.md, R4 and PD2). "Kappa" renders as "카파" in KO and stays
     // "Kappa" in JA.
 

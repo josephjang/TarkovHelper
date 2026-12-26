@@ -21,8 +21,8 @@ public partial class LocalizationService
 
     // The item list's scope, named for what the page does: Collector's own items, plus the items
     // of its PREREQUISITE quests when the option is on. The old labels ("Include Pre-Quest",
-    // "Kappa Quests Only") were wrong twice over: the page never lists the thirteen flagged
-    // quests' items as a set, and with the option off it lists Collector's and nobody else's
+    // "Kappa Quests Only") were wrong twice over: the page never lists the flagged quests'
+    // items as a set, and with the option off it lists Collector's and nobody else's
     // (feature-kappa-collector-1-1.md, R6). These five say "prerequisites" on purpose; the Kappa
     // strings in LocalizationService.Quest.cs say "Kappa quests" on purpose. The two sets are
     // different sets.

@@ -347,9 +347,9 @@ namespace TarkovHelper.Services
         /// The quests the game flags as required for the Kappa container, which is the one
         /// membership rule every Kappa surface reads: the quest tab's gauge and filter, the row
         /// badges, Collector's detail pane and the Collector page. Collector itself carries the
-        /// flag and is a member, because the thirteenth quest is the one that awards the
-        /// container. Rows with no NormalizedName are left out: they have no progress key, so
-        /// they could never be done and would only inflate the total
+        /// flag and is a member, because it is the quest that awards the container. Rows
+        /// with no NormalizedName are left out: they have no progress key, so they could never
+        /// be done and would only inflate the total
         /// (feature-kappa-collector-1-1.spec.md, TD2).
         /// </summary>
         private IEnumerable<TarkovTask> KappaQuests()
