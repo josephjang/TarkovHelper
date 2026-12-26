@@ -1202,9 +1202,9 @@ namespace TarkovDBEditor.Services
 
             /// <summary>
             /// Fails a run in which an item with a game record has no icon file. A failed download
-            /// used to be a line in the log, so a run whose every download was refused still
-            /// reported success and published 156 items without a picture. The next run downloads
-            /// only what is missing, so running again is the fix for a network error.
+            /// used to be a line in the log, so a trial run whose 156 downloads were all refused
+            /// still reported success. The next run downloads only what is missing, so running
+            /// again is the fix for a network error.
             /// </summary>
             public static void AssertGameItemsHaveIcons(
                 IReadOnlyList<(string Id, string Name, string Reason)> withoutIcon)
