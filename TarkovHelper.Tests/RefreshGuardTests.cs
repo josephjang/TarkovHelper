@@ -462,11 +462,8 @@ public sealed class RefreshGuardTests
 
     private static void StubHttp(WikiCacheService service, Func<HttpRequestMessage, HttpResponseMessage> answer)
     {
-        var field = typeof(WikiCacheService).GetField(
-            "_httpClient", System.Reflection.BindingFlags.Instance | System.Reflection.BindingFlags.NonPublic);
-        Assert.True(field != null, "WikiCacheService no longer has an _httpClient field to stub.");
-        (field!.GetValue(service) as HttpClient)?.Dispose();
-        field.SetValue(service, new HttpClient(new AnsweringHandler(answer)));
+        (TestReflection.GetPrivateField(service, "_httpClient") as HttpClient)?.Dispose();
+        TestReflection.SetPrivateField(service, "_httpClient", new HttpClient(new AnsweringHandler(answer)));
     }
 
     private sealed class AnsweringHandler : HttpMessageHandler
