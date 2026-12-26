@@ -61,6 +61,23 @@ public sealed class DogtagFactionIconTests
     }
 
     [Theory]
+    [InlineData(".jpg")]
+    [InlineData(".webp")]
+    public async Task A_base_picture_under_another_extension_is_not_cut(string extension)
+    {
+        // An item icon is always <id>.png. Neither a publish nor the app reads another name.
+        using var fixture = FixtureAskingForBothFactions();
+        WriteBasePicture(fixture, width: 127, height: 64);
+        File.Move(IconPath(fixture, BaseItemId), Path.Combine(IconDir(fixture), BaseItemId + extension));
+
+        var log = await RefreshAndReadLogAsync(fixture);
+
+        Assert.False(File.Exists(IconPath(fixture, "dogtag-bear")));
+        Assert.False(File.Exists(IconPath(fixture, "dogtag-usec")));
+        Assert.Contains(log, line => line.Contains($"Base icon not found for Id: {BaseItemId}"));
+    }
+
+    [Theory]
     [InlineData(false)]
     [InlineData(true)]
     public async Task With_no_readable_base_picture_the_missing_files_are_named(bool damaged)

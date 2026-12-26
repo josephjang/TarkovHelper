@@ -2755,18 +2755,13 @@ namespace TarkovDBEditor.Services
             string? baseDogtagIconPath = null;
             if (baseDogtagItem != null && !string.IsNullOrEmpty(baseDogtagItem.Id))
             {
-                var extensions = new[] { ".png", ".jpg", ".jpeg", ".gif", ".webp" };
-                foreach (var ext in extensions)
+                var path = WikiCacheService.PublishableIconPath(iconDir, baseDogtagItem.Id);
+                if (File.Exists(path))
                 {
-                    var path = Path.Combine(iconDir, $"{baseDogtagItem.Id}{ext}");
-                    if (File.Exists(path))
-                    {
-                        baseDogtagIconPath = path;
-                        logBuilder?.AppendLine($"  [DOGTAG ICON] Found base icon: {baseDogtagItem.Id}{ext}");
-                        break;
-                    }
+                    baseDogtagIconPath = path;
+                    logBuilder?.AppendLine($"  [DOGTAG ICON] Found base icon: {Path.GetFileName(path)}");
                 }
-                if (baseDogtagIconPath == null)
+                else
                 {
                     logBuilder?.AppendLine($"  [DOGTAG ICON] Base icon not found for Id: {baseDogtagItem.Id}");
                 }
