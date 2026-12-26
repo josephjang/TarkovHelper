@@ -37,7 +37,7 @@ comes from the wiki, joined by task id on 2026-12-26.
 | Section | Tasks | Required player level, median (highest) | Reward XP, median | Has a kill objective | Has a prerequisite quest |
 |---|---|---|---|---|---|
 | LL1 | 70 | 0 (1) | 3,000 | 24% | 0% |
-| LL2 | 94 | 0 (25) | 10,000 | 23% | 2% |
+| LL2 | 93 | 0 (25) | 10,000 | 23% | 2% |
 | LL3 | 83 | 0 (29) | 28,000 | 35% | 10% |
 | LL4 | 51 | 36 (55) | 65,000 | 65% | 12% |
 | Main | 104 | 12 (50) | 28,000 | 28% | 91% |
@@ -55,7 +55,7 @@ D9 puts first. The proportions matter here, not the exact counts.
 It follows the gate order of `QuestProgressService.GetStatus` for a fresh
 profile at level 15 with every trader at loyalty 1. It is a script and not
 the app, so its counts are approximate. About 206 quests are Active: 70 in
-LL1, 61 in LL2, 43 in LL3, 15 in LL4, 9 main and 8 without a section. The
+LL1, 60 in LL2, 43 in LL3, 15 in LL4, 9 main and 9 without a section. The
 list shows them mixed together. A player who wants to finish the LL1 quests
 first cannot learn from the app which quests those are.
 
@@ -133,8 +133,10 @@ marks a new control.
   quest: loyalty level 1, 2, 3 or 4, main, or no value. `WikiQuestService` in
   TarkovDBEditor reads it from the `LL requirement` field of the wiki quest
   infobox.
-- R2: A quest with a blank field is main when another quest of its trader
-  carries a level. Every other quest without a level has no value.
+- R2: A quest is main when all of these hold: its wiki page has the
+  `LL requirement` field, the field is empty, the JSON API serves the quest,
+  and another quest of its trader carries a level. A quest without a level that
+  fails one of these has no value. A page without the field is such a case.
 - R3: The value is an additive column inside the current data format. A
   released client reads the new database unchanged. `DataFormatDriftTests`
   passes after its baseline adopts the addition. The report of
@@ -238,7 +240,7 @@ objectives. The drawer names LL3, and one click adds it to the selection.
   considered, because many players plan around the story chains. It was
   rejected for now for two reasons. The game's order lets a player compare
   the two screens line by line, and it keeps LL1 at the top, where a new
-  player starts. The prerequisite data also favors it. In 44 prerequisite
+  player starts. The prerequisite data also favors it. In 42 prerequisite
   rows a main quest needs a quest from an LL section. In 12 rows it is the
   reverse. Revisit after players have used the view for the first weeks of a
   wipe. If they plan around main first, move it or make its position a
@@ -254,9 +256,10 @@ objectives. The drawer names LL3, and one click adds it to the selection.
 
 - **D5: With grouping on, the section decides a quest's position before its
   prerequisites do.** A quest can then appear above its prerequisite, when the
-  prerequisite sits in a later section. In 12 of the 216 prerequisite rows of
-  the bundled database, an LL3 or LL4 quest needs a main quest. One example
-  is Broadcast - Part 3, which needs Broadcast - Part 2. Moving such quests
+  prerequisite sits in a later section. This holds for 22 of the 216
+  prerequisite rows of the bundled database. In 12 rows an LL3 or LL4 quest
+  needs a main quest: Broadcast - Part 3 needs Broadcast - Part 2. In 10 rows a
+  main quest needs a quest in Other. Moving such quests
   so that every prerequisite comes first was rejected. A quest in a section
   other than the game's defeats the purpose of the grouping, and the detail
   pane still names the prerequisite. The prerequisite order holds inside each
@@ -271,16 +274,23 @@ objectives. The drawer names LL3, and one click adds it to the selection.
   The wiki names the section on each quest page, but people fill it in by
   hand, which is why R4 exists. The check is useful today. Of the 27
   variables, 26 map to one trader and one section. The last one exposes one
-  quest page without a value (The Tarkov Butcher). Revisit when the API
-  publishes the section as a field of its own.
+  quest page without the field (The Tarkov Butcher), whose variable belongs to
+  LL2. The correction belongs on the wiki page, so the quest is in Other until
+  then. Revisit when the API publishes the section as a field of its own.
 
 - **D7: Quests without a section form one last group.** Hiding them was
   rejected because the list must hold every quest that passes the filters.
   Counting them as main was rejected because it gives them a label that the
-  game does not. The group holds the quests of traders without loyalty
-  sections (BTR Driver, Lightkeeper, Ref) and any quest that the source does
-  not classify. Revisit if the game shows those traders' tasks under a
-  section name of their own.
+  game does not. The group holds three kinds of quest. The first is the quests
+  of traders without loyalty sections (BTR Driver, Lightkeeper, Ref). The second
+  is quests that the JSON API does not serve: seasonal quests, and quests that
+  the game removed, such as the Make Amends chain. The third is any quest whose
+  wiki page lacks the field. Classifying by the wiki field alone was considered
+  for the second kind. It was rejected because nine quests that the API does not
+  serve have an empty field, and they would appear among the main tasks. Under
+  R2 the bundled database has 291 quests in LL1 to LL4, 112 main and 85 in
+  Other. Revisit if the game shows those traders' tasks under a section name of
+  their own.
 
 - **D8: The map keeps one selection for all maps.** One selection per map
   was considered. It was rejected because the selection states a plan ("LL1
@@ -306,7 +316,7 @@ objectives. The drawer names LL3, and one click adds it to the selection.
   puts a quest in the wrong section or in the last group. Accepted: R4 reports
   disagreements with the API at build time, and the result of an error is a
   misplaced row, not a wrong status.
-- R2 makes ten Fence quests main, because five Fence quests carry LL1 on the
+- R2 makes 11 Fence quests main, because five Fence quests carry LL1 on the
   wiki. Nobody has compared that with the game's Fence screen. Compare them
   before the data ships, and adjust R2 if the game shows something else.
 - The fresh-profile counts in Problem come from a script, not from the app.
