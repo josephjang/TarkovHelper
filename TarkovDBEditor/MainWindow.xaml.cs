@@ -360,15 +360,9 @@ public partial class MainWindow : Window
                 devOnlyPath,
                 progress => Dispatcher.Invoke(() => ViewModel.StatusMessage = progress));
 
-            // 아이콘 이미지 배치 다운로드
-            ViewModel.StatusMessage = "Downloading icon images...";
-            var iconItems = itemList.Items
-                .Select(i => (i.Id, i.IconUrl))
-                .ToList();
-            var downloadResult = await cacheService.DownloadIconsAsync(
-                iconItems,
-                progress => Dispatcher.Invoke(() => ViewModel.StatusMessage = progress));
-
+            // The links go into the JSON only. The wiki's image server does not want automated
+            // downloads, and a wiki picture in wiki_data/icons would keep Fetch Wiki Data from
+            // taking the tarkov.dev one.
             var itemsWithIcon = itemList.Items.Count(i => !string.IsNullOrEmpty(i.IconUrl));
             ViewModel.StatusMessage = $"Export complete: {enrichResult.MatchedCount}/{enrichResult.TotalItems} matched, {itemsWithIcon} with icons";
 
@@ -386,9 +380,7 @@ public partial class MainWindow : Window
                 $"- Failed: {cacheUpdateResult.Failed}\n\n" +
                 $"Icon Data:\n" +
                 $"- Items with icon URL: {itemsWithIcon}\n" +
-                $"- Icons downloaded: {downloadResult.Downloaded}\n" +
-                $"- Icons already cached: {downloadResult.AlreadyDownloaded}\n" +
-                $"- Download failed: {downloadResult.Failed}\n\n" +
+                $"- Fetch Wiki Data downloads the icons\n\n" +
                 $"tarkov.dev Enrichment:\n" +
                 $"- Matched: {enrichResult.MatchedCount}\n" +
                 $"- Wiki only (dev_missing): {enrichResult.MissingCount}\n" +
@@ -400,7 +392,6 @@ public partial class MainWindow : Window
                 $"- {structurePath}\n" +
                 $"- {treePath}\n" +
                 $"- {categoriesPath}\n" +
-                $"- wiki_data/icons/ (icon images)\n" +
                 $"- wiki_data/cache/ (page cache)",
                 "Wiki Export Complete",
                 MessageBoxButton.OK,
