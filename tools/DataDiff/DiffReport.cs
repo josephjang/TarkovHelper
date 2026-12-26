@@ -246,7 +246,7 @@ public static class DiffReport
             report.AppendLine("| Quest | Previous | Candidate |");
             report.AppendLine("|---|---|---|");
             foreach (var pair in changed.OrderBy(p => p.Candidate.Name, StringComparer.Ordinal))
-                report.AppendLine($"| {pair.Candidate.Name} | {Value(read(pair.Previous))} | {Value(read(pair.Candidate))} |");
+                report.AppendLine($"| {Cell(pair.Candidate.Name)} | {Value(read(pair.Previous))} | {Value(read(pair.Candidate))} |");
             report.AppendLine();
         }
     }
@@ -406,14 +406,14 @@ public static class DiffReport
         report.AppendLine("| Change | Quest | Previous objective | Candidate objective |");
         report.AppendLine("|---|---|---|---|");
         foreach (var change in toReview.OrderBy(c => c.Kind))
-            report.AppendLine($"| {change.Kind} | {change.Quest} | {Line(change.Previous)} | {Line(change.Candidate)} |");
+            report.AppendLine($"| {change.Kind} | {Cell(change.Quest)} | {Line(change.Previous)} | {Line(change.Candidate)} |");
         report.AppendLine();
 
         static string Line(ObjectiveRow? objective) =>
             objective == null
                 ? "-"
                 : $"#{objective.SortOrder} {Cell(objective.Description)}"
-                  + (string.IsNullOrEmpty(objective.Map) ? "" : $" ({objective.Map})");
+                  + (string.IsNullOrEmpty(objective.Map) ? "" : $" ({Cell(objective.Map)})");
     }
 
     /// <summary>
@@ -523,7 +523,7 @@ public static class DiffReport
         report.AppendLine("| Quest | Added | Removed |");
         report.AppendLine("|---|---|---|");
         foreach (var change in changes)
-            report.AppendLine($"| {change.Quest} | {Join(change.Added)} | {Join(change.Removed)} |");
+            report.AppendLine($"| {Cell(change.Quest)} | {Join(change.Added)} | {Join(change.Removed)} |");
         report.AppendLine();
     }
 
@@ -601,7 +601,7 @@ public static class DiffReport
             report.AppendLine("| Previous name | New name |");
             report.AppendLine("|---|---|");
             foreach (var (before, current) in renamed.OrderBy(r => r.Previous, StringComparer.Ordinal))
-                report.AppendLine($"| {before} | {current} |");
+                report.AppendLine($"| {Cell(before)} | {Cell(current)} |");
             report.AppendLine();
         }
 
@@ -747,9 +747,9 @@ public static class DiffReport
 
     private static string Code(string? value) => string.IsNullOrEmpty(value) ? "-" : $"`{value}`";
 
-    private static string Value(string? value) => string.IsNullOrEmpty(value) ? "_(none)_" : value;
+    private static string Value(string? value) => string.IsNullOrEmpty(value) ? "_(none)_" : Cell(value);
 
-    /// <summary>Free wiki text inside a table cell, where a bare "|" would start a new column.</summary>
+    /// <summary>A name or a free text inside a table cell, where a bare "|" would start a new column.</summary>
     private static string Cell(string text) => text.Replace("|", "\\|");
 
     private static string Join(IReadOnlyCollection<string> values) => values.Count == 0 ? "-" : string.Join("<br>", values);
