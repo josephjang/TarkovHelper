@@ -71,6 +71,51 @@ public sealed class E2EQuestDataTests
     public async Task Locked_quest_with_active_prereq_exists()
     {
         var (questName, prereqName) = E2EQuestData.FindLockedQuestWithActivePrereq();
+        await AssertLockedByOneActivePrereq(questName, prereqName);
+    }
+
+    [Fact]
+    public async Task Locked_quest_with_active_prereq_in_another_section_exists()
+    {
+        var pair = E2EQuestData.FindLockedQuestWithActivePrereqInAnotherSection();
+        await AssertLockedByOneActivePrereq(pair.QuestName, pair.PrereqName);
+
+        var quests = QuestDbService.Instance.AllQuests;
+        Assert.Equal(pair.QuestSection, quests.Single(q => q.Name == pair.QuestName).LoyaltySection);
+        Assert.Equal(pair.PrereqSection, quests.Single(q => q.Name == pair.PrereqName).LoyaltySection);
+        Assert.NotEqual(pair.QuestSection, pair.PrereqSection);
+    }
+
+    /// <summary>
+    /// The map suite raises the level by one with the Map tab open and expects one more quest, so
+    /// the level alone has to hold the quest back.
+    /// </summary>
+    [Fact]
+    public async Task Level_locked_map_quest_becomes_active_at_its_level()
+    {
+        var (section, minLevel, mapName) = E2EQuestData.FindLevelLockedMapQuest();
+        Assert.Single(MapSectionsTests.Maps, map => map.MatchesMapName(mapName));
+
+        Assert.True(await QuestDbService.Instance.LoadQuestsAsync(), "asset db did not load");
+        var quests = QuestDbService.Instance.AllQuests.ToArray();
+        var loyalty = E2EQuestData.LoyaltyTraderIds().Aggregate(
+            TraderLoyaltyLevels.Empty,
+            (levels, traderId) => levels.With(traderId, SettingsService.MaxTraderLoyaltyLevel));
+        var service = ProgressServiceHarness.Create(new ProgressStoreFake(), AppProfile.PvpSeason, quests);
+
+        HashSet<string> ActiveAt(int level) => quests
+            .Where(q => q.LoyaltySection == section && service.GetStatus(
+                q, service.Snapshot,
+                ProfileSettingsSnapshot.Defaults("fresh", 0) with { PlayerLevel = level, TraderLoyalty = loyalty })
+                    == QuestStatus.Active)
+            .Select(q => q.NormalizedName!)
+            .ToHashSet();
+
+        Assert.True(ActiveAt(minLevel).IsProperSupersetOf(ActiveAt(minLevel - 1)));
+    }
+
+    private static async Task AssertLockedByOneActivePrereq(string questName, string prereqName)
+    {
         Assert.False(string.IsNullOrWhiteSpace(questName));
         Assert.False(string.IsNullOrWhiteSpace(prereqName));
         Assert.NotEqual(questName, prereqName);

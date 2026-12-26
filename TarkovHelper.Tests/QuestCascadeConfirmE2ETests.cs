@@ -102,7 +102,7 @@ public sealed class QuestCascadeConfirmE2ETests : E2ETestBase
     public void Confirm_completes_the_quest_and_its_prerequisite()
     {
         var (questName, prereqName) = E2EQuestData.FindLockedQuestWithActivePrereq();
-        var configDir = NewConfigDir();
+        var configDir = NewFlatListConfigDir();
         using var app = LaunchMaximized(configDir);
 
         ShowQuestDetail(app, questName, "All");
@@ -137,7 +137,7 @@ public sealed class QuestCascadeConfirmE2ETests : E2ETestBase
     public void Completion_with_alternative_previews_and_persists_the_failure()
     {
         var (questName, altName, questId, altId) = E2EQuestData.FindQuestWithSingleAlternative();
-        var configDir = NewConfigDir();
+        var configDir = NewFlatListConfigDir();
         using var app = LaunchMaximized(configDir);
 
         ShowQuestDetail(app, questName, "All");

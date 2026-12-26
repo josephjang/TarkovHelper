@@ -1,4 +1,5 @@
 using Microsoft.Data.Sqlite;
+using TarkovHelper.Models;
 using TarkovHelper.Services;
 
 namespace TarkovHelper.Tests;
@@ -87,8 +88,24 @@ internal static class E2EQuestData
     /// </summary>
     public static (string QuestName, string PrereqName) FindLockedQuestWithActivePrereq()
     {
+        var pair = FindLockedQuestWithActivePrereq(where: "1");
+        return (pair.QuestName, pair.PrereqName);
+    }
+
+    /// <summary>
+    /// The same pair with the two quests in different loyalty sections, both of them sections that
+    /// the data names. A click on the prerequisite then leaves the section of the quest.
+    /// </summary>
+    public static (string QuestName, LoyaltySection QuestSection, string PrereqName, LoyaltySection PrereqSection)
+        FindLockedQuestWithActivePrereqInAnotherSection()
+        => FindLockedQuestWithActivePrereq(
+            where: "q.LoyaltySection IS NOT NULL AND p.LoyaltySection IS NOT NULL AND q.LoyaltySection <> p.LoyaltySection");
+
+    private static (string QuestName, LoyaltySection QuestSection, string PrereqName, LoyaltySection PrereqSection)
+        FindLockedQuestWithActivePrereq(string where)
+    {
         var sql = $@"
-            SELECT q.Name, p.Name
+            SELECT q.Name, q.LoyaltySection, p.Name, p.LoyaltySection
             FROM Quests q
             JOIN QuestRequirements r ON r.QuestId = q.Id
             JOIN Quests p ON p.Id = r.RequiredQuestId
@@ -102,6 +119,7 @@ internal static class E2EQuestData
               AND {NoAlternatives("p")}
               AND p.Name <> q.Name
               AND {UniqueSearchName("q")}
+              AND {where}
             ORDER BY q.Name
             LIMIT 1";
 
@@ -110,9 +128,50 @@ internal static class E2EQuestData
             using var reader = command.ExecuteReader();
             Assert.True(reader.Read(),
                 "tarkov_data.db has no locked quest with a single active prerequisite matching the test constraints");
-            return (reader.GetString(0), reader.GetString(1));
+            return (
+                reader.GetString(0), LoyaltySections.Parse(reader.IsDBNull(1) ? null : reader.GetString(1)),
+                reader.GetString(2), LoyaltySections.Parse(reader.IsDBNull(3) ? null : reader.GetString(3)));
         });
     }
+
+    /// <summary>
+    /// A quest that only the player level keeps away once every trader is at loyalty level 4, with
+    /// an objective that has a position on a map: one level more puts a marker on that map.
+    /// </summary>
+    /// <returns>The quest's section, the level it needs and the map name as published.</returns>
+    public static (LoyaltySection Section, int MinLevel, string MapName) FindLevelLockedMapQuest()
+    {
+        var sql = $@"
+            SELECT q.LoyaltySection, q.MinLevel, o.MapName
+            FROM Quests q
+            JOIN QuestObjectives o ON o.QuestId = q.Id
+            WHERE q.LoyaltySection IS NOT NULL
+              AND q.MinLevel > {SettingsService.MinPlayerLevel}
+              AND q.MinScavKarma IS NULL
+              AND {Ungated("q")}
+              AND NOT EXISTS (SELECT 1 FROM QuestRequirements r WHERE r.QuestId = q.Id)
+              AND o.MapName <> '' AND o.LocationPoints LIKE '[{{%'
+            ORDER BY q.Name, o.SortOrder
+            LIMIT 1";
+
+        return Query(sql, command =>
+        {
+            using var reader = command.ExecuteReader();
+            Assert.True(reader.Read(),
+                "tarkov_data.db has no quest with a map position that only the player level locks");
+            return (LoyaltySections.Parse(reader.GetString(0)), reader.GetInt32(1), reader.GetString(2));
+        });
+    }
+
+    /// <summary>Every trader that a quest asks a loyalty level of, by the id the level is stored under.</summary>
+    public static IReadOnlyList<string> LoyaltyTraderIds()
+        => Query("SELECT DISTINCT TraderId FROM QuestTraderRequirements", command =>
+        {
+            var ids = new List<string>();
+            using var reader = command.ExecuteReader();
+            while (reader.Read()) ids.Add(reader.GetString(0));
+            return ids;
+        });
 
     /// <summary>
     /// A quest that is Active on a fresh profile with nothing to cascade: no

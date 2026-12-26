@@ -24,8 +24,7 @@ public sealed class KappaCollectorE2ETests : E2ETestBase
     /// </summary>
     private string NewQuietConfigDir()
     {
-        var configDir = NewConfigDir();
-        E2EDb.CreateUserDataDb(configDir);
+        var configDir = NewFlatListConfigDir();
         E2EDb.SeedSetting(configDir, "app.logMonitoringEnabled", "False");
         E2EDb.SeedSetting(configDir, "app.language", nameof(AppLanguage.EN));
         return configDir;

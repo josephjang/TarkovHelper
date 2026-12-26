@@ -26,8 +26,7 @@ public sealed class QuestLoyaltyE2ETests : E2ETestBase
     /// </summary>
     private string NewQuietConfigDir()
     {
-        var configDir = NewConfigDir();
-        E2EDb.CreateUserDataDb(configDir);
+        var configDir = NewFlatListConfigDir();
         E2EDb.SeedSetting(configDir, "app.logMonitoringEnabled", "False");
         return configDir;
     }

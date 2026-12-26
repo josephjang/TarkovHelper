@@ -28,7 +28,7 @@ public sealed class MapSectionsTests
     private static readonly IReadOnlySet<LoyaltySection> NoSelection = new HashSet<LoyaltySection>();
 
     /// <summary>The map configuration that the app ships, which holds the aliases.</summary>
-    private static readonly List<MapConfig> Maps = JsonSerializer.Deserialize<MapConfigList>(
+    internal static readonly List<MapConfig> Maps = JsonSerializer.Deserialize<MapConfigList>(
         SourceGuards.Read("TarkovHelper", "Assets", "DB", "Data", "map_configs.json"),
         new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!.Maps;
 

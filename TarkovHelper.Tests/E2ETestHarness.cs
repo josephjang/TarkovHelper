@@ -332,6 +332,55 @@ internal sealed class AppDriver : IDisposable
         => ((ExpandCollapsePattern)WaitForElement(automationId).GetCurrentPattern(ExpandCollapsePattern.Pattern))
             .Expand();
 
+    /// <summary>Collapses an Expander-like element (ExpandCollapsePattern).</summary>
+    public void CollapseElement(string automationId)
+        => ((ExpandCollapsePattern)WaitForElement(automationId).GetCurrentPattern(ExpandCollapsePattern.Pattern))
+            .Collapse();
+
+    /// <summary>
+    /// Whether an Expander-like element reports itself expanded, or null when it is not in the UIA
+    /// tree right now. For use inside a poll predicate, like <see cref="TryGetItemStatus"/>.
+    /// </summary>
+    public bool? TryGetExpanded(string automationId)
+    {
+        try
+        {
+            return TryFindElement(automationId)?.TryGetCurrentPattern(ExpandCollapsePattern.Pattern, out var pattern) == true
+                ? ((ExpandCollapsePattern)pattern).Current.ExpandCollapseState == ExpandCollapseState.Expanded
+                : null;
+        }
+        catch (ElementNotAvailableException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>
+    /// The UIA Name of an element, or null when it is not in the tree right now. For use inside a
+    /// poll predicate, like <see cref="TryGetItemStatus"/>.
+    /// </summary>
+    public string? TryGetName(string automationId)
+    {
+        try
+        {
+            return TryFindElement(automationId)?.Current.Name;
+        }
+        catch (ElementNotAvailableException)
+        {
+            return null;
+        }
+    }
+
+    /// <summary>How far a scrollable element is scrolled down, in percent.</summary>
+    public double GetScrollPercent(string automationId)
+        => ((ScrollPattern)WaitForElement(automationId).GetCurrentPattern(ScrollPattern.Pattern))
+            .Current.VerticalScrollPercent;
+
+    /// <summary>Scrolls an element down to a percentage of its content.</summary>
+    public void SetScrollPercent(string automationId, double percent)
+        => ((ScrollPattern)WaitForElement(automationId).GetCurrentPattern(ScrollPattern.Pattern))
+            .SetScrollPercent(ScrollPattern.NoScroll, percent);
+
     /// <summary>Toggles a CheckBox-like element (TogglePattern).</summary>
     public void ToggleElement(string automationId)
         => ((TogglePattern)WaitForElement(automationId).GetCurrentPattern(TogglePattern.Pattern)).Toggle();
@@ -537,29 +586,47 @@ internal sealed class AppDriver : IDisposable
     {
         InvokeElement("BtnSettings");
         WaitForElementVisibility("CmbLanguage", visible: true);
-        var combo = WaitForElement("CmbLanguage");
+        SelectComboItem("CmbLanguage", itemName);
+    }
+
+    /// <summary>Selects an item of a ComboBox by its rendered name.</summary>
+    public void SelectComboItem(string comboAutomationId, string itemName)
+    {
+        var combo = WaitForElement(comboAutomationId);
 
         // Expanded first because WPF realizes a ComboBox's items only once its popup opens: until
         // then there is no item element to select.
-        ExpandElement("CmbLanguage");
+        ExpandElement(comboAutomationId);
         AutomationElement? item = null;
         PollUntil(
             () => (item = combo.FindFirst(TreeScope.Descendants, new AndCondition(
                       new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.ListItem),
                       new PropertyCondition(AutomationElement.NameProperty, itemName)))) != null,
-            $"the language combo to offer '{itemName}'");
+            $"the combo '{comboAutomationId}' to offer '{itemName}'");
 
         ((SelectionItemPattern)item!.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
+        CollapseElement(comboAutomationId);
     }
 
     private static IReadOnlyList<AutomationElement> TextElementsUnder(AutomationElement scope)
+        => ElementsUnder(scope, new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text));
+
+    private static IReadOnlyList<AutomationElement> ElementsUnder(AutomationElement scope, Condition condition)
     {
-        var found = scope.FindAll(TreeScope.Descendants,
-            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text));
+        var found = scope.FindAll(TreeScope.Descendants, condition);
         var result = new List<AutomationElement>(found.Count);
         foreach (AutomationElement element in found) result.Add(element);
         return result;
     }
+
+    /// <summary>
+    /// The texts and the check boxes under an element, in the order they stand on screen, for a
+    /// test that needs the check box that belongs to a text.
+    /// </summary>
+    public IReadOnlyList<AutomationElement> GetTextsAndCheckBoxes(string scopeAutomationId)
+        => ElementsUnder(WaitForElement(scopeAutomationId), new OrCondition(
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text),
+            new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.CheckBox)));
 
     private static void Select(AutomationElement element)
         => ((SelectionItemPattern)element.GetCurrentPattern(SelectionItemPattern.Pattern)).Select();
@@ -751,15 +818,29 @@ public abstract class E2ETestBase : IDisposable
         return dir;
     }
 
+    /// <summary>
+    /// A Config dir whose quest list has the grouping by loyalty section switched off. Every test
+    /// that finds a quest by its position in the list starts from one: with grouping on, a header
+    /// row stands before it.
+    /// </summary>
+    protected string NewFlatListConfigDir()
+    {
+        var dir = NewConfigDir();
+        E2EDb.CreateUserDataDb(dir);
+        E2EDb.SeedFlatQuestList(dir);
+        return dir;
+    }
+
     /// <summary>Test-local waits reuse the harness's shared poll loop (AppDriver.PollUntil).</summary>
     private protected static void WaitUntil(Func<bool> condition, string what, int timeoutSeconds = 30)
         => AppDriver.PollUntil(condition, what, timeoutSeconds);
 
     /// <summary>
-    /// Launches the app against a fresh throwaway Config dir and maximizes its window.
+    /// Launches the app against a fresh throwaway Config dir with a flat quest list
+    /// (<see cref="NewFlatListConfigDir"/>) and maximizes its window.
     /// private protected because the AppDriver return type is internal.
     /// </summary>
-    private protected AppDriver LaunchMaximized() => LaunchMaximized(NewConfigDir());
+    private protected AppDriver LaunchMaximized() => LaunchMaximized(NewFlatListConfigDir());
 
     /// <summary>
     /// Same, against a caller-held Config dir, for tests that also read the
@@ -780,6 +861,20 @@ public abstract class E2ETestBase : IDisposable
             app.Dispose();
             throw;
         }
+    }
+
+    /// <summary>
+    /// Copies a build folder, for a test that has to change the files the app starts from.
+    /// </summary>
+    protected static void CopyDirectory(string source, string destination)
+    {
+        Directory.CreateDirectory(destination);
+
+        foreach (var file in Directory.EnumerateFiles(source))
+            File.Copy(file, Path.Combine(destination, Path.GetFileName(file)), overwrite: true);
+
+        foreach (var directory in Directory.EnumerateDirectories(source))
+            CopyDirectory(directory, Path.Combine(destination, Path.GetFileName(directory)));
     }
 
     public void Dispose()
@@ -1001,6 +1096,13 @@ internal static class E2EDb
         command.Parameters.AddWithValue("$value", value);
         command.ExecuteNonQuery();
     }
+
+    /// <summary>
+    /// Switches the quest list's grouping by loyalty section off. Requires
+    /// <see cref="CreateUserDataDb"/> to have run on this config dir first.
+    /// </summary>
+    public static void SeedFlatQuestList(string configDir)
+        => SeedSetting(configDir, "questList.groupBySection", "False");
 
     /// <summary>
     /// Seeds one QuestProgress row before a launch, so a reset test starts from a database that
