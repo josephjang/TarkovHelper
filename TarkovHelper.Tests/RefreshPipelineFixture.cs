@@ -84,6 +84,7 @@ internal sealed class RefreshPipelineFixture : IDisposable
     {
         File.WriteAllText(TaskCachePath, JsonSerializer.Serialize(new TarkovDevQuestsCache
         {
+            Shape = TarkovDevDataService.QuestsCacheShape,
             CachedAt = DateTime.UtcNow,
             Quests = tasks.ToList(),
         }, WriteOptions));
@@ -366,7 +367,7 @@ internal sealed class RefreshPipelineFixture : IDisposable
     /// The record's <c>failConditions</c>: what the game records as failing this task. Only the
     /// <c>taskStatus</c> kind names a task, and it is what the refresh reads to find the quest
     /// whose completion fails a prerequisite. Default is none, which is the shape of every task
-    /// nothing can fail and of a task cache written before the field was carried.
+    /// nothing can fail.
     /// </param>
     public static TarkovDevQuestCacheItem Task(
         string id,
