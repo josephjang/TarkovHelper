@@ -143,7 +143,8 @@ public sealed class ObjectivePositionCarryOverTests
         Assert.True((await fixture.RefreshAsync()).Success);
         SetPositions(fixture);
 
-        fixture.WithWikiPages(("Stirrup", Page("Customs", "* Survive the raid", "* Locate the [[ATM]]")));
+        fixture.WithWikiPages(("Stirrup", RefreshPipelineFixture.Page(
+            location: "Customs", objectives: new[] { "* Survive the raid", "* Locate the [[ATM]]" })));
         var second = await fixture.RefreshAsync();
         Assert.True(second.Success, second.ErrorMessage);
 
@@ -160,7 +161,8 @@ public sealed class ObjectivePositionCarryOverTests
         Assert.True((await fixture.RefreshAsync()).Success);
         SetPositions(fixture);
 
-        fixture.WithWikiPages(("Stirrup", Page("Woods", "* Locate the [[ATM]]")));
+        fixture.WithWikiPages(("Stirrup", RefreshPipelineFixture.Page(
+            location: "Woods", objectives: new[] { "* Locate the [[ATM]]" })));
         var second = await fixture.RefreshAsync();
         Assert.True(second.Success, second.ErrorMessage);
 
@@ -170,14 +172,10 @@ public sealed class ObjectivePositionCarryOverTests
 
     private static RefreshPipelineFixture Fixture(string location, params string[] objectives) =>
         new RefreshPipelineFixture()
-            .WithWikiPages(("Stirrup", Page(location, objectives)))
+            .WithWikiPages(("Stirrup", RefreshPipelineFixture.Page(location: location, objectives: objectives)))
             .WithTasks(RefreshPipelineFixture.Task(QuestId, "Stirrup"))
             .WithTraders((PraporId, "Prapor"))
             .WithDatabase(("Stirrup", QuestId));
-
-    private static string Page(string location, params string[] objectives) =>
-        "{{Infobox quest\n|given by = [[Prapor]]\n|location = [[" + location + "]]\n}}\n"
-        + "==Objectives==\n" + string.Join("\n", objectives) + "\n";
 
     private static void SetPositions(RefreshPipelineFixture fixture)
     {

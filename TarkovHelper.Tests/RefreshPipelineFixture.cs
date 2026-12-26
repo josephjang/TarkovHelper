@@ -328,7 +328,15 @@ internal sealed class RefreshPipelineFixture : IDisposable
     #region Page and task builders
 
     /// <summary>Wiki page text with the fields the parsers read.</summary>
-    public static string Page(string trader = "Prapor", string location = "Customs", int? minLevel = null, string? extraRequirement = null)
+    /// <param name="objectives">
+    /// The lines under Objectives, with their wiki markup. Default is one line that names the location.
+    /// </param>
+    public static string Page(
+        string trader = "Prapor",
+        string location = "Customs",
+        int? minLevel = null,
+        string? extraRequirement = null,
+        string[]? objectives = null)
     {
         var requirements = new List<string>();
         if (minLevel.HasValue)
@@ -347,7 +355,8 @@ internal sealed class RefreshPipelineFixture : IDisposable
         foreach (var requirement in requirements)
             text.AppendLine(requirement);
         text.AppendLine("==Objectives==");
-        text.AppendLine("* Eliminate 10 Scavs on [[" + location + "]]");
+        foreach (var objective in objectives ?? new[] { "* Eliminate 10 Scavs on [[" + location + "]]" })
+            text.AppendLine(objective);
         return text.ToString();
     }
 
