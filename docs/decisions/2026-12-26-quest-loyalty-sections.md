@@ -122,6 +122,11 @@ next. A map that shows only the chosen sections also shows fewer markers.
 
 ## Requirements
 
+Figures 1 to 3 are mockups of the target. They are drawings, not screenshots
+of the app. Their numbers are those of the fresh level 15 profile in Problem.
+A cyan label names the requirement that a part shows, and a dashed frame
+marks a new control.
+
 - R1: The published database carries one optional section value for each
   quest: loyalty level 1, 2, 3 or 4, main, or no value. `WikiQuestService` in
   TarkovDBEditor reads it from the `LL requirement` field of the wiki quest
@@ -140,8 +145,8 @@ next. A map that shows only the chosen sections also shows fewer markers.
   grouping checkbox and the map chips are hidden, and nothing else changes.
 - R6: With grouping on, `QuestListPage` shows the quests that pass the filters
   under section headers in this order: LL1, LL2, LL3, LL4, main, then one
-  group for quests without a value. A section with no quest to show has no
-  header.
+  group named Other for quests without a value. A section with no quest to
+  show has no header.
 - R7: Grouping applies with every value of the trader filter, "all traders"
   included.
 - R8: Inside a section, quests keep the progression order of today's flat
@@ -157,6 +162,13 @@ next. A map that shows only the chosen sections also shows fewer markers.
 - R12: Navigation to a quest from a prerequisite link, the Items tab or the
   Collector tab still selects the quest and scrolls to it. A collapsed section
   that holds the quest expands.
+
+<img src="images/2026-12-26-quest-loyalty-sections-list.png" width="780"
+     alt="Mockup of the quest list grouped under six section headers">
+
+Figure 1 (mockup): the quest list with grouping on and the status chip Active
+selected. The figure draws only the first rows of the two open sections.
+
 - R13: The quest drawer on `MapPage` shows one chip for each section in the
   list's order, the group without a value included. A chip shows how many
   Active quests of its section have an unfinished objective on the selected
@@ -174,8 +186,24 @@ next. A map that shows only the chosen sections also shows fewer markers.
 - R18: The section selection combines with the drawer's status filter, its
   type filter and its hidden quests. A quest shows only when it passes all of
   them.
-- R19: Section names use the game's own wording in English, Korean and
-  Japanese. Every new control has strings in the three languages.
+
+<img src="images/2026-12-26-quest-loyalty-sections-map.png" width="780"
+     alt="Mockup of the map with the section chips in the quest drawer">
+
+Figure 2 (mockup): the quest drawer with LL2 selected on Streets of Tarkov.
+The selection hides 12 of the 26 markers. The dashed circles show the hidden
+markers in this figure only, and the app does not draw them. The marker
+positions are the objectives' coordinates, drawn without the map image.
+
+<img src="images/2026-12-26-quest-loyalty-sections-map-empty.png" width="780"
+     alt="Mockup of the hint for a map without objectives of the selection">
+
+Figure 3 (mockup): LL1 and LL2 selected on Reserve, where only LL3 has
+objectives. The drawer names LL3, and one click adds it to the selection.
+
+- R19: Section headers use the game's own wording in English, Korean and
+  Japanese. The map chips shorten the four levels to LL1, LL2, LL3 and LL4.
+  Every new control has strings in the three languages.
 - R20: `feature-quest-unlock-sort.md` carries a `Superseded in part by` note
   that names this document.
 
