@@ -51,17 +51,10 @@ internal sealed class AppDriver : IDisposable
     /// <summary>
     /// Launches a specific build rather than the one this test run produced.
     /// <para>
-    /// Used by the legacy smoke, which drives the release already installed in the field
-    /// against a candidate database. That build honours TARKOVHELPER_CONFIG_PATH and no other
-    /// harness variable; the rest are set anyway because they are inert to a build that does
-    /// not read them.
-    /// </para>
-    /// <para>
-    /// Inert specifically includes TARKOVHELPER_DISABLE_DB_UPDATE: the commit that taught
-    /// DatabaseUpdateService to read it postdates tag v2026.7.0, so setting it here does not
-    /// stop an older build from downloading the published database over the one the caller
-    /// staged. A caller launching a pre-tag build has to neutralise that check itself and
-    /// prove afterwards that it held (see LegacySmokeE2ETests).
+    /// Used by the legacy smoke, which drives a released build against a candidate database.
+    /// Builds from v2026.8.0 on honour every variable set here. v2026.7.0 honours
+    /// TARKOVHELPER_CONFIG_PATH only, and it would download its published database over the one
+    /// the caller staged.
     /// </para>
     /// </summary>
     public static AppDriver Launch(string dllPath, string configDir)
