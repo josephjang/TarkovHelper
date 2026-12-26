@@ -222,6 +222,7 @@ public sealed class ProfileDrawerFitTests
             var drawer = (Border)root.FindName(DrawerName)!;
             var section = (FrameworkElement)root.FindName("LoyaltySection")!;
             var group = (WrapPanel)root.FindName("LoyaltyGroup")!;
+            var dspGroup = (FrameworkElement)root.FindName("DspGroup")!;
 
             // In MainWindow the title bar occupies an Auto row; here both elements share one
             // cell, so it has to be told to take its natural height rather than stretch.
@@ -232,6 +233,10 @@ public sealed class ProfileDrawerFitTests
             drawer.Visibility = Visibility.Visible;
             var traderCount = FillLoyaltyGroup(group, root);
             section.Visibility = Visibility.Visible;
+
+            // Collapsed as well, until the loaded data has a quest with a decode count. Measured
+            // on, because a later publish can bring one back and the drawer is tallest then.
+            dspGroup.Visibility = Visibility.Visible;
 
             var available = MinimumClientArea();
             root.Measure(available);

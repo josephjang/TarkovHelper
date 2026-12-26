@@ -229,6 +229,23 @@ public class LocalizationHeaderStringsTests
     }
 
     /// <summary>
+    /// The profile tooltip lists what the drawer always shows. The DSP selector shows only when a
+    /// loaded quest has a decode count, so the tooltip does not name it. The reset list still
+    /// does, because a reset clears the stored value whether the selector shows or not.
+    /// </summary>
+    [Theory]
+    [InlineData(AppLanguage.EN)]
+    [InlineData(AppLanguage.KO)]
+    [InlineData(AppLanguage.JA)]
+    public void Only_the_reset_list_names_the_DSP_count(AppLanguage language)
+    {
+        var loc = TestLocalization.WithLanguage(language);
+
+        Assert.DoesNotContain("DSP", loc.HeaderProfileTooltip, StringComparison.Ordinal);
+        Assert.Contains("DSP", loc.ProfileResetCategories, StringComparison.Ordinal);
+    }
+
+    /// <summary>
     /// The drawer's group headings. Translating a string is only half of shipping it: the
     /// loyalty heading was defined and translated into all three languages while no control
     /// ever rendered it, so the row of per-trader steppers shipped with no heading at all.

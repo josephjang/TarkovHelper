@@ -1,5 +1,6 @@
 using System.IO;
 using System.Text.RegularExpressions;
+using System.Xml.Linq;
 
 namespace TarkovHelper.Tests;
 
@@ -100,6 +101,47 @@ public class MainWindowDataUpdateHandlerTests
         Assert.Contains("Dispatcher.Invoke(", body, StringComparison.Ordinal);
         Assert.DoesNotContain("Dispatcher.BeginInvoke(", body, StringComparison.Ordinal);
         Assert.DoesNotContain("Dispatcher.InvokeAsync(", body, StringComparison.Ordinal);
+    }
+
+    /// <summary>
+    /// The DSP selector is on screen only while a loaded quest has a decode count. It starts
+    /// hidden in the markup, and both paths that load quests decide again after they hand over
+    /// the new task set. A path that skipped it would leave a selector that controls nothing, or
+    /// hide the only input that unlocks a returned quest.
+    /// </summary>
+    [Fact]
+    public void The_dsp_selector_follows_the_loaded_quests()
+    {
+        XNamespace xaml = "http://schemas.microsoft.com/winfx/2006/xaml";
+        var group = XDocument
+            .Load(Path.Combine(TestRepo.Root(), "TarkovHelper", "MainWindow.xaml"))
+            .Descendants()
+            .Single(e => (string?)e.Attribute(xaml + "Name") == "DspGroup");
+        var names = group.Descendants().Select(e => (string?)e.Attribute(xaml + "Name")).ToList();
+
+        Assert.Equal("Collapsed", (string?)group.Attribute("Visibility"));
+        Assert.All(new[] { "TxtDspLabel", "BtnDsp0", "BtnDsp1", "BtnDsp2", "BtnDsp3" },
+            name => Assert.Contains(name, names));
+
+        var decide = SourceGuards.MemberBody(MainWindowSource, "private void UpdateDspGroupVisibility()");
+        Assert.Matches(
+            @"DspGroup\.Visibility = QuestProgressService\.Instance\.HasDecodeCountQuest\s*"
+            + @"\? Visibility\.Visible\s*: Visibility\.Collapsed;",
+            decide);
+
+        AssertDecidesAfter("private async Task LoadAndShowQuestListAsync()", "InitializeFromDbAsync()");
+        AssertDecidesAfter("private void OnQuestDataRefreshed(", "PublishTasks(");
+    }
+
+    private static void AssertDecidesAfter(string signature, string handOver)
+    {
+        var body = SourceGuards.MemberBody(MainWindowSource, signature);
+        var publish = body.IndexOf(handOver, StringComparison.Ordinal);
+        var decide = body.IndexOf("UpdateDspGroupVisibility();", StringComparison.Ordinal);
+
+        Assert.True(publish >= 0, $"'{signature}' no longer calls {handOver}; update this test with it.");
+        Assert.True(decide > publish,
+            $"'{signature}' must decide whether the DSP selector shows after {handOver}.");
     }
 
     /// <summary>

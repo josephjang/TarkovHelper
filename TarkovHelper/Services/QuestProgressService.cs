@@ -314,6 +314,13 @@ namespace TarkovHelper.Services
         public IReadOnlyList<TarkovTask> AllTasks => _allTasks;
 
         /// <summary>
+        /// True when at least one loaded quest has a DSP decode count, so the player's value can
+        /// change a status (<see cref="IsDspRequirementMet(TarkovTask)"/>). The profile drawer
+        /// shows its DSP selector only then.
+        /// </summary>
+        public bool HasDecodeCountQuest => _allTasks.Any(task => task.RequiredDecodeCount.HasValue);
+
+        /// <summary>
         /// Get task by normalized name (deprecated, use GetTaskById instead)
         /// </summary>
         public TarkovTask? GetTask(string normalizedName)
