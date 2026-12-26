@@ -85,7 +85,9 @@ guard reports.
   map positions with an objective, and the refresh finds the objective again by
   its place in the list. When the wiki inserts or reorders a line, the position
   stays at the old place. The map would then show Pyramid Scheme, Chumming and
-  Beneath The Streets objectives at the spot of another objective.
+  Beneath The Streets objectives at the spot of another objective. The
+  published database already holds a few such positions from the previous
+  refresh.
 
 ## Goals
 
@@ -164,8 +166,9 @@ guard reports.
   limits to that side. The five pages that hold a record for each side stay
   without a faction, as `feature-quest-data-1-1-refresh.md` decided.
 - R14: A map position (`QuestObjectives.LocationPoints` and `OptionalPoints`)
-  follows the text of its objective inside the quest (D8). No objective of the
-  published database shows the position of a different objective.
+  follows the text of its objective inside the quest (D8). The PR lists every
+  position that moved, stayed on a new text or was dropped, with a verdict for
+  each. A person makes the verdict before the publish.
 
 ## Decisions
 
@@ -224,18 +227,31 @@ guard reports.
   automated downloads. An item without a game record keeps the wiki link, and
   the run reports it as an item without an icon. A run in which an item with a
   game record gets no icon fails before it writes the database.
-- **D8: A map position follows the text of its objective.** The refresh compares
-  the old and the new objectives of one quest. An objective with the same text
-  takes the position with it, also when its place in the list changed. An
-  objective with new text keeps the position of its place in two conditions: no
-  other objective took that position, and the two lines do not name different
-  maps. All other positions are dropped. On the trial data, 347 positions stay,
-  18 move with their text, 61 stay on an objective with new wording, and 14 are
-  dropped. A person reads the 61, because a new wording can also be a new task.
-  A position that then belongs to a different task is cleared by hand. A rule
-  that measures how similar two texts are was rejected: it needs a limit, and a
-  wrong limit fails silently. A missing position is better than a wrong one,
-  because the player follows the marker.
+- **D8: A map position follows the text of its objective.** The refresh
+  compares the old and the new objectives of one quest, and applies four rules
+  in order.
+  - An objective with the same text takes the position with it, also when its
+    place in the list changed. The comparison ignores case and extra spaces.
+  - A text that occurs more than once in either list identifies no single
+    objective. Such an objective keeps its position only when the text at its
+    place is the same.
+  - An objective with new text keeps the position of its place, unless another
+    objective took that position by its text.
+  - A position is dropped when the map of the objective changed. The map is the
+    `MapName` of the objective, or the `Location` of the quest when that is
+    empty. All remaining positions are dropped.
+
+  On the trial data, 347 of 440 positions stay, 17 move with their text, 58
+  stay on an objective with new wording, and 18 are dropped. A person reads the
+  last three groups, because a new wording can also be a new task. That person
+  clears a wrong position or enters a dropped one again in the build database.
+  The same reading covers the wrong positions that the published database
+  already holds.
+
+  A rule that measures how similar two texts are was rejected: it needs a
+  limit, and a wrong limit fails silently. A missing position is better than a
+  wrong one, because the player follows the marker. The key and the content
+  hash of an objective stay as they are.
 - **D9: A temporary console program runs the refresh steps.** It calls the
   services behind the menu commands of TarkovDBEditor in the order of the
   runbook in `feature-quest-data-1-1-refresh.spec.md`. The trial run used it. It
