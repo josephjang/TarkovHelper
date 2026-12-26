@@ -4402,9 +4402,15 @@ namespace TarkovDBEditor.Services
 
                     if (outcome != ObjectivePositionCarryOver.Outcome.Kept)
                     {
+                        // The database loses the points of a dropped position, so the log keeps
+                        // them for the person who enters it again.
+                        var lostPoints = outcome == ObjectivePositionCarryOver.Outcome.Dropped
+                            ? $"; LocationPoints: {from.LocationPoints ?? "none"}; OptionalPoints: {from.OptionalPoints ?? "none"}"
+                            : "";
                         logBuilder?.AppendLine(
                             $"  [POSITION {outcome}] {current.Name}: #{from.SortOrder} \"{from.Description}\" ({from.Map}) -> "
-                            + (to == null ? "none" : $"#{to.SortOrder} \"{to.Description}\" ({to.Map})"));
+                            + (to == null ? "none" : $"#{to.SortOrder} \"{to.Description}\" ({to.Map})")
+                            + lostPoints);
                     }
                 }
             }

@@ -156,6 +156,7 @@ public async Task<RefreshResult> RefreshDataFromCacheAsync(
    로 비교 리포트를 만들고 검토한다. 이 리포트가 퍼블리시 전에 읽는 산출물이며,
    퍼블리시 PR에 첨부합니다. `Map positions` 절에서 옮겨지거나 문구가 바뀌거나
    없어진 위치를 하나씩 확인하고, 잘못된 위치는 후보 DB에서 고칩니다.
+   없어진 위치의 좌표는 실행 로그의 `[POSITION Dropped]` 줄에 남아 있습니다.
 8. 테스트 스위트를 후보 DB로 돌린다. 레거시 스모크(`LegacySmokeE2ETests`)는
    `data/v1`을 읽는 배포 빌드(v2026.8.0 이후)마다 한 번씩 돌린다. 빌드 폴더는
    `TARKOVHELPER_LEGACY_APP_DIR`로, 후보 DB는 `TARKOVHELPER_CANDIDATE_DB`로 지정한다.
