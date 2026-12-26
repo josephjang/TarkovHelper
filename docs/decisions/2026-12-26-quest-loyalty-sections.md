@@ -217,6 +217,10 @@ positions are the objectives' coordinates, drawn without the map image.
 Figure 3 (mockup): LL1 and LL2 selected on Reserve, where only LL3 has
 objectives. The drawer names LL3, and one click adds it to the selection.
 
+- R21: The chips, the hint of R16, the drawer list and the markers change
+  together. They follow a change of quest or objective progress, of the selected
+  map, of the selection and of the database. The counts stay correct while the
+  quest markers are switched off.
 - R19: Section headers use the game's own wording in English, Korean and
   Japanese. The map chips shorten the four levels to LL1, LL2, LL3 and LL4.
   Every new control has strings in the three languages.
