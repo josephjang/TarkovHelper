@@ -6,6 +6,7 @@ using System.Linq;
 using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using TarkovDBEditor.Services;
+using TarkovHelper.Models;
 using TarkovHelper.Models.Map;
 using TarkovHelper.Services;
 
@@ -287,6 +288,58 @@ public sealed class PublishedDataContentTests
         Assert.NotEmpty(levels);
         Assert.All(levels, level =>
             Assert.InRange(level, 2, SettingsService.MaxTraderLoyaltyLevel));
+    }
+
+    #endregion
+
+    #region Loyalty sections
+
+    /// <summary>
+    /// The seven traders with four loyalty levels. The wiki fills the field of nearly every one of
+    /// their quests, so an empty section here means that the build read the pages wrongly.
+    /// </summary>
+    [Theory]
+    [InlineData("Prapor")]
+    [InlineData("Therapist")]
+    [InlineData("Skier")]
+    [InlineData("Peacekeeper")]
+    [InlineData("Mechanic")]
+    [InlineData("Ragman")]
+    [InlineData("Jaeger")]
+    public void A_trader_with_loyalty_levels_has_quests_in_every_section(string trader)
+    {
+        var sections = Query(
+                $"SELECT DISTINCT LoyaltySection FROM Quests WHERE Trader = '{trader}' AND LoyaltySection IS NOT NULL")
+            .Select(r => r[0]);
+
+        Assert.Equal(new[] { "LL1", "LL2", "LL3", "LL4", "Main" }, sections.Order(StringComparer.Ordinal));
+        // In the 1.3.1 publish, three of these traders have one page each that lacks the field.
+        Assert.InRange(
+            Count($"SELECT COUNT(*) FROM Quests WHERE Trader = '{trader}' AND LoyaltySection IS NULL"), 0, 3);
+    }
+
+    /// <summary>
+    /// An empty field means a main task only for a trader who has levels, and the wiki gives these
+    /// three none.
+    /// </summary>
+    [Fact]
+    public void A_trader_without_loyalty_levels_has_no_sections()
+    {
+        const string theirs = "Trader IN ('BTR Driver', 'Lightkeeper', 'Ref')";
+
+        Assert.NotEqual(0, Count($"SELECT COUNT(*) FROM Quests WHERE {theirs}"));
+        Assert.Equal(0, Count($"SELECT COUNT(*) FROM Quests WHERE {theirs} AND LoyaltySection IS NOT NULL"));
+    }
+
+    [Fact]
+    public void Every_published_section_is_one_the_app_can_name()
+    {
+        var published = Query("SELECT DISTINCT LoyaltySection FROM Quests WHERE LoyaltySection IS NOT NULL")
+            .Select(r => r[0])
+            .ToList();
+
+        Assert.NotEmpty(published);
+        Assert.All(published, value => Assert.NotEqual(LoyaltySection.Other, LoyaltySections.Parse(value)));
     }
 
     #endregion
