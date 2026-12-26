@@ -602,12 +602,10 @@ public sealed class PublishConstraintTests : IDisposable
 
         // Not vacuous: the published file must actually have been read, or an empty problem
         // list would say nothing at all.
-        Assert.Equal(488, candidate.Quests.Count);
-        Assert.Equal(216, candidate.Requirements.Count);
-        // The 1.1 publish carries the column, so the pre-column tolerance this used to exercise
-        // here is covered by the fixtures above instead. Prerequisites dropped from 794 to 216
-        // in the same publish, because they now come from the game's own task records rather
-        // than from parsed wiki text.
+        Assert.Equal(465, candidate.Quests.Count);
+        Assert.Equal(188, candidate.Requirements.Count);
+        // Every publish since 1.1 carries the column, so the pre-column tolerance this used to
+        // exercise here is covered by the fixtures above instead.
         Assert.True(candidate.StoresNormalizedNames);
 
         var problems = PublishConstraints.Problems(candidate);

@@ -109,7 +109,8 @@ public sealed class ProfileBoundsCoverDataTests
             "SELECT RequiredDecodeCount FROM Quests WHERE RequiredDecodeCount IS NOT NULL",
             r => r.GetInt32(0));
 
-        Assert.NotEmpty(counts);
+        // Empty since the 1.3 publish: game 1.3 has no Make Amends quest. The rule stays for a
+        // publish that brings one back.
         Assert.All(counts, count =>
             Assert.InRange(count, SettingsService.MinDspDecodeCount, SettingsService.MaxDspDecodeCount));
     }

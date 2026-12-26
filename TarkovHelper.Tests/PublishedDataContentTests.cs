@@ -36,16 +36,17 @@ public sealed class PublishedDataContentTests
     }
 
     [Fact]
-    public void Exactly_thirteen_quests_are_flagged_for_Kappa()
+    public void Exactly_eleven_quests_are_flagged_for_Kappa()
     {
-        // The container needs all thirteen; a fourteenth or a twelfth is a parse that drifted,
-        // and the gauge in the app is computed straight off this flag.
-        Assert.Equal(13, Count("SELECT COUNT(*) FROM Quests WHERE KappaRequired = 1"));
+        // The container needs all eleven; one more or one less is a parse that drifted, and the
+        // gauge in the app is computed straight off this flag. Game 1.3 took Postman Pat - Part 1
+        // and Part 2 out of the set.
+        Assert.Equal(11, Count("SELECT COUNT(*) FROM Quests WHERE KappaRequired = 1"));
         Assert.Equal(1, Count("SELECT COUNT(*) FROM Quests WHERE KappaRequired = 1 AND Name = 'Collector'"));
     }
 
     [Fact]
-    public void Collector_requires_twelve_quests_and_all_of_them_are_Kappa_quests()
+    public void Collector_requires_ten_quests_and_all_of_them_are_Kappa_quests()
     {
         var rows = Query(
             @"SELECT r.RequiredQuestId, r.GroupId, q.KappaRequired
@@ -54,7 +55,7 @@ public sealed class PublishedDataContentTests
               LEFT JOIN Quests q ON q.Id = r.RequiredQuestId
               WHERE c.Name = 'Collector'");
 
-        Assert.Equal(12, rows.Count);
+        Assert.Equal(10, rows.Count);
         // One AND set: the app reads a single group as "all of these", and a stray group number
         // would turn the set into alternatives.
         Assert.All(rows, r => Assert.Equal("0", r[1]));
@@ -71,7 +72,7 @@ public sealed class PublishedDataContentTests
         // is Unavailable - which is what QuestProgressService.GetStatus returns for an unmet
         // edition, prestige or faction gate, for every quest in the scope and not only for
         // Collector. So the page is correct because of this file and not because of its code: a
-        // publish that gates one of these thirteen has to be answered with those subscriptions
+        // publish that gates one of these eleven has to be answered with those subscriptions
         // and a reload of the items, and this case is what says so.
         const string Closure =
             @"WITH RECURSIVE closure(Id) AS (
@@ -80,8 +81,8 @@ public sealed class PublishedDataContentTests
                   SELECT r.RequiredQuestId FROM QuestRequirements r JOIN closure c ON r.QuestId = c.Id
               )";
 
-        // Collector plus its twelve, so a walk that broke cannot make the check below vacuous.
-        Assert.Equal(13, Count($"{Closure} SELECT COUNT(*) FROM closure"));
+        // Collector plus its ten, so a walk that broke cannot make the check below vacuous.
+        Assert.Equal(11, Count($"{Closure} SELECT COUNT(*) FROM closure"));
 
         var gated = Query(
             $@"{Closure}
@@ -144,18 +145,23 @@ public sealed class PublishedDataContentTests
         Assert.Equal("Accept", only[0]);
     }
 
-    [Fact]
-    public void The_prestige_row_the_game_still_records_is_published()
+    [Theory]
+    // The title names the prestige a player reaches; the game asks for the one before it.
+    [InlineData("6761ff17cdc36bd66102e9d0", "New Beginning (Prestige 2)", 1)]
+    [InlineData("6848100b00afffa81f09e365", "New Beginning (Prestige 3)", 2)]
+    [InlineData("68481881f43abfdda2058369", "New Beginning (Prestige 4)", 3)]
+    public void A_prestige_quest_asks_for_the_prestige_the_game_records(string bsgId, string name, int prestige)
     {
-        Assert.Equal("6761ff17cdc36bd66102e9d0", Scalar("SELECT BsgId FROM Quests WHERE Name = 'New Beginning (Prestige 2)'"));
+        var row = Assert.Single(Query($"SELECT Name, RequiredPrestigeLevel FROM Quests WHERE BsgId = '{bsgId}'"));
+
+        Assert.Equal(name, row[0]);
+        Assert.Equal(prestige.ToString(CultureInfo.InvariantCulture), row[1]);
     }
 
     [Fact]
-    public void A_seasonal_quest_the_API_does_not_carry_is_imported_on_the_wikis_word()
+    public void No_other_quest_asks_for_a_prestige()
     {
-        // The seasonal exception firing. If the wiki reworded its marker, this row leaves the
-        // app silently along with the rest of the season's quests.
-        Assert.Equal(1, Count("SELECT COUNT(*) FROM Quests WHERE Name = 'Uninvited Guests - Part 1'"));
+        Assert.Equal(3, Count("SELECT COUNT(*) FROM Quests WHERE RequiredPrestigeLevel IS NOT NULL"));
     }
 
     [Fact]
@@ -308,7 +314,7 @@ public sealed class PublishedDataContentTests
                      (SELECT COUNT(*) FROM QuestTraderRequirements t WHERE t.QuestId = q.Id)
               FROM Quests q WHERE BsgId IS NULL OR BsgId = ''");
 
-        Assert.NotEmpty(withoutId);
+        // Empty when no season runs, as in the 1.3 publish: the game then has a record of every row.
         Assert.All(withoutId, row =>
         {
             Assert.Equal("0", row[1]);
@@ -464,12 +470,50 @@ public sealed class PublishedDataContentTests
     #region Icons
 
     [Fact]
-    public void Every_item_has_an_icon_in_the_repository()
+    public void Every_item_the_game_records_or_a_quest_names_has_an_icon_in_the_repository()
     {
-        var missing = ItemIds().Where(id => !File.Exists(IconPath(id))).ToList();
+        // The game data links a picture for every item it records. An item that only the wiki has
+        // can go without one, because the wiki refuses automated downloads, but not when a quest
+        // shows it.
+        var missing = Query(
+                @"SELECT i.Id, i.Name FROM Items i
+                  WHERE (i.BsgId IS NOT NULL AND i.BsgId != '')
+                     OR EXISTS (SELECT 1 FROM QuestRequiredItems r WHERE r.ItemId = i.Id)")
+            .Where(r => !File.Exists(IconPath(r[0])))
+            .Select(r => r[1])
+            .ToList();
 
         Assert.True(missing.Count == 0,
             $"{missing.Count} items have no icon under Assets/icons:\n  {string.Join("\n  ", missing.Take(10))}");
+    }
+
+    [Fact]
+    public void Every_item_the_game_records_links_the_picture_the_game_data_names()
+    {
+        Assert.Equal(0, Count(
+            @"SELECT COUNT(*) FROM Items WHERE BsgId IS NOT NULL AND BsgId != ''
+              AND (IconUrl IS NULL OR IconUrl NOT LIKE 'https://assets.tarkov.dev/%')"));
+    }
+
+    [Theory]
+    [InlineData("Items")]
+    [InlineData("Quests")]
+    [InlineData("QuestObjectives")]
+    [InlineData("QuestRequiredItems")]
+    [InlineData("QuestRequirements")]
+    [InlineData("QuestTraderRequirements")]
+    [InlineData("OptionalQuests")]
+    [InlineData("Traders")]
+    [InlineData("HideoutStations")]
+    [InlineData("HideoutLevels")]
+    public void No_column_the_refresh_writes_names_a_path_of_the_build_machine(string table)
+    {
+        // The 1.1 publish named one in Items.IconUrl of the two dogtag items.
+        var rows = Query($"SELECT * FROM {table}");
+
+        Assert.NotEmpty(rows);
+        Assert.DoesNotContain(rows, row => row.Any(value =>
+            System.Text.RegularExpressions.Regex.IsMatch(value, @"(^|[^A-Za-z])[A-Za-z]:\\|^file:|/(home|Users)/")));
     }
 
     [Fact]

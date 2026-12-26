@@ -1,10 +1,10 @@
 {
   "schemaVersion": 1,
   "dataFormatVersion": 1,
-  "version": "1.1.0",
+  "version": "1.3.0",
   "database": {
     "file": "tarkov_data.db",
-    "digest": "sha256:742ac3f64a568582bf13074479406f490d6b2f6cc3c7e128ff767dee4ca9fc11",
+    "digest": "sha256:eee1dac9e4295f646c83b27de9aadde34ee8aed61a101ac7f9e1621523b190f7",
     "size": 7151616
   }
 }
