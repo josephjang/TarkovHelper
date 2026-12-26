@@ -100,8 +100,11 @@ applies no selection, and the stored one stays for later.
 
 **Map (R13 to R18, R21, R22).** `RefreshMarkers` collects the map's objectives
 before it looks at the marker switch. The full list feeds the chip counts and the
-hint. The list limited to the selected sections feeds the markers, the progress
-count and the drawer. The drawer then applies its own filters as today. One
+hint. The list limited to the selected sections feeds the markers, the progress count and the drawer. The drawer then applies its own filters as today.
+"This Map", the progress count and the sort of the drawer use the marker rule for
+"on this map", which knows a map's aliases and display name. Today they compare
+the map key only (`MatchesMapKey`), so the drawer hides objectives on The Lab and
+The Labyrinth that the map draws. One
 `MapPage` method refreshes the markers first and then the drawer if it is open.
 Progress events, a map change, a chip click, the marker switch and a data update
 all call it. The profile setting events that `QuestListPage` listens to call it
@@ -177,7 +180,8 @@ Unit and database tests run with `dotnet test TarkovHelper.Tests`. End-to-end
 - R10 to R12: E2E tests for collapse, restart, and navigation to a quest in a
   collapsed section and to a quest that the filters hide.
 - R13, R14, R16, R18, R22: unit tests of the section filter and the counts,
-  including a quest without a position and a quest whose objectives are complete.
+    including a quest without a position, a quest whose objectives are complete, and
+  an objective on The Lab. A test covers the click that adds a section (R16).
 - R15: a settings round trip, and an E2E restart.
 - R17, R19: a unit test of the drawer order, and a test that every string has the
   three languages. The wording is compared with the game by hand.
