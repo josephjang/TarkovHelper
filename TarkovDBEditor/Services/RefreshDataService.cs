@@ -550,7 +550,7 @@ namespace TarkovDBEditor.Services
             RefreshGuards.AssertGameItemsHaveIcons(
                 itemList.Items
                     .Where(i => devItemsById.ContainsKey(i.Id) && !cacheService.HasPublishableIcon(i.Id))
-                    .Select(i => (i.Name, downloadErrors.TryGetValue(i.Id, out var error) ? error.Error : "no picture link"))
+                    .Select(i => (i.Id, i.Name, downloadErrors.TryGetValue(i.Id, out var error) ? error.Error : "no picture link"))
                     .ToList());
 
             // 리비전 생성 (아이템 수 + 최종 수정 시간 해시)
@@ -1175,16 +1175,18 @@ namespace TarkovDBEditor.Services
             /// reported success and published 156 items without a picture. The next run downloads
             /// only what is missing, so running again is the fix for a network error.
             /// </summary>
-            public static void AssertGameItemsHaveIcons(IReadOnlyList<(string Name, string Reason)> withoutIcon)
+            public static void AssertGameItemsHaveIcons(
+                IReadOnlyList<(string Id, string Name, string Reason)> withoutIcon)
             {
                 if (withoutIcon.Count == 0)
                     return;
 
                 throw new InvalidOperationException(
                     $"{withoutIcon.Count} item(s) with a game record have no icon: "
-                    + string.Join("; ", withoutIcon.Take(10).Select(i => $"{i.Name} ({i.Reason})"))
+                    + string.Join("; ", withoutIcon.Take(10).Select(i => $"{i.Name} ({i.Reason}) as {i.Id}.png"))
                     + (withoutIcon.Count > 10 ? "; ..." : "")
-                    + ". Nothing was written to the database. Run the refresh again to download the missing icons.");
+                    + ". Nothing was written to the database. Run the refresh again to download the missing icons. "
+                    + "When the link itself is dead, put a picture under the name given here into wiki_data/icons first.");
             }
 
             /// <summary>
