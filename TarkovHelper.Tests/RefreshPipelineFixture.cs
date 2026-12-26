@@ -379,7 +379,8 @@ internal sealed class RefreshPipelineFixture : IDisposable
         (string TaskId, string Status)[]? requires = null,
         string? wikiLink = null,
         string? normalizedName = null,
-        (string Type, string? TaskId, string[] Status)[]? failedBy = null) =>
+        (string Type, string? TaskId, string[] Status)[]? failedBy = null,
+        int? requiredPrestigeLevel = null) =>
         new()
         {
             Id = id,
@@ -390,6 +391,7 @@ internal sealed class RefreshPipelineFixture : IDisposable
             MinPlayerLevel = minPlayerLevel,
             KappaRequired = kappaRequired,
             FactionName = faction,
+            RequiredPrestigeLevel = requiredPrestigeLevel,
             TraderLevelRequirements = (loyalty ?? Array.Empty<(string, int)>())
                 .Select(l => new TarkovDevTaskTraderLevel { TraderId = l.TraderId, Level = l.Level })
                 .ToList(),

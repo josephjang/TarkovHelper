@@ -60,6 +60,46 @@ public sealed class TarkovDevJsonClientTests
         Assert.Equal(4, gate.Level);
     }
 
+    [Theory]
+    [InlineData("""[{"id":"p1","prestigeLevel":1},{"id":"p2","prestigeLevel":2}]""", "p2", 2)]
+    [InlineData("""[{"id":"p1","prestigeLevel":1}]""", null, null)]
+    public async Task Reads_the_prestige_level_a_task_requires_through_the_prestige_list(
+        string prestige, string? required, int? expected)
+    {
+        using var server = FakeServer.WithTasks();
+        server.SetBody(TarkovDevJsonClient.TasksPath, PrestigeTask(prestige, required));
+        using var client = server.CreateClient();
+
+        var fetched = await client.FetchTasksAsync(conditional: false);
+
+        Assert.Equal(expected, Assert.Single(fetched!.Value).RequiredPrestigeLevel);
+    }
+
+    [Theory]
+    [InlineData("""[{"id":"p1","prestigeLevel":1}]""")]
+    [InlineData("""[{"id":"p9","prestigeLevel":0}]""")]
+    [InlineData("[]")]
+    [InlineData("null")]
+    public async Task A_required_prestige_with_no_level_fails_the_fetch(string prestige)
+    {
+        // A null level would publish the quest as open to every player, and nothing later in the
+        // run could tell that from a quest with no prestige requirement.
+        using var server = FakeServer.WithTasks();
+        server.SetBody(TarkovDevJsonClient.TasksPath, PrestigeTask(prestige, "p9"));
+        using var client = server.CreateClient();
+
+        var error = await Assert.ThrowsAsync<InvalidOperationException>(
+            () => client.FetchTasksAsync(conditional: false));
+
+        Assert.Contains("p9", error.Message);
+    }
+
+    private static string PrestigeTask(string prestige, string? required) =>
+        """{"data":{"tasks":{"t1":{"id":"t1","name":"t1 name","requiredPrestige":"""
+        + (required == null ? "null" : $"\"{required}\"")
+        + """}},"prestige":"""
+        + prestige + "}}";
+
     [Fact]
     public async Task Reads_prerequisites_with_their_statuses()
     {

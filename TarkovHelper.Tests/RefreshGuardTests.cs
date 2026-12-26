@@ -1058,6 +1058,29 @@ public sealed class RefreshGuardTests
     }
 
     [Fact]
+    public async Task The_prestige_level_comes_from_the_game_record_and_not_from_the_page()
+    {
+        const string line = "* Must have [[Prestige]] level 4";
+        using var fixture = new RefreshPipelineFixture()
+            .WithWikiPages(
+                ("New Beginning (Prestige 2)", RefreshPipelineFixture.Page()),
+                ("Stirrup", RefreshPipelineFixture.Page(extraRequirement: line)))
+            .WithTasks(
+                RefreshPipelineFixture.Task(
+                    "6761ff17cdc36bd66102e9d0", "New Beginning (Prestige 2)", requiredPrestigeLevel: 1),
+                RefreshPipelineFixture.Task("5c0be13186f7746309d759c8", "Stirrup"))
+            .WithTraders(("54cb50c76803fa8b248b4571", "Prapor"))
+            .WithDatabase(("Stirrup", "5c0be13186f7746309d759c8"));
+
+        var result = await fixture.RefreshAsync();
+
+        Assert.True(result.Success, result.ErrorMessage);
+        var levels = fixture.ReadQuestColumn("RequiredPrestigeLevel");
+        Assert.Equal("1", levels["New Beginning (Prestige 2)"]);
+        Assert.Null(levels["Stirrup"]);
+    }
+
+    [Fact]
     public async Task Zero_minimum_level_is_stored_as_null()
     {
         using var fixture = new RefreshPipelineFixture()
