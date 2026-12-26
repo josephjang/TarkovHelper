@@ -13,6 +13,26 @@ namespace TarkovHelper.Tests;
 /// </summary>
 public sealed class WikiQuestParsingTests
 {
+    #region Location
+
+    [Theory]
+    [InlineData("|location = [[Woods]]\n", "Woods")]
+    [InlineData("|location = [[Customs]], [[Woods]]\n", "Customs, Woods")]
+    // The form on Escort and Slaughterhouse. The parser used to stop at the first "|", which is
+    // inside the second link, and the quest was published for Customs only.
+    [InlineData("|location = [[Customs]], [[Factory|Factory (night)]], [[Woods]]\n", "Customs, Factory, Woods")]
+    [InlineData("|location = [[Streets of Tarkov|Streets]]|trader = [[Prapor]]\n", "Streets of Tarkov")]
+    [InlineData("|location = [[Woods]]}}\n[[Customs]]", "Woods")]
+    [InlineData("|location = Any\n", "Any")]
+    [InlineData("|location =\n|trader = [[Prapor]]\n", null)]
+    [InlineData("|trader = [[Prapor]]\n", null)]
+    public void Reads_every_map_of_the_location_line(string infobox, string? expected)
+    {
+        Assert.Equal(expected, RefreshDataService.ExtractLocationFromContent("{{Infobox quest\n" + infobox));
+    }
+
+    #endregion
+
     #region Seasonal marker
 
     [Fact]

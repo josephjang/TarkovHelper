@@ -4766,15 +4766,17 @@ namespace TarkovDBEditor.Services
         /// <summary>
         /// PageContent에서 Location 파싱 - 캐시 데이터에서 항상 실행
         /// </summary>
-        private static string? ExtractLocationFromContent(string content)
+        internal static string? ExtractLocationFromContent(string content)
         {
             if (string.IsNullOrEmpty(content))
                 return null;
 
             // |location = [[Woods]] 또는 |location = [[Customs]], [[Woods]] 형식
             // 다음 필드(|) 또는 infobox 끝(}}) 전까지만 매칭
+            // A link is read whole, so the "|" of [[Streets of Tarkov|Streets]] is not taken for
+            // the next field. It used to be, and the quest lost every map from that link on.
             var match = System.Text.RegularExpressions.Regex.Match(
-                content, @"\|location\s*=\s*([^|\n\r]*?)(?=\n|\r|\||\}\}|$)",
+                content, @"\|location\s*=\s*((?:\[\[[^\]\r\n]*\]\]|(?!\}\})[^|\n\r])*)",
                 System.Text.RegularExpressions.RegexOptions.IgnoreCase);
 
             if (match.Success)
