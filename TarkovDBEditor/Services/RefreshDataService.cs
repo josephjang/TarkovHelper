@@ -266,20 +266,11 @@ namespace TarkovDBEditor.Services
                 logBuilder.AppendLine($"Items fetched: {itemsResult.Items.Count} items");
                 logBuilder.AppendLine($"Icons: {itemsResult.IconsDownloaded} downloaded, {itemsResult.IconsFailed} failed, {itemsResult.IconsCached} cached");
 
-                // 실패한 아이콘 다운로드 로깅
-                if (itemsResult.FailedIconDownloads.Count > 0)
+                if (itemsResult.ItemsWithoutIcon.Count > 0)
                 {
-                    logBuilder.AppendLine();
-                    logBuilder.AppendLine($"=== Failed Icon Downloads ({itemsResult.FailedIconDownloads.Count}) ===");
-                    foreach (var (wikiId, (url, error)) in itemsResult.FailedIconDownloads.Take(50)) // 최대 50개만 로깅
-                    {
-                        logBuilder.AppendLine($"  [{wikiId}] {url}");
-                        logBuilder.AppendLine($"    Error: {error}");
-                    }
-                    if (itemsResult.FailedIconDownloads.Count > 50)
-                    {
-                        logBuilder.AppendLine($"  ... and {itemsResult.FailedIconDownloads.Count - 50} more");
-                    }
+                    logBuilder.AppendLine($"Items without an icon and without a game record ({itemsResult.ItemsWithoutIcon.Count}):");
+                    foreach (var name in itemsResult.ItemsWithoutIcon)
+                        logBuilder.AppendLine($"  {name}");
                 }
 
                 // Wiki 데이터 수집 (Quests)
@@ -484,25 +475,38 @@ namespace TarkovDBEditor.Services
                 progress?.Invoke($"{identity.Renames.Count} items kept their row key across a page rename");
             }
 
-            // 아이콘 URL 가져오기
-            var itemNames = itemList.Items.Select(i => i.Name).ToList();
-            var iconUrls = await cacheService.GetIconUrlsAsync(itemNames, progress);
+            // The same decoding the task and item indexes are keyed by, from the one copy of it: a
+            // second copy here would be a second answer to "is this the same page".
+            var devItemsById = new Dictionary<string, TarkovDevMultiLangItem>(StringComparer.Ordinal);
             foreach (var item in itemList.Items)
             {
-                if (iconUrls.TryGetValue(item.Name, out var iconUrl))
-                {
-                    item.IconUrl = iconUrl;
-                }
+                var pageKey = TarkovDevJsonClient.NormalizeWikiLink(item.WikiPageLink);
+                if (!string.IsNullOrEmpty(pageKey) && devItems.TryGetValue(pageKey, out var devItem))
+                    devItemsById[item.Id] = devItem;
             }
 
-            // 아이콘 이미지 다운로드 (캐시에 없는 것만)
+            // An item with a game record takes its picture from tarkov.dev. The wiki's image server
+            // answers automated requests with a browser challenge, so an item only the wiki has
+            // keeps the link and is reported, and nothing is downloaded for it.
+            var wikiOnlyItems = itemList.Items.Where(i => !devItemsById.ContainsKey(i.Id)).ToList();
+            var iconUrls = await cacheService.GetIconUrlsAsync(wikiOnlyItems.Select(i => i.Name), progress);
+            foreach (var item in itemList.Items)
+            {
+                item.IconUrl = devItemsById.TryGetValue(item.Id, out var devItem)
+                    ? devItem.GridImageLink
+                    : iconUrls.GetValueOrDefault(item.Name);
+            }
+
+            // 아이콘 이미지 다운로드 (파일이 없는 것만)
             progress?.Invoke("Downloading missing icon images...");
-            var iconItems = itemList.Items
-                .Where(i => !string.IsNullOrEmpty(i.IconUrl))
-                .Select(i => (i.Id, i.IconUrl))
-                .ToList();
-            var downloadResult = await cacheService.DownloadIconsAsync(iconItems, progress, cancellationToken);
+            var downloadResult = await cacheService.DownloadIconsAsync(
+                itemList.Items.Where(i => devItemsById.ContainsKey(i.Id)).Select(i => (i.Id, i.IconUrl)),
+                progress, cancellationToken);
             progress?.Invoke($"Icons: {downloadResult.Downloaded} downloaded, {downloadResult.Failed} failed, {downloadResult.AlreadyDownloaded} cached");
+
+            var wikiOnlyWithoutIcon = wikiOnlyItems.Where(i => !cacheService.HasPublishableIcon(i.Id)).ToList();
+            foreach (var item in wikiOnlyWithoutIcon)
+                progress?.Invoke($"No icon, and no game record to take one from: {item.Name}");
 
             var enrichedItems = new List<DbItem>();
             foreach (var item in itemList.Items)
@@ -518,10 +522,7 @@ namespace TarkovDBEditor.Services
                 };
 
                 // tarkov.dev 매칭
-                // The same decoding the task and item indexes are keyed by, from the one copy of
-                // it: a second copy here would be a second answer to "is this the same page".
-                var normalizedLink = TarkovDevJsonClient.NormalizeWikiLink(item.WikiPageLink);
-                if (!string.IsNullOrEmpty(normalizedLink) && devItems.TryGetValue(normalizedLink, out var devItem))
+                if (devItemsById.TryGetValue(item.Id, out var devItem))
                 {
                     dbItem.BsgId = devItem.BsgId;
                     dbItem.NameEN = devItem.NameEN;
@@ -541,11 +542,16 @@ namespace TarkovDBEditor.Services
                 enrichedItems.Add(dbItem);
             }
 
-            // 실패한 다운로드 정보 가져오기
-            var failedDownloads = cacheService.GetAndClearFailedDownloads();
-
             // 캐시 저장
             await cacheService.SaveCacheAsync();
+
+            // After the cache is saved, so the next run starts from the pages this one read.
+            var downloadErrors = cacheService.GetAndClearFailedDownloads();
+            RefreshGuards.AssertGameItemsHaveIcons(
+                itemList.Items
+                    .Where(i => devItemsById.ContainsKey(i.Id) && !cacheService.HasPublishableIcon(i.Id))
+                    .Select(i => (i.Name, downloadErrors.TryGetValue(i.Id, out var error) ? error.Error : "no picture link"))
+                    .ToList());
 
             // 리비전 생성 (아이템 수 + 최종 수정 시간 해시)
             var revision = $"{enrichedItems.Count}_{DateTime.UtcNow:yyyyMMddHH}";
@@ -557,7 +563,7 @@ namespace TarkovDBEditor.Services
                 IconsDownloaded = downloadResult.Downloaded,
                 IconsFailed = downloadResult.Failed,
                 IconsCached = downloadResult.AlreadyDownloaded,
-                FailedIconDownloads = failedDownloads
+                ItemsWithoutIcon = wikiOnlyWithoutIcon.Select(i => i.Name).ToList()
             };
         }
 
@@ -1161,6 +1167,24 @@ namespace TarkovDBEditor.Services
                 }
 
                 progress?.Invoke($"Dogtag items present for every faction a quest asks for ({string.Join(", ", factionsWanted)})");
+            }
+
+            /// <summary>
+            /// Fails a run in which an item with a game record has no icon file. A failed download
+            /// used to be a line in the log, so a run whose every download was refused still
+            /// reported success and published 156 items without a picture. The next run downloads
+            /// only what is missing, so running again is the fix for a network error.
+            /// </summary>
+            public static void AssertGameItemsHaveIcons(IReadOnlyList<(string Name, string Reason)> withoutIcon)
+            {
+                if (withoutIcon.Count == 0)
+                    return;
+
+                throw new InvalidOperationException(
+                    $"{withoutIcon.Count} item(s) with a game record have no icon: "
+                    + string.Join("; ", withoutIcon.Take(10).Select(i => $"{i.Name} ({i.Reason})"))
+                    + (withoutIcon.Count > 10 ? "; ..." : "")
+                    + ". Nothing was written to the database. Run the refresh again to download the missing icons.");
             }
 
             /// <summary>
@@ -2715,7 +2739,7 @@ namespace TarkovDBEditor.Services
             }
 
             // 진영별 아이콘 생성 (좌/우 자르기)
-            var factionIcons = CreateDogtagFactionIcons(baseDogtagIconPath, iconDir, neededFactions, logBuilder);
+            CreateDogtagFactionIcons(baseDogtagIconPath, iconDir, neededFactions, logBuilder);
 
             // 필요한 Dogtag 아이템 생성
             foreach (var faction in neededFactions)
@@ -2739,10 +2763,10 @@ namespace TarkovDBEditor.Services
                             existing.DogtagFaction = faction;
                             updated = true;
                         }
-                        // 아이콘 경로 업데이트
-                        if (factionIcons.TryGetValue(faction, out var iconPath) && existing.IconUrl != iconPath)
+                        // Rows published before 1.3 hold the icon's path on the build machine.
+                        if (existing.IconUrl != null)
                         {
-                            existing.IconUrl = iconPath;
+                            existing.IconUrl = null;
                             updated = true;
                         }
                         if (updated)
@@ -2753,9 +2777,6 @@ namespace TarkovDBEditor.Services
                     }
                     continue;
                 }
-
-                // 진영별 아이콘 URL
-                factionIcons.TryGetValue(faction, out var factionIconUrl);
 
                 // 새 Dogtag 아이템 생성
                 var newDogtag = new DbItem
@@ -2769,7 +2790,9 @@ namespace TarkovDBEditor.Services
                     ShortNameKO = $"{faction} 태그",
                     ShortNameJA = $"{faction} タグ",
                     WikiPageLink = "https://escapefromtarkov.fandom.com/wiki/Dogtag",
-                    IconUrl = factionIconUrl ?? baseDogtagItem?.IconUrl,
+                    // No page or record has this picture, and the file cut above is found by the
+                    // item's key. A path here would publish the build machine's folder names.
+                    IconUrl = null,
                     Category = "Dogtag",
                     Categories = "[\"Dogtag\"]",
                     IsDogtagItem = true,
@@ -2796,18 +2819,16 @@ namespace TarkovDBEditor.Services
         /// 원본 Dogtag 아이콘을 좌/우로 잘라서 진영별 아이콘 생성
         /// BEAR: 좌측 절반, USEC: 우측 절반
         /// </summary>
-        private Dictionary<string, string> CreateDogtagFactionIcons(
+        private void CreateDogtagFactionIcons(
             string? baseDogtagIconPath,
             string iconDir,
             HashSet<string> neededFactions,
             StringBuilder? logBuilder)
         {
-            var result = new Dictionary<string, string>(StringComparer.OrdinalIgnoreCase);
-
             if (string.IsNullOrEmpty(baseDogtagIconPath) || !File.Exists(baseDogtagIconPath))
             {
                 logBuilder?.AppendLine("  [DOGTAG ICON] Base dogtag icon not found, skipping icon generation");
-                return result;
+                return;
             }
 
             try
@@ -2834,7 +2855,6 @@ namespace TarkovDBEditor.Services
                     // 이미 존재하면 스킵
                     if (File.Exists(iconPath))
                     {
-                        result[faction] = iconPath;
                         logBuilder?.AppendLine($"  [DOGTAG ICON] {faction} icon already exists: {iconFileName}");
                         continue;
                     }
@@ -2855,7 +2875,6 @@ namespace TarkovDBEditor.Services
                         encoder.Save(fileStream);
                     }
 
-                    result[faction] = iconPath;
                     logBuilder?.AppendLine($"  [DOGTAG ICON] Created {faction} icon: {iconFileName}");
                 }
             }
@@ -2863,8 +2882,6 @@ namespace TarkovDBEditor.Services
             {
                 logBuilder?.AppendLine($"  [DOGTAG ICON ERROR] Failed to create faction icons: {ex.Message}");
             }
-
-            return result;
         }
 
         /// <summary>
@@ -5054,7 +5071,9 @@ namespace TarkovDBEditor.Services
         public int IconsDownloaded { get; set; }
         public int IconsFailed { get; set; }
         public int IconsCached { get; set; }
-        public Dictionary<string, (string Url, string Error)> FailedIconDownloads { get; set; } = new();
+
+        /// <summary>Items with no game record and no icon file. Every other item has a file.</summary>
+        public List<string> ItemsWithoutIcon { get; set; } = new();
     }
 
     public class QuestsFetchResult
