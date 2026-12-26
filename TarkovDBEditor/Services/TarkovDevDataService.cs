@@ -38,6 +38,22 @@ namespace TarkovDBEditor.Services
         /// </summary>
         private readonly bool _ownsJsonClient;
 
+        /// <summary>
+        /// The shape of the items file this build reads and writes. Raise a file's number when the
+        /// refresh reads a new field from it: the field is absent from the files that earlier
+        /// builds left on disk, and absent reads as null, which a refresh would publish.
+        /// </summary>
+        internal const int ItemsCacheShape = 1;
+
+        /// <summary>The shape of the quests file; see <see cref="ItemsCacheShape"/>.</summary>
+        internal const int QuestsCacheShape = 1;
+
+        /// <summary>
+        /// The shape of the hideout and traders files, which have not changed since the number was
+        /// introduced; see <see cref="ItemsCacheShape"/>.
+        /// </summary>
+        private const int FirstCacheShape = 0;
+
         private readonly string _cacheDir;
         private readonly CacheFile<Dictionary<string, TarkovDevMultiLangItem>> _items;
         private readonly CacheFile<List<TarkovDevQuestCacheItem>> _quests;
@@ -52,10 +68,11 @@ namespace TarkovDBEditor.Services
             _cacheDir = Path.Combine(basePath, "cache");
             Directory.CreateDirectory(_cacheDir);
 
-            // Four files, one description each: the file name, the envelope that wraps the
-            // collection on disk, and which of its fields the collection is.
+            // Four files, one description each: the file name, its shape, the envelope that wraps
+            // the collection on disk, and which of its fields the collection is.
             _items = Define(
                 "tarkov_dev_items.json",
+                ItemsCacheShape,
                 (TarkovDevItemsCache c) => c.Items,
                 (value, cachedAt, sourceLastModified) => new TarkovDevItemsCache
                 {
@@ -66,6 +83,7 @@ namespace TarkovDBEditor.Services
 
             _quests = Define(
                 "tarkov_dev_quests.json",
+                QuestsCacheShape,
                 (TarkovDevQuestsCache c) => c.Quests,
                 (value, cachedAt, sourceLastModified) => new TarkovDevQuestsCache
                 {
@@ -76,6 +94,7 @@ namespace TarkovDBEditor.Services
 
             _hideout = Define(
                 "tarkov_dev_hideout.json",
+                FirstCacheShape,
                 (TarkovDevHideoutCache c) => c.Stations,
                 (value, cachedAt, sourceLastModified) => new TarkovDevHideoutCache
                 {
@@ -86,6 +105,7 @@ namespace TarkovDBEditor.Services
 
             _traders = Define(
                 "tarkov_dev_traders.json",
+                FirstCacheShape,
                 (TarkovDevTradersCache c) => c.Traders,
                 (value, cachedAt, sourceLastModified) => new TarkovDevTradersCache
                 {
@@ -110,8 +130,14 @@ namespace TarkovDBEditor.Services
         {
             public required string Path { get; init; }
 
-            /// <summary>Reads the file, or null when there is none. Throws on a damaged one.</summary>
+            /// <summary>
+            /// Reads the file, or null when there is none. Throws on a damaged one and on one of
+            /// another shape.
+            /// </summary>
             public required Func<CancellationToken, Task<TValue?>> LoadAsync { get; init; }
+
+            /// <summary>Whether there is a file and <see cref="LoadAsync"/> would accept it.</summary>
+            public required Func<CancellationToken, Task<bool>> IsUsableAsync { get; init; }
 
             /// <summary>Writes the file, stamped with upstream's own <c>Last-Modified</c>.</summary>
             public required Func<TValue, DateTime?, CancellationToken, Task> SaveAsync { get; init; }
@@ -123,13 +149,15 @@ namespace TarkovDBEditor.Services
         /// is decided here rather than once per file.
         /// </summary>
         /// <param name="fileName">The cache file's name under <c>wiki_data/cache/</c>.</param>
+        /// <param name="shape">The file's shape number, as this build reads and writes it.</param>
         /// <param name="read">The collection inside the envelope the file holds.</param>
         /// <param name="wrap">Builds the envelope to write, given the value and the two stamps.</param>
         private CacheFile<TValue> Define<TCache, TValue>(
             string fileName,
+            int shape,
             Func<TCache, TValue?> read,
             Func<TValue, DateTime, DateTime?, TCache> wrap)
-            where TCache : class
+            where TCache : TarkovDevCacheEnvelope
             where TValue : class, System.Collections.ICollection
         {
             var path = Path.Combine(_cacheDir, fileName);
@@ -139,10 +167,26 @@ namespace TarkovDBEditor.Services
                 LoadAsync = async cancellationToken =>
                 {
                     var cache = await LoadCacheAsync<TCache>(path, cancellationToken);
-                    return cache == null ? null : read(cache);
+                    if (cache == null)
+                        return null;
+
+                    if (cache.Shape != shape)
+                    {
+                        throw new InvalidOperationException(
+                            $"{path} was written by another version of the editor (shape {cache.Shape}, this "
+                            + $"version reads shape {shape}), so values that a refresh publishes can be missing "
+                            + "from it. Run 'Debug > Cache Tarkov Dev Data'.");
+                    }
+
+                    return read(cache);
                 },
+                IsUsableAsync = cancellationToken => HasShapeAsync(path, shape, cancellationToken),
                 SaveAsync = (value, sourceLastModified, cancellationToken) =>
-                    WriteCacheAsync(path, wrap(value, DateTime.UtcNow, sourceLastModified), cancellationToken),
+                {
+                    var cache = wrap(value, DateTime.UtcNow, sourceLastModified);
+                    cache.Shape = shape;
+                    return WriteCacheAsync(path, cache, cancellationToken);
+                },
             };
         }
 
@@ -239,6 +283,28 @@ namespace TarkovDBEditor.Services
                 throw new InvalidOperationException(
                     $"{path} is not a readable tarkov.dev cache file ({ex.Message}). " +
                     "Delete it and run 'Debug > Cache Tarkov Dev Data'.", ex);
+            }
+        }
+
+        /// <summary>
+        /// Whether a cache file is there, readable and of the given shape. A damaged file is a
+        /// plain "no" here, because the caller's answer to both is to fetch the file again.
+        /// </summary>
+        private static async Task<bool> HasShapeAsync(string path, int shape, CancellationToken cancellationToken)
+        {
+            if (!File.Exists(path))
+                return false;
+
+            try
+            {
+                await using var stream = File.OpenRead(path);
+                var envelope = await JsonSerializer.DeserializeAsync<TarkovDevCacheEnvelope>(
+                    stream, cancellationToken: cancellationToken);
+                return envelope?.Shape == shape;
+            }
+            catch (JsonException)
+            {
+                return false;
             }
         }
 
@@ -366,8 +432,8 @@ namespace TarkovDBEditor.Services
         }
 
         /// <summary>
-        /// Runs one cache part end to end: fetch conditionally when there is already a file to
-        /// keep, then either re-stamp what upstream reports unchanged or write the new value and
+        /// Runs one cache part end to end: fetch conditionally when there is already a file this
+        /// build can keep, then either re-stamp what upstream reports unchanged or write the new value and
         /// only then commit the fetch's ETags. Records success, a keep, or the failure that left
         /// the old file alone, and returns the part's value so a later part can use it.
         /// <para>
@@ -378,8 +444,9 @@ namespace TarkovDBEditor.Services
         /// </summary>
         /// <param name="fetch">
         /// Reads the part from upstream. Its argument is whether the request may be conditional,
-        /// which it may only when there is a cache file a 304 would leave in place. Returns null
-        /// when upstream reported the part unchanged.
+        /// which it may only when there is a cache file a 304 can leave in place. A file of another
+        /// shape is not one: upstream did not change, but the file lacks what this build reads.
+        /// Returns null when upstream reported the part unchanged.
         /// </param>
         private async Task<TValue?> RunCachePartAsync<TValue>(
             CacheFile<TValue> file,
@@ -395,7 +462,7 @@ namespace TarkovDBEditor.Services
                 bool kept;
                 DateTime? sourceLastModified;
 
-                var fetched = await fetch(File.Exists(file.Path));
+                var fetched = await fetch(await file.IsUsableAsync(cancellationToken));
                 if (fetched == null)
                 {
                     MarkVerified(file.Path);
@@ -871,7 +938,19 @@ namespace TarkovDBEditor.Services
         public bool AllSucceeded => Parts.All(p => p.Success);
     }
 
-    public class TarkovDevItemsCache
+    /// <summary>What the four tarkov.dev cache files have in common.</summary>
+    public class TarkovDevCacheEnvelope
+    {
+        /// <summary>
+        /// Which fields the file carries, as a number the writing build sets. The default stays 0,
+        /// so a file from before the number never reads as current.
+        /// </summary>
+        [JsonPropertyName("shape")]
+        [JsonPropertyOrder(-1)]
+        public int Shape { get; set; }
+    }
+
+    public class TarkovDevItemsCache : TarkovDevCacheEnvelope
     {
         [JsonPropertyName("cachedAt")]
         public DateTime CachedAt { get; set; }
@@ -883,7 +962,7 @@ namespace TarkovDBEditor.Services
         public Dictionary<string, TarkovDevMultiLangItem> Items { get; set; } = new();
     }
 
-    public class TarkovDevQuestsCache
+    public class TarkovDevQuestsCache : TarkovDevCacheEnvelope
     {
         [JsonPropertyName("cachedAt")]
         public DateTime CachedAt { get; set; }
@@ -975,12 +1054,12 @@ namespace TarkovDBEditor.Services
         /// completion fails a prerequisite, which is what turns a "complete or failed"
         /// prerequisite into an OR group every build in the field can already read.
         /// <para>
-        /// A cache file written before this field existed simply has no <c>failConditions</c>
-        /// key, which deserializes to the empty list here rather than throwing. The run then
-        /// reports every "complete or failed" prerequisite as un-expanded, by name, instead of
-        /// silently publishing a bare AND row; 'Debug > Cache Tarkov Dev Data' refills it. The
-        /// setter also absorbs an explicit <c>null</c>, because the derivation enumerates this
-        /// list without a null check and a hand-edited cache file is a real thing.
+        /// A task with no <c>failConditions</c> key deserializes to the empty list here rather
+        /// than throwing. The run then reports every "complete or failed" prerequisite as
+        /// un-expanded, by name, instead of silently publishing a bare AND row. A file from before
+        /// this field existed does not get that far: <see cref="TarkovDevCacheEnvelope.Shape"/>
+        /// refuses it. The setter also absorbs an explicit <c>null</c>, because the derivation
+        /// enumerates this list without a null check and a hand-edited cache file is a real thing.
         /// </para>
         /// </summary>
         [JsonPropertyName("failConditions")]
@@ -1060,7 +1139,7 @@ namespace TarkovDBEditor.Services
         private List<string> _status = new();
     }
 
-    public class TarkovDevHideoutCache
+    public class TarkovDevHideoutCache : TarkovDevCacheEnvelope
     {
         [JsonPropertyName("cachedAt")]
         public DateTime CachedAt { get; set; }
@@ -1072,7 +1151,7 @@ namespace TarkovDBEditor.Services
         public List<TarkovDevHideoutStation> Stations { get; set; } = new();
     }
 
-    public class TarkovDevTradersCache
+    public class TarkovDevTradersCache : TarkovDevCacheEnvelope
     {
         [JsonPropertyName("cachedAt")]
         public DateTime CachedAt { get; set; }

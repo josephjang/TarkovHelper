@@ -1,6 +1,7 @@
 using System.IO;
 using System.Net;
 using System.Net.Http;
+using System.Text.Json.Nodes;
 using System.Threading;
 using System.Threading.Tasks;
 using TarkovDBEditor.Services;
@@ -770,6 +771,50 @@ public sealed class TarkovDevJsonClientTests
 
         Assert.True(File.GetLastWriteTimeUtc(questsPath) > stale);
         Assert.Equal(body, File.ReadAllBytes(questsPath));
+    }
+
+    [Theory]
+    [InlineData("tarkov_dev_quests.json", false)]
+    [InlineData("tarkov_dev_quests.json", true)]
+    [InlineData("tarkov_dev_items.json", false)]
+    [InlineData("tarkov_dev_items.json", true)]
+    public async Task A_cache_file_this_build_cannot_use_is_fetched_again_although_upstream_is_unchanged(
+        string fileName, bool damaged)
+    {
+        // A 304 only says that upstream did not change. It says nothing about a file that an
+        // older editor wrote without the fields this build reads, so such a file is not kept.
+        var isItems = fileName == "tarkov_dev_items.json";
+        using var server = isItems ? FakeServer.WithItems() : FakeServer.WithTasks();
+        var endpoint = isItems ? TarkovDevJsonClient.ItemsPath : TarkovDevJsonClient.TasksPath;
+        var baseDir = NewCacheDir();
+        var cacheDir = Path.Combine(baseDir, "cache");
+        var path = Path.Combine(cacheDir, fileName);
+
+        using (var client = server.CreateClient(cacheDir))
+        using (var service = new TarkovDevDataService(baseDir, client))
+            await service.CacheAllDataAsync();
+        var written = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+
+        var older = written.DeepClone().AsObject();
+        older.Remove("shape");
+        File.WriteAllText(path, damaged ? "{ not json" : older.ToJsonString());
+        foreach (var suffix in new[] { "", "_en", "_ko", "_ja" })
+            server.NotModifiedFor(endpoint + suffix);
+
+        using (var client = server.CreateClient(cacheDir))
+        using (var service = new TarkovDevDataService(baseDir, client))
+        {
+            var result = await service.CacheAllDataAsync();
+            var part = isItems ? result.Items : result.Quests;
+            Assert.True(part.Success, part.Error);
+            Assert.False(part.Kept);
+            Assert.False(server.LastIfNoneMatch.ContainsKey(endpoint));
+        }
+
+        var refetched = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
+        Assert.Equal(1, (int?)refetched["shape"]);
+        var collection = isItems ? "items" : "quests";
+        Assert.Equal(written[collection]!.ToJsonString(), refetched[collection]!.ToJsonString());
     }
 
     [Fact]

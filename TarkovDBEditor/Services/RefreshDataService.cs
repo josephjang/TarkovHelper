@@ -390,6 +390,26 @@ namespace TarkovDBEditor.Services
             Action<string>? progress = null,
             CancellationToken cancellationToken = default)
         {
+            // tarkov.dev 데이터로 enrichment (캐시 우선)
+            // Read before the crawl, not after it: a missing file or one of another version of the
+            // editor should cost the operator a message, not an hour of network.
+            progress?.Invoke("Loading tarkov.dev item data (from cache)...");
+            using var devService = new TarkovDevDataService(_wikiDataDir);
+            var devItems = await devService.LoadCachedItemsAsync(cancellationToken);
+
+            if (devItems == null || devItems.Count == 0)
+            {
+                // This used to continue with an empty dictionary, which is how the January
+                // regeneration published 4014 items with BsgId NULL: hideout requirements join
+                // to items through that column, so every one of them stopped resolving.
+                throw new InvalidOperationException(
+                    "tarkov.dev item cache is empty or missing. Run 'Debug > Cache Tarkov Dev Data' before "
+                    + "refreshing; without it every item would be published with no external ID and hideout "
+                    + "requirements would show raw identifiers instead of items.");
+            }
+
+            progress?.Invoke($"Loaded {devItems.Count} items from the tarkov.dev cache");
+
             using var wikiService = new TarkovWikiDataService();
             using var cacheService = new WikiCacheService(_wikiDataDir);
 
@@ -420,24 +440,6 @@ namespace TarkovDBEditor.Services
 
             // 아이템 목록 빌드
             var itemList = wikiService.BuildItemList(structure, tree, excludedItems, pagesWithoutInfobox);
-
-            // tarkov.dev 데이터로 enrichment (캐시 우선)
-            progress?.Invoke("Loading tarkov.dev item data (from cache)...");
-            using var devService = new TarkovDevDataService(_wikiDataDir);
-            var devItems = await devService.LoadCachedItemsAsync(cancellationToken);
-
-            if (devItems == null || devItems.Count == 0)
-            {
-                // This used to continue with an empty dictionary, which is how the January
-                // regeneration published 4014 items with BsgId NULL: hideout requirements join
-                // to items through that column, so every one of them stopped resolving.
-                throw new InvalidOperationException(
-                    "tarkov.dev item cache is empty or missing. Run 'Debug > Cache Tarkov Dev Data' before "
-                    + "refreshing; without it every item would be published with no external ID and hideout "
-                    + "requirements would show raw identifiers instead of items.");
-            }
-
-            progress?.Invoke($"Loaded {devItems.Count} items from the tarkov.dev cache");
 
             // Identity carry-over runs before the icons are downloaded: an item whose page was
             // renamed keeps its previous row key, and the icon file is named after that key, so
