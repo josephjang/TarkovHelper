@@ -24,7 +24,8 @@ public sealed class DroppedPositionLogTests
         using var fixture = await RefreshedFixtureAsync(area, optional);
 
         // The quest is on another map now, so its objective cannot keep the position.
-        var line = await PositionLineAfterAsync(fixture, Page("Woods", "* Locate the [[ATM]]"));
+        var line = await PositionLineAfterAsync(fixture, RefreshPipelineFixture.Page(
+            location: "Woods", objectives: new[] { "* Locate the [[ATM]]" }));
 
         Assert.Equal(new[] { "", "" }, Assert.Single(
             fixture.Query("SELECT LocationPoints, OptionalPoints FROM QuestObjectives")));
@@ -37,8 +38,8 @@ public sealed class DroppedPositionLogTests
     {
         using var fixture = await RefreshedFixtureAsync(AreaPoints, OptionalPoints);
 
-        var line = await PositionLineAfterAsync(
-            fixture, Page("Customs", "* Survive the raid", "* Locate the [[ATM]]"));
+        var line = await PositionLineAfterAsync(fixture, RefreshPipelineFixture.Page(
+            location: "Customs", objectives: new[] { "* Survive the raid", "* Locate the [[ATM]]" }));
 
         Assert.Contains("[POSITION Moved] Stirrup", line);
         Assert.DoesNotContain("Points", line);
@@ -48,7 +49,8 @@ public sealed class DroppedPositionLogTests
     private static async Task<RefreshPipelineFixture> RefreshedFixtureAsync(string? area, string? optional)
     {
         var fixture = new RefreshPipelineFixture()
-            .WithWikiPages(("Stirrup", Page("Customs", "* Locate the [[ATM]]")))
+            .WithWikiPages(("Stirrup", RefreshPipelineFixture.Page(
+                location: "Customs", objectives: new[] { "* Locate the [[ATM]]" })))
             .WithTasks(RefreshPipelineFixture.Task(QuestId, "Stirrup"))
             .WithTraders((PraporId, "Prapor"))
             .WithDatabase(("Stirrup", QuestId));
@@ -77,8 +79,4 @@ public sealed class DroppedPositionLogTests
         Assert.True(result.Success, result.ErrorMessage);
         return Assert.Single(File.ReadAllLines(result.LogPath!), line => line.Contains("[POSITION "));
     }
-
-    private static string Page(string location, params string[] objectives) =>
-        "{{Infobox quest\n|given by = [[Prapor]]\n|location = [[" + location + "]]\n}}\n"
-        + "==Objectives==\n" + string.Join("\n", objectives) + "\n";
 }
