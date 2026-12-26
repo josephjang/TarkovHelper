@@ -1,0 +1,212 @@
+# Change Proposal: Quest data refresh for game 1.3
+
+## Summary
+
+The published game database is db_version 1.1.0. It describes the quests of
+game patch 1.1, and the game is now at 1.3.5.1. This change rebuilds the
+database from the same two sources with the existing refresh pipeline, and
+publishes it as 1.3.0. The quest set, the prerequisites, the minimum levels and
+the Kappa set then match the game data again. The rules of the pipeline, the
+data sources and the data format stay as they are. The tests that pin facts of
+the 1.1 publish change to the facts of this publish.
+
+## Problem
+
+A player uses the app to plan quests for the game as it is today. The app shows
+the quests of 2026-08-23, the day of the last publish
+(`feature-quest-data-1-1-refresh.md`). The game has had patches since then, and
+both sources of the data have followed them. A comparison on 2026-12-26 of the
+published database with the two sources shows these differences.
+
+- **Eleven quests are missing.** Both sources have them and the app lacks them:
+  A Familiar Face..., Akimbo, Arena Business, Can't Drink Away Skill, Ease the
+  Move, Invasive Therapy, Scope the Clearing, Secret Message, Sisyphus,
+  Stimulating Demand and The Huntsman Path - Control. A player who has one of
+  them cannot track it.
+- **Thirty-four listed quests are gone from the game data.** The JSON API
+  serves none of them. They stay in the list, in the counts and in the
+  prerequisites of other quests.
+  - 18 are the quests of the season KORD BREACH. The wiki now marks their pages
+    as historical content.
+  - 7 more have pages that the wiki marks as historical content: Assessment -
+    Part 1 to Part 3, Key to the Tower, Knock-Knock, and Network Provider -
+    Part 1 and Part 2.
+  - 7 are the Make Amends quests. Their wiki pages are still live.
+  - 2 have no wiki page: Getting Acquainted and Historical Perspectives.
+- **A removed quest locks a live one.** Information Source requires Knock-Knock
+  in the published data. The game data has dropped that requirement. The app
+  keeps Information Source behind a quest that the game data no longer has.
+- **The Kappa set is wrong by two.** The app flags 13 quests for the Kappa
+  container. The JSON API flags 11: Postman Pat - Part 1 and Part 2 lost the
+  flag. The pipeline builds the prerequisites of Collector from the flags, so
+  the app lists two quests too many for Collector.
+- **Three more rules differ on quests that stay.** Consolation Prize has a
+  minimum level of 46 in the game data and none in the app. Professional
+  Fitness - Part 1 requires the new quest Arena Business. Building Foundations
+  no longer requires Inevitable Response.
+- **The objective text has an unknown age.** The wiki edited the page of every
+  one of the 453 compared quests after the last publish. The differences in
+  objective text and required items are known only after the build.
+
+The data reaches a user through the data channel. The app reads
+`data/v1/manifest.json` and downloads the database when the version token
+differs, so a publish needs no app release. The database changes only when a
+maintainer runs the refresh in TarkovDBEditor and publishes the result. That
+last happened on 2026-08-23.
+
+`RefreshDataService` builds the quests from two sources. json.tarkov.dev (the
+JSON API) gives the game rules: levels, prerequisites, the Kappa flag and the
+game ids. The Escape from Tarkov wiki gives the pages, the objective text and
+the required items. A quest is imported only when it has a live wiki page and a
+game record. One exception imports a page on the wiki's word alone: the page
+carries the wiki's "must be playing in the seasonal mode" requirement line.
+`feature-quest-data-1-1-refresh.md` records why each source alone is wrong.
+
+## Goals
+
+- The quest list, the prerequisites, the minimum levels and the Kappa set of
+  the app match the game data of the build day.
+- A player keeps the recorded progress of every quest that stays.
+- A reviewer sees every added, removed and changed quest before the publish.
+- A later change can rebuild the database from the wiki pages of this build.
+
+## Non-Goals
+
+- The rules of the pipeline stay as `feature-quest-data-1-1-refresh.md` built
+  them. They are the import rule, the choice between two game records of one
+  page, and the guard thresholds. This change only runs them.
+- The data sources stay json.tarkov.dev and the wiki (D5).
+- The data format stays 1. The publish keeps every column, so `data/index.json`
+  keeps its value.
+- A new field for each quest belongs to a later change that builds on this
+  publish. One example is the trader loyalty level under which the game lists a
+  task. R10 keeps the inputs for such a change.
+- Objective check marks on a quest whose objective list changed stay as stored.
+  The app stores them by position, as `feature-quest-data-1-1-refresh.md`
+  records.
+- Map markers and floor data stay as published. The refresh writes the quest,
+  item, trader and hideout tables only.
+
+## Requirements
+
+- R1: Every quest of the new database satisfies the import rule. It has a game
+  record in the JSON API and a wiki page outside the excluded categories. The
+  other case is a page that carries the wiki's seasonal requirement line.
+- R2: The publish PR explains each quest that the `tools/DataDiff` report lists
+  as added, removed or renamed. An explanation is one of the 11 additions and
+  34 removals in Problem, or a change in the sources after 2026-12-26 that the
+  PR names.
+- R3: Every row of `Quests` in 1.1.0 keeps its key, unless the report lists it
+  as removed. The new database has a row with the same `Id` and the same
+  `NormalizedName`. The app files recorded progress under these two values.
+- R4: The PR names every quest that stays and whose game id (`Quests.BsgId`)
+  changed. Log sync matches a raid event to a quest by this id.
+- R5: `KappaRequired` is set on exactly the quests that the JSON API flags.
+  Collector requires every other flagged quest, and those quests only. On
+  2026-12-26 that is 11 flagged quests and 10 prerequisites.
+- R6: Items, traders and hideout data come from the same run as the quests
+  (D1). Every item of the new database has an icon file in the repository.
+- R7: `data/v1/manifest.json` carries the version `1.3.0` and data format 1.
+- R8: v2026.8.0 and v2026.9.0, the released builds that read the data channel,
+  load the new database and show the recorded progress of a quest that stays.
+  The files under `TarkovHelper/Assets/`, which v2026.7.0 reads, stay
+  byte-identical.
+- R9: The test suite passes with the new database in `data/v1/`. A test that
+  pins a fact of the 1.1 publish then states the fact of this publish, or a
+  rule that holds for every publish. `PublishedDataContentTests` and
+  `PublishConstraintTests` pin such facts today. Three are counts: 13 Kappa
+  quests, 12 prerequisites of Collector and 488 quests. Two more are a seasonal
+  quest that the wiki alone supplies, and at least one quest without a game id.
+- R10: The publish PR carries the `tools/DataDiff` report between the 1.1.0
+  database and the candidate, with the refresh log. It also names each
+  objective that loses its map position (`QuestObjectives.LocationPoints`)
+  while its quest stays.
+- R11: The wiki page cache and the task cache of the build are kept as one
+  archive outside the build output of the editor. The publish PR states where
+  the archive is and its SHA-256 digest.
+
+## Decisions
+
+- **D1: One run refreshes items, traders and hideout together with the
+  quests.** A run that writes only the quests was rejected.
+  `RefreshDataService.RefreshDataAsync` writes items and quests in one
+  transaction, and the required items of a quest name item rows. A path for
+  quests alone would be a second way to write quest data. The cost is a larger
+  report to review. Revisit if the item part of the report hides the quest
+  part.
+- **D2: The import rule decides the removals, and no list of exceptions is
+  added.** The 18 KORD BREACH quests leave. The wiki now marks their pages as
+  historical content, and the JSON API never carried them. An exception that
+  keeps them for players with recorded progress in that season was rejected.
+  The list would show quests that no player can accept. The recorded progress
+  stays in the user's data, because the app deletes recorded progress only when
+  the user resets it. The seasonal exception itself stays in the pipeline, so
+  the pages of a new season come in when they carry the seasonal line. Revisit
+  if a season's quests return to the game.
+- **D3: The Make Amends quests and the two quests without a wiki page leave
+  under the same rule.** The seven Make Amends pages are live on the wiki, and
+  the JSON API has no record of them. An import on the wiki's word was
+  rejected. Each source alone still lists quests that the game removed, which
+  is why the 1.1 refresh requires both. A quest without a game record also has
+  no game id, so log sync cannot complete it. The build repeats the check: a
+  quest that the JSON API serves again by then stays. A quest that returns
+  later on the same wiki page gets the same row key, and its recorded progress
+  shows again.
+- **D4: The version token is `1.3.0`.** `1.2.0`, the next number, was rejected.
+  The token `1.1.0` names the game patch that its data describes, and a reader
+  expects the same of the next token. `DatabaseUpdateService` compares tokens
+  for equality only, so the number has no order for the app.
+- **D5: json.tarkov.dev and the wiki stay the two sources.** Two newer sources
+  were checked on 2026-12-26. One is the TarkovLab GraphQL API, which builds
+  501 quests from the game files. The other is the `tarkov-quest-data` dataset,
+  which adds readings of the game screen to the same two sources. Both were
+  rejected because their data stops in August 2026 (2026-08-02 and 2026-08-26).
+  The task file of json.tarkov.dev was built on the day of the check. Revisit
+  when a source that reads the game files publishes the data of the current
+  patch and continues to do so.
+
+## Risks
+
+- **The numbers in Problem are one measurement, and the sources move.** The
+  build can show other additions and removals. R2 makes the PR explain each
+  one.
+- **The removals are close to the limits of two guards.** 34 of 488 rows is
+  7.0 percent. `RefreshGuards.MaxLostRowKeys` stops the run above 10 percent,
+  which is 49 rows. 15 of the 34 rows have a game id, which is 3.2 percent of
+  the 469 rows with one. `RefreshGuards.MaxLostMatches` stops the run above 5
+  percent, which is 24 rows. If the sources remove 9 more such quests before
+  the build, the run stops, and the limit needs a decision of its own. A stop
+  changes no file, so the risk is to the schedule.
+- **Make Amends can still exist in the game.** The wiki keeps its pages live.
+  If the JSON API is wrong, seven quests that a player can do are absent until
+  the next refresh. D3 accepts this, and the recorded progress is kept.
+- **Objective text and required items can differ on many quests.** On 44 of the
+  453 compared quests, the number of published objectives differs from the
+  number in the JSON API. This is only a rough sign of the lists that changed.
+  The part of the report that lists the changed objective lists needs the most
+  review time.
+- **A check mark and a map position follow the position in the list.** The app
+  stores a check mark by the position of its objective. The editor carries the
+  hand-entered map position of an objective with the objective's row, and the
+  position in the list identifies that row. 447 of the 1,433 published
+  objectives have a map position. Where a list changes, a mark or a position
+  can land on another objective. The report lists those quests, and R10 names
+  the lost positions.
+- **A new item has no icon in a released build until the next app release.**
+  Icons ship in the release package. An app release follows the publish when
+  the report shows new items.
+- **Log sync recognises one game record for each quest.** The JSON API has a
+  second record for eight published quests: Drip-Out - Part 1 and Part 2,
+  Textile - Part 1 and Part 2, Battery Change, The Price of Independence, The
+  Huntsman Path - Administrator and The Tarkov Shooter - Part 5. The resolver
+  keeps one record by its fixed order of evidence, and the report names each
+  page. Events of the other record leave the quest as it is.
+- **How the refresh steps run is open.** The steps are menu commands of
+  TarkovDBEditor, so a person runs them today. A console program can call the
+  services behind the commands in the same order. The repository has no such
+  program, and a full run of one is unconfirmed. The choice between the two
+  ways is open, and the build waits for it.
+- **R8 has no automated check yet.** `LegacySmokeE2ETests` runs a released
+  build against a candidate database, and it was written for v2026.7.0. That
+  build reads the frozen endpoint, so this publish stays away from it. Whether
+  the test can drive v2026.8.0 or v2026.9.0 is unchecked.
