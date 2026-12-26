@@ -196,6 +196,52 @@ public partial class LocalizationService
 
     #endregion
 
+    #region Loyalty Sections
+
+    /// <summary>
+    /// A section's name in the quest list's headers. The Korean names are the ones on the game's
+    /// task screen.
+    /// </summary>
+    public static string GetLoyaltySectionName(AppLanguage language, LoyaltySection section)
+        => (section, language) switch
+        {
+            (LoyaltySection.Main, AppLanguage.KO) => "주요 임무",
+            (LoyaltySection.Main, AppLanguage.JA) => "メインタスク",
+            (LoyaltySection.Main, _) => "Main tasks",
+            (LoyaltySection.Other, AppLanguage.KO) => "기타",
+            (LoyaltySection.Other, AppLanguage.JA) => "その他",
+            (LoyaltySection.Other, _) => "Other",
+            (_, AppLanguage.KO) => $"우호도 레벨 {(int)section}",
+            (_, AppLanguage.JA) => $"ロイヤルティレベル {(int)section}",
+            _ => $"Loyalty level {(int)section}",
+        };
+
+    /// <summary>The quest list's checkbox that groups the quests under section headers.</summary>
+    public string GroupBySection => CurrentLanguage switch
+    {
+        AppLanguage.KO => "섹션별로 묶기",
+        AppLanguage.JA => "セクション別に表示",
+        _ => "Group by section"
+    };
+
+    /// <summary>Stands before a section header's done and total counts ("Done 3/75").</summary>
+    public static string GetSectionDoneLabel(AppLanguage language) => language switch
+    {
+        AppLanguage.KO => "완료",
+        AppLanguage.JA => "完了",
+        _ => "Done"
+    };
+
+    /// <summary>Stands before a section header's count of Active quests ("Active 70").</summary>
+    public static string GetSectionActiveLabel(AppLanguage language) => language switch
+    {
+        AppLanguage.KO => "진행 중",
+        AppLanguage.JA => "進行中",
+        _ => "Active"
+    };
+
+    #endregion
+
     #region Quest Complete Cascade Confirmation
 
     // Strings for QuestCompleteConfirmDialog (shown before a completion whose

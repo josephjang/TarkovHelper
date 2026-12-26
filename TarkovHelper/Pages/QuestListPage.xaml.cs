@@ -35,6 +35,14 @@ namespace TarkovHelper.Pages
         // reads it). "Active" fresh-install default; RestoreFilterSettings overwrites
         // it from the persisted questList.statusTag on Loaded.
         private string _statusTag = QuestListSettings.DefaultStatusTag;
+        // The quests that pass the filters, set by ApplyFilters; null before the first one. This,
+        // not the control's rows, answers "is the quest hidden by the filters": a quest in a
+        // collapsed section has no row and still passes them.
+        private List<QuestViewModel>? _filteredQuests;
+        // The header numbers that belong to _filteredQuests, or null while the list is flat.
+        private IReadOnlyDictionary<LoyaltySection, QuestSectionCounts>? _sectionCounts;
+        // Restored from the settings on Loaded, like _statusTag, and saved on every change.
+        private HashSet<LoyaltySection> _collapsedSections = new();
         private bool _isUnloaded = false;
         private string? _pendingQuestSelection = null;
         private List<GuideImage>? _pendingGuideImages = null;
@@ -520,8 +528,8 @@ namespace TarkovHelper.Pages
             if (questVm == null) return;
 
             // Re-establish the precondition the pre-refactor code created by always
-            // applying filters itself: the visibility probe below needs ItemsSource to
-            // be the filtered list, or every target would silently count as hidden.
+            // applying filters itself: the visibility probe below needs the filtered list
+            // to exist, or every target would silently count as hidden.
             // A search typed within the debounce window must land first, or the probe
             // would judge visibility against the pre-keystroke list and select a row the
             // pending filter is about to hide.
@@ -530,6 +538,9 @@ namespace TarkovHelper.Pages
 
             if (IsVisibleUnderCurrentFilters(questVm))
             {
+                // A quest without a row cannot be selected, so its section opens first.
+                ExpandSectionOf(questVm);
+
                 // Visible under the current filters: a plain selection. SelectionChanged
                 // renders the detail panel; when the quest is already selected the event
                 // will not fire, so render explicitly in that case.
@@ -567,15 +578,16 @@ namespace TarkovHelper.Pages
         }
 
         /// <summary>
-        /// The list ApplyFilters last assigned to LstQuests.ItemsSource, or null before
-        /// the first ApplyFilters — the single place the filtered list is read back
-        /// from the control.
+        /// The quests that pass the filters ApplyFilters last ran, or null before the first
+        /// ApplyFilters. Not read back from the control: its rows leave out the quests of a
+        /// collapsed section and hold the section headers.
         /// </summary>
-        private List<QuestViewModel>? CurrentFilteredList => LstQuests.ItemsSource as List<QuestViewModel>;
+        private List<QuestViewModel>? CurrentFilteredList => _filteredQuests;
 
         /// <summary>
         /// Whether the quest is in the currently filtered list — the one authoritative
-        /// visibility probe behind the selection, notice, and navigation decisions.
+        /// visibility probe behind the selection, notice, and navigation decisions. True for a
+        /// quest in a collapsed section: the filters do not hide it.
         /// </summary>
         private bool IsVisibleUnderCurrentFilters(QuestViewModel? vm)
             => vm != null && CurrentFilteredList?.Contains(vm) == true;
@@ -649,7 +661,8 @@ namespace TarkovHelper.Pages
         /// setting, not a filter, so it stays). Invoked from BtnShowInList and from the
         /// empty state's BtnResetFilters — navigation itself never resets filters.
         /// Trader/map selection goes through tags, never item indices, so reordering
-        /// those ComboBoxItems cannot silently change what "reset" means.
+        /// those ComboBoxItems cannot silently change what "reset" means. Grouping is not a
+        /// filter either: it hides no quest, so it stays as the user set it.
         /// </summary>
         private void ResetFilters()
         {
@@ -901,22 +914,15 @@ namespace TarkovHelper.Pages
                 StatusTag: _statusTag,
                 Faction: RbBear.IsChecked == true ? "bear" : (RbUsec.IsChecked == true ? "usec" : null));
 
+            UpdateGroupingControl();
             var filtered = _allQuestViewModels
                 .Where(vm => QuestListFilter.Matches(vm, criteria))
-                // Order by forward progression (unlock) rank so prerequisites appear before the
-                // quests they unlock. Rank is language- and progress-independent (see BuildUnlockRank).
-                .OrderBy(vm => _unlockRank.TryGetValue(vm.Task.NormalizedName ?? string.Empty, out var r) ? r : int.MaxValue)
                 .ToList();
-
-            // Swap ItemsSource with SelectionChanged suppressed: the swap always clears
-            // the ListBox selection, and routing that non-user event around the handler
-            // keeps SelectionChanged meaning "the user picked a row".
-            // ReconcileDetailSelection then restores the selection/notice state explicitly.
-            using (SuppressSelectionChanged())
-            {
-                LstQuests.ItemsSource = filtered;
-                ReconcileDetailSelection();
-            }
+            _filteredQuests = filtered;
+            _sectionCounts = GroupsBySection
+                ? QuestListRows.CountSections(_allQuestViewModels, criteria)
+                : null;
+            ShowRows();
 
             // Only the filters can be blamed when there ARE quests to filter. With no
             // quests loaded (a pre-Loaded refresh, a failed or empty data load) the list
@@ -936,6 +942,115 @@ namespace TarkovHelper.Pages
 
             // Update Kappa progress gauge
             UpdateKappaGauge();
+        }
+
+        /// <summary>
+        /// Rebuilds the list's rows from the filtered quests and the collapsed sections, in
+        /// forward progression (unlock) order, so prerequisites appear before the quests they
+        /// unlock. The rank is language- and progress-independent (see <see cref="BuildUnlockRank"/>).
+        /// Split from <see cref="ApplyFilters"/> because a collapse changes the rows and not the
+        /// filters, their counts or the saved snapshot.
+        /// </summary>
+        private void ShowRows()
+        {
+            var rows = QuestListRows.Build(
+                _filteredQuests ?? new(), _unlockRank, _sectionCounts, _collapsedSections, _loc.CurrentLanguage);
+
+            // Swap ItemsSource with SelectionChanged suppressed: the swap always clears
+            // the ListBox selection, and routing that non-user event around the handler
+            // keeps SelectionChanged meaning "the user picked a row".
+            // ReconcileDetailSelection then restores the selection/notice state explicitly.
+            using (SuppressSelectionChanged())
+            {
+                LstQuests.ItemsSource = rows;
+                ReconcileDetailSelection();
+            }
+        }
+
+        /// <summary>
+        /// Whether the list shows section headers: the user's checkbox, and a database that has
+        /// sections to show.
+        /// </summary>
+        private bool GroupsBySection
+            => QuestDbService.Instance.HasLoyaltySections && ChkGroupBySection.IsChecked == true;
+
+        /// <summary>
+        /// Shows the grouping checkbox only when the database publishes sections, and gives it
+        /// its label. Runs in every ApplyFilters, so both a data update and a language change
+        /// reach it. Its checked state is kept while it is hidden.
+        /// </summary>
+        private void UpdateGroupingControl()
+        {
+            ChkGroupBySection.Content = _loc.GroupBySection;
+            ChkGroupBySection.Visibility = QuestDbService.Instance.HasLoyaltySections
+                ? Visibility.Visible
+                : Visibility.Collapsed;
+        }
+
+        private void GroupBySection_Changed(object sender, RoutedEventArgs e)
+        {
+            if (_isInitializing) return;
+
+            QuestListSettings.Instance.GroupBySection = ChkGroupBySection.IsChecked == true;
+            ApplyFilters();
+        }
+
+        /// <summary>
+        /// Collapses or expands the clicked section. The rows above the header do not change, so
+        /// putting the scroll position back leaves the header under the pointer. The rebuilt
+        /// header is a new button, and it takes over the keyboard focus of the clicked one.
+        /// </summary>
+        private void SectionHeader_Click(object sender, RoutedEventArgs e)
+        {
+            if (sender is not SectionHeaderButton { DataContext: QuestSectionHeader header } button) return;
+
+            var hadFocus = button.IsKeyboardFocused;
+            var scroller = VisualDescendant<ScrollViewer>(LstQuests);
+            var offset = scroller?.VerticalOffset ?? 0;
+
+            SetCollapsed(header.Section, collapsed: header.IsExpanded);
+            ShowRows();
+
+            LstQuests.UpdateLayout();
+            scroller?.ScrollToVerticalOffset(offset);
+            if (!hadFocus) return;
+
+            LstQuests.UpdateLayout();
+            var row = LstQuests.Items.OfType<QuestSectionHeader>().FirstOrDefault(h => h.Section == header.Section);
+            if (row != null && LstQuests.ItemContainerGenerator.ContainerFromItem(row) is { } container)
+                VisualDescendant<SectionHeaderButton>(container)?.Focus();
+        }
+
+        /// <summary>
+        /// Opens the quest's section when it is collapsed, and saves that like a click does. Only
+        /// navigation calls it (<see cref="SelectQuestInternal"/>, <see cref="BtnShowInList_Click"/>):
+        /// a refresh must never open a section the user closed.
+        /// </summary>
+        private void ExpandSectionOf(QuestViewModel questVm)
+        {
+            var section = questVm.Task.LoyaltySection;
+            if (_sectionCounts == null || !_collapsedSections.Contains(section)) return;
+
+            SetCollapsed(section, collapsed: false);
+            ShowRows();
+        }
+
+        private void SetCollapsed(LoyaltySection section, bool collapsed)
+        {
+            if (collapsed) _collapsedSections.Add(section);
+            else _collapsedSections.Remove(section);
+            QuestListSettings.Instance.CollapsedSections = _collapsedSections;
+        }
+
+        private static T? VisualDescendant<T>(DependencyObject root) where T : DependencyObject
+        {
+            for (var i = 0; i < VisualTreeHelper.GetChildrenCount(root); i++)
+            {
+                var child = VisualTreeHelper.GetChild(root, i);
+                if (child is T match) return match;
+                if (VisualDescendant<T>(child) is { } nested) return nested;
+            }
+            return null;
         }
 
         /// <summary>
@@ -983,6 +1098,8 @@ namespace TarkovHelper.Pages
             // an unknown tag widens to "All" (the permissive end, e2e-pinned), never
             // the narrower "Active" default.
             _statusTag = QuestStatusTags.Coerce(settings.StatusTag);
+            ChkGroupBySection.IsChecked = settings.GroupBySection;
+            _collapsedSections = settings.CollapsedSections.ToHashSet();
         }
 
         /// <summary>
@@ -1241,6 +1358,18 @@ namespace TarkovHelper.Pages
 
         private void LstQuests_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
+            // A header row takes no focus, so a click and the arrow keys cannot select it. UI
+            // Automation can: put the selection back on the quest that the detail pane shows.
+            if (LstQuests.SelectedItem is QuestSectionHeader)
+            {
+                using (SuppressSelectionChanged())
+                {
+                    LstQuests.SelectedItem = null;
+                    ReconcileDetailSelection();
+                }
+                return;
+            }
+
             // Programmatic mutations run with this handler suppressed (see
             // SuppressSelectionChanged), so a null selection here is the user explicitly
             // deselecting (Ctrl+Click on the selected row) — collapse the panel instead
@@ -1277,7 +1406,9 @@ namespace TarkovHelper.Pages
                 return;
             }
 
-            LstQuests.SelectedItem = IsVisibleUnderCurrentFilters(detailVm) ? detailVm : null;
+            // The row, not the filters: in a collapsed section the quest has none, and the pane
+            // keeps showing it without a highlighted row.
+            LstQuests.SelectedItem = LstQuests.Items.Contains(detailVm) ? detailVm : null;
             UpdateFilteredOutNotice(detailVm);
         }
 
@@ -1310,20 +1441,22 @@ namespace TarkovHelper.Pages
             ResetFilters();
             ApplyFilters();
 
-            // ReconcileDetailSelection re-selected the shown quest if the reset made it
-            // visible. The faction toggle is not part of the reset, so an other-faction
-            // quest can legitimately stay hidden — then the notice stays up, truthfully.
-            if (LstQuests.SelectedItem is QuestViewModel vm)
-            {
-                ScrollQuestIntoView(vm);
-            }
+            // The faction toggle is not part of the reset, so an other-faction quest can
+            // legitimately stay hidden — then the notice stays up, truthfully, and its
+            // section stays as it was. Otherwise ReconcileDetailSelection re-selected the
+            // shown quest, once its section is open.
+            var shownVm = FindQuestViewModel(_currentDetailTask?.NormalizedName);
+            if (shownVm == null || !IsVisibleUnderCurrentFilters(shownVm)) return;
+
+            ExpandSectionOf(shownVm);
+            ScrollQuestIntoView(shownVm);
         }
 
         /// <summary>
         /// The quest the detail panel is showing/acting on: the list selection when
         /// present, otherwise the quest the panel keeps showing while the filters hide
-        /// it (SelectedItem is null in that state — see SelectQuestInternal and
-        /// ReconcileDetailSelection).
+        /// it or its section is collapsed (SelectedItem is null in those states — see
+        /// SelectQuestInternal and ReconcileDetailSelection).
         /// </summary>
         private QuestViewModel? ShownQuestViewModel()
             => LstQuests.SelectedItem as QuestViewModel

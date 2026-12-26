@@ -1,11 +1,12 @@
+using TarkovHelper.Models;
 using TarkovHelper.Services.Logging;
 
 namespace TarkovHelper.Services.Settings;
 
 /// <summary>
 /// Quest-tab UI state persisted across app restarts (pattern: <see cref="MapSettings"/>):
-/// the filter bar (Kappa/Item-Req checkboxes, trader, map, status) and the detail-panel
-/// width. Search text is deliberately NOT persisted: it is a transient query, and
+/// the filter bar (Kappa/Item-Req checkboxes, trader, map, status), the grouping by loyalty
+/// section with its collapsed sections, and the detail-panel width. Search text is deliberately NOT persisted: it is a transient query, and
 /// restoring it would surprise more than help (see feature-quest-overview-filters.md).
 ///
 /// First access must happen after UserDataDbService is initialized (the page touches
@@ -29,6 +30,8 @@ public class QuestListSettings
     private const string KeyMap = "questList.map";
     private const string KeyStatusTag = "questList.statusTag";
     private const string KeyDetailPanelWidth = "questList.detailPanelWidth";
+    private const string KeyGroupBySection = "questList.groupBySection";
+    private const string KeyCollapsedSections = "questList.collapsedSections";
 
     #endregion
 
@@ -52,6 +55,8 @@ public class QuestListSettings
     private string? _map;
     private string? _statusTag;
     private double? _detailPanelWidth;
+    private bool? _groupBySection;
+    private IReadOnlySet<LoyaltySection> _collapsedSections = new HashSet<LoyaltySection>();
 
     #endregion
 
@@ -176,6 +181,48 @@ public class QuestListSettings
     }
 
     /// <summary>
+    /// Whether the list groups its quests under section headers. On by default, because the
+    /// game's task screen shows the sections.
+    /// </summary>
+    public bool GroupBySection
+    {
+        get
+        {
+            EnsureLoaded();
+            return _groupBySection ?? true;
+        }
+        set
+        {
+            EnsureLoaded();
+            if (_groupBySection != value)
+            {
+                _groupBySection = value;
+                SaveSetting(KeyGroupBySection, value.ToString());
+            }
+        }
+    }
+
+    /// <summary>The sections the user collapsed. Empty by default: every section starts expanded.</summary>
+    public IReadOnlySet<LoyaltySection> CollapsedSections
+    {
+        get
+        {
+            EnsureLoaded();
+            return _collapsedSections;
+        }
+        set
+        {
+            EnsureLoaded();
+            if (!_collapsedSections.SetEquals(value))
+            {
+                // A copy, so the caller's set can change without the stored value following it.
+                _collapsedSections = value.ToHashSet();
+                SaveSetting(KeyCollapsedSections, LoyaltySections.FormatSet(value));
+            }
+        }
+    }
+
+    /// <summary>
     /// Persists the whole filter-bar snapshot in ONE connection/transaction (the
     /// <see cref="UserDataDbService.SetSettings"/> batch path <c>MapSettings.SaveLastView</c>
     /// uses): these five values change together — a reset changes all of them — and a
@@ -267,6 +314,11 @@ public class QuestListSettings
 
             if (SettingsValue.TryParseDouble(_userDataDb.GetSetting(KeyDetailPanelWidth), out var width))
                 _detailPanelWidth = Math.Clamp(width, MinDetailPanelWidth, MaxDetailPanelWidth);
+
+            if (bool.TryParse(_userDataDb.GetSetting(KeyGroupBySection), out var groupBySection))
+                _groupBySection = groupBySection;
+
+            _collapsedSections = LoyaltySections.ParseSet(_userDataDb.GetSetting(KeyCollapsedSections));
 
             _settingsLoaded = true;
         }

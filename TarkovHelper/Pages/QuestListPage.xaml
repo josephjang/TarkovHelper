@@ -3,6 +3,8 @@
              xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
              xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
              xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+             xmlns:pages="clr-namespace:TarkovHelper.Pages"
+             xmlns:components="clr-namespace:TarkovHelper.Pages.Components"
              mc:Ignorable="d"
              d:DesignHeight="600" d:DesignWidth="900"
              Background="{StaticResource BackgroundDarkBrush}">
@@ -74,8 +76,83 @@
             </Setter>
         </Style>
 
-        <!-- Quest List Item Template -->
-        <DataTemplate x:Key="QuestItemTemplate">
+        <!-- Section header button: the whole row is the click target. Its hover cue is a
+             lighter background, not the app-wide accent fill, because the title is drawn in the
+             accent color. -->
+        <Style x:Key="SectionHeaderButtonStyle" TargetType="components:SectionHeaderButton">
+            <Setter Property="Background" Value="{StaticResource BackgroundLightBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="components:SectionHeaderButton">
+                        <Border x:Name="HeaderBorder" Background="{TemplateBinding Background}"
+                                BorderBrush="{StaticResource BorderBrush}" BorderThickness="0,0,0,1"
+                                Padding="12,8">
+                            <DockPanel LastChildFill="True">
+                                <Path x:Name="Arrow" DockPanel.Dock="Left" Width="10" Height="10"
+                                      Margin="0,0,8,0" VerticalAlignment="Center" Stretch="Uniform"
+                                      Fill="{StaticResource AccentBrush}" Data="M 0,0 L 5,5 L 0,10 Z"/>
+                                <ContentPresenter VerticalAlignment="Center"/>
+                            </DockPanel>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsExpanded" Value="True">
+                                <Setter TargetName="Arrow" Property="Data" Value="M 0,0 L 10,0 L 5,5 Z"/>
+                            </Trigger>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="HeaderBorder" Property="Background"
+                                        Value="{StaticResource BackgroundHoverBrush}"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- Section header row. The title is docked first and the counts wrap: a narrow list then
+             puts them on two lines instead of trimming "Loyalty level 1" down to "Loyalty lev",
+             which names no level. The bar takes what is left. -->
+        <DataTemplate DataType="{x:Type pages:QuestSectionHeader}">
+            <components:SectionHeaderButton Style="{StaticResource SectionHeaderButtonStyle}"
+                                            IsExpanded="{Binding IsExpanded, Mode=OneWay}"
+                                            AutomationProperties.AutomationId="{Binding AutomationId}"
+                                            AutomationProperties.Name="{Binding AccessibleName}"
+                                            Click="SectionHeader_Click">
+                <DockPanel LastChildFill="True">
+                    <TextBlock DockPanel.Dock="Left" Text="{Binding Title}"
+                               FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
+                               Foreground="{StaticResource AccentBrush}" VerticalAlignment="Center"
+                               TextTrimming="CharacterEllipsis"/>
+                    <WrapPanel DockPanel.Dock="Right" VerticalAlignment="Center">
+                        <TextBlock FontSize="{DynamicResource FontSizeXSmall}"
+                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="10,0,0,0">
+                            <Run Text="{Binding DoneLabel, Mode=OneWay}"/>
+                            <Run Text="{Binding DoneText, Mode=OneWay}"
+                                 Foreground="{StaticResource TextPrimaryBrush}"/>
+                        </TextBlock>
+                        <TextBlock FontSize="{DynamicResource FontSizeXSmall}"
+                                   Foreground="{StaticResource TextSecondaryBrush}" Margin="10,0,0,0">
+                            <Run Text="{Binding ActiveLabel, Mode=OneWay}"/>
+                            <Run Text="{Binding ActiveText, Mode=OneWay}" FontWeight="SemiBold"
+                                 Foreground="#4CAF50"/>
+                        </TextBlock>
+                    </WrapPanel>
+                    <Border Height="4" CornerRadius="2" Margin="12,0,0,0" VerticalAlignment="Center"
+                            Background="{StaticResource BackgroundDarkBrush}">
+                        <Border CornerRadius="2" Background="{StaticResource AccentBrush}">
+                            <Border.RenderTransform>
+                                <ScaleTransform ScaleX="{Binding DoneRatio, Mode=OneWay}"/>
+                            </Border.RenderTransform>
+                        </Border>
+                    </Border>
+                </DockPanel>
+            </components:SectionHeaderButton>
+        </DataTemplate>
+
+        <!-- Quest row. Keyed by type, like the header above, so the one list picks each row's
+             template by what the row is. -->
+        <DataTemplate DataType="{x:Type pages:QuestViewModel}">
             <Border x:Name="ItemBorder" Padding="12,8" BorderThickness="0,0,0,1"
                     BorderBrush="{StaticResource BorderBrush}"
                     Background="Transparent">
@@ -152,6 +229,11 @@
         <!-- ListBox Item Container Style -->
         <Style x:Key="QuestListBoxItem" TargetType="ListBoxItem">
             <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <!-- A row is as wide as the viewport. The virtualizing panel remembers the size of
+                 the rows it has left when their heights differ, as a header's does, and after the
+                 list got narrower it gave every row the old width: the right end was cut off. -->
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Width" Value="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"/>
             <Setter Property="Padding" Value="0"/>
             <Setter Property="Margin" Value="0"/>
             <Setter Property="Background" Value="Transparent"/>
@@ -176,6 +258,29 @@
                 </Setter.Value>
             </Setter>
         </Style>
+
+        <!-- Container of a section header row. Focusable is False so that neither a click nor an
+             arrow key can select it: the button inside takes the focus instead. -->
+        <Style x:Key="SectionHeaderListBoxItem" TargetType="ListBoxItem">
+            <Setter Property="Focusable" Value="False"/>
+            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
+            <!-- The viewport's width, for the reason given at QuestListBoxItem. -->
+            <Setter Property="HorizontalAlignment" Value="Left"/>
+            <Setter Property="Width" Value="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"/>
+            <Setter Property="Padding" Value="0"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <ContentPresenter/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <pages:QuestRowStyleSelector x:Key="QuestRowStyles"
+                                     QuestStyle="{StaticResource QuestListBoxItem}"
+                                     SectionHeaderStyle="{StaticResource SectionHeaderListBoxItem}"/>
     </UserControl.Resources>
 
     <Grid Margin="16">
@@ -188,16 +293,14 @@
         <!-- Filter Bar -->
         <Border Grid.Row="0" Background="{StaticResource BackgroundMediumBrush}"
                 CornerRadius="6" Padding="12,10" Margin="0,0,0,12">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="*"/>
-                    <ColumnDefinition Width="Auto"/>
-                </Grid.ColumnDefinitions>
+            <!-- The search box takes the width that the other controls leave. On a narrow window
+                 they wrap below it instead of leaving the window, whose minimum width is 600. -->
+            <components:FillFirstWrapPanel x:Name="FilterBar">
 
                 <!-- Search Box -->
-                <TextBox x:Name="TxtSearch" Grid.Column="0"
+                <TextBox x:Name="TxtSearch" MinWidth="160"
                          TextChanged="TxtSearch_TextChanged"
-                         Margin="0,0,16,0">
+                         Margin="0,2,16,2">
                     <TextBox.Style>
                         <Style TargetType="TextBox" BasedOn="{StaticResource {x:Type TextBox}}">
                             <Setter Property="Tag" Value="Search quests..."/>
@@ -206,97 +309,101 @@
                 </TextBox>
 
                 <!-- Filter Toggles -->
-                <StackPanel Grid.Column="1" Orientation="Horizontal">
-                    <CheckBox x:Name="ChkKappaOnly" Content="Kappa"
-                              Style="{StaticResource FilterCheckBox}"
-                              Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+                <CheckBox x:Name="ChkKappaOnly" Content="Kappa"
+                          Style="{StaticResource FilterCheckBox}"
+                          Checked="Filter_Changed" Unchecked="Filter_Changed"/>
 
-                    <CheckBox x:Name="ChkItemRequired" Content="Item Req"
-                              Style="{StaticResource FilterCheckBox}"
-                              Checked="Filter_Changed" Unchecked="Filter_Changed"/>
+                <CheckBox x:Name="ChkItemRequired" Content="Item Req"
+                          Style="{StaticResource FilterCheckBox}"
+                          Checked="Filter_Changed" Unchecked="Filter_Changed"/>
 
-                    <!-- Trader Filter -->
-                    <ComboBox x:Name="CmbTrader" Width="120" Margin="0,0,16,0"
-                              SelectionChanged="CmbTrader_SelectionChanged">
-                        <ComboBoxItem Content="All Traders" Tag="" IsSelected="True"/>
-                    </ComboBox>
+                <!-- Trader Filter -->
+                <ComboBox x:Name="CmbTrader" Width="120" Margin="0,2,16,2"
+                          SelectionChanged="CmbTrader_SelectionChanged">
+                    <ComboBoxItem Content="All Traders" Tag="" IsSelected="True"/>
+                </ComboBox>
 
-                    <!-- Map Filter -->
-                    <ComboBox x:Name="CmbMap" Width="120" Margin="0,0,16,0"
-                              SelectionChanged="CmbMap_SelectionChanged">
-                        <ComboBoxItem Content="All Maps" Tag="" IsSelected="True"/>
-                    </ComboBox>
+                <!-- Map Filter -->
+                <ComboBox x:Name="CmbMap" Width="120" Margin="0,2,16,2"
+                          SelectionChanged="CmbMap_SelectionChanged">
+                    <ComboBoxItem Content="All Maps" Tag="" IsSelected="True"/>
+                </ComboBox>
 
-                    <!-- Faction Toggle. No left margin of its own: CmbMap's 16px right
-                         margin (above) provides the gap now that CmbStatus no longer
-                         sits between them — keep the two in step if either moves. -->
-                    <Border Margin="0" Background="{StaticResource BackgroundDarkBrush}"
-                            CornerRadius="4" Padding="2">
-                        <StackPanel Orientation="Horizontal">
-                            <RadioButton x:Name="RbBear" Content="BEAR" GroupName="Faction"
-                                         Margin="0" Padding="8,4" Cursor="Hand"
-                                         Checked="Faction_Changed">
-                                <RadioButton.Template>
-                                    <ControlTemplate TargetType="RadioButton">
-                                        <Border x:Name="Border" Background="Transparent"
-                                                CornerRadius="3" Padding="{TemplateBinding Padding}">
-                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsChecked" Value="True">
-                                                <Setter TargetName="Border" Property="Background" Value="#D84315"/>
-                                            </Trigger>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Border" Property="Background" Value="{StaticResource BackgroundLightBrush}"/>
-                                            </Trigger>
-                                            <MultiTrigger>
-                                                <MultiTrigger.Conditions>
-                                                    <Condition Property="IsChecked" Value="True"/>
-                                                    <Condition Property="IsMouseOver" Value="True"/>
-                                                </MultiTrigger.Conditions>
-                                                <Setter TargetName="Border" Property="Background" Value="#BF360C"/>
-                                            </MultiTrigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </RadioButton.Template>
-                                <RadioButton.Foreground>
-                                    <SolidColorBrush Color="White"/>
-                                </RadioButton.Foreground>
-                            </RadioButton>
-                            <RadioButton x:Name="RbUsec" Content="USEC" GroupName="Faction"
-                                         Margin="0" Padding="8,4" Cursor="Hand"
-                                         Checked="Faction_Changed">
-                                <RadioButton.Template>
-                                    <ControlTemplate TargetType="RadioButton">
-                                        <Border x:Name="Border" Background="Transparent"
-                                                CornerRadius="3" Padding="{TemplateBinding Padding}">
-                                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-                                        </Border>
-                                        <ControlTemplate.Triggers>
-                                            <Trigger Property="IsChecked" Value="True">
-                                                <Setter TargetName="Border" Property="Background" Value="#1565C0"/>
-                                            </Trigger>
-                                            <Trigger Property="IsMouseOver" Value="True">
-                                                <Setter TargetName="Border" Property="Background" Value="{StaticResource BackgroundLightBrush}"/>
-                                            </Trigger>
-                                            <MultiTrigger>
-                                                <MultiTrigger.Conditions>
-                                                    <Condition Property="IsChecked" Value="True"/>
-                                                    <Condition Property="IsMouseOver" Value="True"/>
-                                                </MultiTrigger.Conditions>
-                                                <Setter TargetName="Border" Property="Background" Value="#0D47A1"/>
-                                            </MultiTrigger>
-                                        </ControlTemplate.Triggers>
-                                    </ControlTemplate>
-                                </RadioButton.Template>
-                                <RadioButton.Foreground>
-                                    <SolidColorBrush Color="White"/>
-                                </RadioButton.Foreground>
-                            </RadioButton>
-                        </StackPanel>
-                    </Border>
-                </StackPanel>
-            </Grid>
+                <!-- Grouping under section headers. Not a filter: it hides no quest, and "reset
+                     filters" leaves it alone. Collapsed when the database has no sections; the
+                     label is set from code (UpdateGroupingControl). -->
+                <CheckBox x:Name="ChkGroupBySection"
+                          Style="{StaticResource FilterCheckBox}" Margin="0,2,16,2"
+                          Checked="GroupBySection_Changed" Unchecked="GroupBySection_Changed"/>
+
+                <!-- Faction Toggle. No left margin of its own: the control before it provides
+                     the gap with its 16px right margin, like every control on this bar. -->
+                <Border Margin="0,2" Background="{StaticResource BackgroundDarkBrush}"
+                        CornerRadius="4" Padding="2">
+                    <StackPanel Orientation="Horizontal">
+                        <RadioButton x:Name="RbBear" Content="BEAR" GroupName="Faction"
+                                     Margin="0" Padding="8,4" Cursor="Hand"
+                                     Checked="Faction_Changed">
+                            <RadioButton.Template>
+                                <ControlTemplate TargetType="RadioButton">
+                                    <Border x:Name="Border" Background="Transparent"
+                                            CornerRadius="3" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Border" Property="Background" Value="#D84315"/>
+                                        </Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Border" Property="Background" Value="{StaticResource BackgroundLightBrush}"/>
+                                        </Trigger>
+                                        <MultiTrigger>
+                                            <MultiTrigger.Conditions>
+                                                <Condition Property="IsChecked" Value="True"/>
+                                                <Condition Property="IsMouseOver" Value="True"/>
+                                            </MultiTrigger.Conditions>
+                                            <Setter TargetName="Border" Property="Background" Value="#BF360C"/>
+                                        </MultiTrigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </RadioButton.Template>
+                            <RadioButton.Foreground>
+                                <SolidColorBrush Color="White"/>
+                            </RadioButton.Foreground>
+                        </RadioButton>
+                        <RadioButton x:Name="RbUsec" Content="USEC" GroupName="Faction"
+                                     Margin="0" Padding="8,4" Cursor="Hand"
+                                     Checked="Faction_Changed">
+                            <RadioButton.Template>
+                                <ControlTemplate TargetType="RadioButton">
+                                    <Border x:Name="Border" Background="Transparent"
+                                            CornerRadius="3" Padding="{TemplateBinding Padding}">
+                                        <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                                    </Border>
+                                    <ControlTemplate.Triggers>
+                                        <Trigger Property="IsChecked" Value="True">
+                                            <Setter TargetName="Border" Property="Background" Value="#1565C0"/>
+                                        </Trigger>
+                                        <Trigger Property="IsMouseOver" Value="True">
+                                            <Setter TargetName="Border" Property="Background" Value="{StaticResource BackgroundLightBrush}"/>
+                                        </Trigger>
+                                        <MultiTrigger>
+                                            <MultiTrigger.Conditions>
+                                                <Condition Property="IsChecked" Value="True"/>
+                                                <Condition Property="IsMouseOver" Value="True"/>
+                                            </MultiTrigger.Conditions>
+                                            <Setter TargetName="Border" Property="Background" Value="#0D47A1"/>
+                                        </MultiTrigger>
+                                    </ControlTemplate.Triggers>
+                                </ControlTemplate>
+                            </RadioButton.Template>
+                            <RadioButton.Foreground>
+                                <SolidColorBrush Color="White"/>
+                            </RadioButton.Foreground>
+                        </RadioButton>
+                    </StackPanel>
+                </Border>
+            </components:FillFirstWrapPanel>
         </Border>
 
         <!-- Statistics Bar -->
@@ -384,8 +491,7 @@
                     <ListBox x:Name="LstQuests"
                              Background="Transparent"
                              BorderThickness="0"
-                             ItemTemplate="{StaticResource QuestItemTemplate}"
-                             ItemContainerStyle="{StaticResource QuestListBoxItem}"
+                             ItemContainerStyleSelector="{StaticResource QuestRowStyles}"
                              SelectionChanged="LstQuests_SelectionChanged"
                              VirtualizingPanel.IsVirtualizing="True"
                              VirtualizingPanel.VirtualizationMode="Recycling"

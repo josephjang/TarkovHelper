@@ -65,7 +65,7 @@ public sealed class ProfileDrawerFitTests
     /// never the reverse.
     /// </para>
     /// </summary>
-    private static Size MinimumClientArea()
+    internal static Size MinimumClientArea()
     {
         var frame = SystemParameters.WindowNonClientFrameThickness;
         return new Size(
@@ -210,12 +210,7 @@ public sealed class ProfileDrawerFitTests
         {
             var root = (Grid)XamlReader.Parse(ComposeDrawerDocument());
 
-            // App.xaml's compiled AppFont carries a pack URI that only resolves inside the
-            // packaged app; the embedded faces are read from the source tree instead, exactly
-            // as ProfileSelectorFitTests.MeasureLabel does.
-            root.Resources["AppFont"] = new FontFamily(
-                new Uri(Path.Combine(TestRepo.Root(), "TarkovHelper") + Path.DirectorySeparatorChar),
-                FontStacks.ForLanguage(AppLanguage.EN));
+            InstallAppFont(root, AppLanguage.EN);
             ApplyBaseFontSize(root.Resources, baseFontSize);
 
             var titleBar = (Border)root.FindName(TitleBarName)!;
@@ -280,20 +275,6 @@ public sealed class ProfileDrawerFitTests
     /// </summary>
     private static string ComposeDrawerDocument()
     {
-        var appResources = XDocument
-            .Load(Path.Combine(TestRepo.Root(), "TarkovHelper", "App.xaml"))
-            .Root!
-            .Element(Presentation + "Application.Resources")!;
-
-        // The AppFont entry is App.xaml's only clr-namespace reference, and an unqualified
-        // mapping cannot be resolved outside the compiled assembly. MeasureDrawer installs the
-        // same chain as a source-tree FontFamily once the tree is parsed.
-        appResources
-            .Elements(Xaml2006 + "Static")
-            .Where(e => (string?)e.Attribute(Xaml2006 + "Key") == "AppFont")
-            .ToList()
-            .Remove();
-
         var window = XDocument.Load(Path.Combine(TestRepo.Root(), "TarkovHelper", "MainWindow.xaml"));
         var windowResources = window.Root!.Element(Presentation + "Window.Resources")!;
 
@@ -308,11 +289,43 @@ public sealed class ProfileDrawerFitTests
             // MainWindow's own resources last, as they are in the running app: they are looked up
             // before the application ones and may legitimately shadow a key.
             new XElement(Presentation + "Grid.Resources",
-                appResources.Elements(), windowResources.Elements()),
+                AppResources(), windowResources.Elements()),
             elements);
 
         return root.ToString();
     }
+
+    /// <summary>
+    /// App.xaml's resource entries, for loose XAML that needs the app's brushes and styles.
+    /// Shared with <see cref="QuestListFitTests"/>.
+    /// </summary>
+    internal static IEnumerable<XElement> AppResources()
+    {
+        var appResources = XDocument
+            .Load(Path.Combine(TestRepo.Root(), "TarkovHelper", "App.xaml"))
+            .Root!
+            .Element(Presentation + "Application.Resources")!;
+
+        // The AppFont entry is App.xaml's only clr-namespace reference, and an unqualified
+        // mapping cannot be resolved outside the compiled assembly. InstallAppFont puts the
+        // same chain in as a source-tree FontFamily once the tree is parsed.
+        appResources
+            .Elements(Xaml2006 + "Static")
+            .Where(e => (string?)e.Attribute(Xaml2006 + "Key") == "AppFont")
+            .ToList()
+            .Remove();
+        return appResources.Elements();
+    }
+
+    /// <summary>
+    /// The app font for a parsed tree. App.xaml's compiled AppFont carries a pack URI that only
+    /// resolves inside the packaged app; the embedded faces are read from the source tree
+    /// instead, exactly as ProfileSelectorFitTests.MeasureLabel does.
+    /// </summary>
+    internal static void InstallAppFont(FrameworkElement root, AppLanguage language)
+        => root.Resources["AppFont"] = new FontFamily(
+            new Uri(Path.Combine(TestRepo.Root(), "TarkovHelper") + Path.DirectorySeparatorChar),
+            FontStacks.ForLanguage(language));
 
     /// <summary>The single element MainWindow.xaml gives this x:Name.</summary>
     private static XElement Named(XDocument document, string name) =>
@@ -324,7 +337,7 @@ public sealed class ProfileDrawerFitTests
     /// a control. Derived from the element type's own events rather than from a list of names
     /// here, so a handler added to the drawer tomorrow needs no edit in this file.
     /// </summary>
-    private static void StripEventHandlers(XElement element)
+    internal static void StripEventHandlers(XElement element)
     {
         foreach (var node in element.DescendantsAndSelf())
         {
@@ -367,7 +380,7 @@ public sealed class ProfileDrawerFitTests
     /// user controls. Kept in step with it by
     /// <see cref="The_mirrored_font_size_derivation_matches_App_xaml_cs"/>.
     /// </summary>
-    private static void ApplyBaseFontSize(ResourceDictionary resources, double baseFontSize)
+    internal static void ApplyBaseFontSize(ResourceDictionary resources, double baseFontSize)
     {
         resources["BaseFontSize"] = baseFontSize;
         resources["FontSizeTiny"] = baseFontSize - 6;
