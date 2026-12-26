@@ -1265,12 +1265,12 @@ namespace TarkovDBEditor.Services
         /// <summary>
         /// Turns the two caches and the previous database into the rows a refresh writes.
         /// <para>
-        /// The wiki supplies page identity, objective text, required items, location, editions,
-        /// prestige and the DSP decode count. The tarkov.dev task set supplies the rules that
-        /// decide availability (minimum level, Kappa, faction, prerequisites, per-trader
-        /// loyalty) and the external id everything else hangs off. Where a page has no task the
-        /// wiki's own parsers fill in, but only for the pages the wiki marks as seasonal; every
-        /// other unmatched page is held back.
+        /// The wiki supplies page identity, objective text, required items, location, editions
+        /// and the DSP decode count. The tarkov.dev task set supplies the rules that decide
+        /// availability (minimum level, Kappa, faction, required prestige level, prerequisites,
+        /// per-trader loyalty) and the external id everything else hangs off. Where a page has no
+        /// task the wiki's own parsers fill in, but only for the pages the wiki marks as seasonal;
+        /// every other unmatched page is held back.
         /// </para>
         /// </summary>
         private async Task<QuestsFetchResult> BuildQuestsAsync(
