@@ -42,7 +42,10 @@ public sealed class TarkovDevCacheShapeTests
     [Fact]
     public async Task An_older_item_cache_fails_a_full_refresh_before_the_wiki_crawl()
     {
-        using var fixture = new RefreshPipelineFixture().WithDatabase(("Stirrup", StirrupId));
+        using var fixture = new RefreshPipelineFixture()
+            .WithTasks(RefreshPipelineFixture.Task(StirrupId, "Stirrup"))
+            .WithTraders((PraporId, "Prapor"))
+            .WithDatabase(("Stirrup", StirrupId));
         // As the version before the picture links wrote it: no gridImageLink and no shape.
         File.WriteAllText(Path.Combine(fixture.CacheDir, "tarkov_dev_items.json"), """
             {"cachedAt":"2026-12-26T00:00:00Z","items":{"https://escapefromtarkov.fandom.com/wiki/Roubles":

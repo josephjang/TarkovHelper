@@ -260,6 +260,9 @@ namespace TarkovDBEditor.Services
                 // preserve identity should cost the operator a message, not an hour of network.
                 RefreshGuards.AssertPreviousDatabaseIsBackfilled(previousQuests);
 
+                // The same holds for the caches that the quests are built from after the crawl.
+                await LoadTaskAndTraderCachesAsync(progress, cancellationToken);
+
                 // Wiki 데이터 수집 (Items)
                 progress?.Invoke("Fetching Wiki item categories...");
                 var itemsResult = await FetchAndProcessItemsAsync(previousItems, logBuilder, progress, cancellationToken);
@@ -1291,6 +1294,44 @@ namespace TarkovDBEditor.Services
         }
 
         /// <summary>
+        /// Reads the tarkov.dev task and trader caches, and stops the run when one is missing,
+        /// unreadable, written by another version of the editor, or too old.
+        /// <para>
+        /// A full refresh calls this before the crawl as well as after it. The check costs the
+        /// operator a message there, not an hour of network.
+        /// </para>
+        /// </summary>
+        private async Task<(List<TarkovDevQuestCacheItem> Tasks, List<TarkovDevTraderCacheItem> Traders, DateTime? VerifiedAt)>
+            LoadTaskAndTraderCachesAsync(Action<string>? progress, CancellationToken cancellationToken)
+        {
+            using var devService = new TarkovDevDataService(_wikiDataDir);
+            var tasks = await devService.LoadCachedQuestsAsync(cancellationToken);
+            if (tasks == null || tasks.Count == 0)
+            {
+                throw new InvalidOperationException(
+                    "tarkov.dev task cache is empty or missing. Run 'Debug > Cache Tarkov Dev Data' before "
+                    + "refreshing; without it no quest gets its external ID, level, Kappa flag or prerequisites.");
+            }
+
+            var traders = await devService.LoadCachedTradersAsync(cancellationToken);
+            if (traders == null || traders.Count == 0)
+            {
+                throw new InvalidOperationException(
+                    "tarkov.dev trader cache is empty or missing. Run 'Debug > Cache Tarkov Dev Data' before "
+                    + "refreshing; quests name their trader by id, which only that cache can resolve.");
+            }
+
+            // The timestamp only, not GetCacheInfo(): that also counts all four caches, and
+            // counting means reading and deserializing every one of their files. The items file
+            // is about 16 MB and nothing here looks inside it, and the quests and traders files
+            // were deserialized two calls above.
+            var questCacheVerifiedAt = devService.GetQuestsCacheVerifiedAt();
+            RefreshGuards.AssertTaskCacheIsCurrent(questCacheVerifiedAt, progress);
+
+            return (tasks, traders, questCacheVerifiedAt);
+        }
+
+        /// <summary>
         /// Turns the two caches and the previous database into the rows a refresh writes.
         /// <para>
         /// The wiki supplies page identity, objective text, required items, location, editions
@@ -1323,29 +1364,8 @@ namespace TarkovDBEditor.Services
 
             progress?.Invoke($"Found {cachedQuests.Count} cached quest pages ({pagesWithContent} with content)");
 
-            using var devService = new TarkovDevDataService(_wikiDataDir);
-            var tasks = await devService.LoadCachedQuestsAsync(cancellationToken);
-            if (tasks == null || tasks.Count == 0)
-            {
-                throw new InvalidOperationException(
-                    "tarkov.dev task cache is empty or missing. Run 'Debug > Cache Tarkov Dev Data' before "
-                    + "refreshing; without it no quest gets its external ID, level, Kappa flag or prerequisites.");
-            }
-
-            var traders = await devService.LoadCachedTradersAsync(cancellationToken);
-            if (traders == null || traders.Count == 0)
-            {
-                throw new InvalidOperationException(
-                    "tarkov.dev trader cache is empty or missing. Run 'Debug > Cache Tarkov Dev Data' before "
-                    + "refreshing; quests name their trader by id, which only that cache can resolve.");
-            }
-
-            // The timestamp only, not GetCacheInfo(): that also counts all four caches, and
-            // counting means reading and deserializing every one of their files. The items file
-            // is about 16 MB and nothing here looks inside it, and the quests and traders files
-            // were deserialized two calls above.
-            var questCacheVerifiedAt = devService.GetQuestsCacheVerifiedAt();
-            RefreshGuards.AssertTaskCacheIsCurrent(questCacheVerifiedAt, progress);
+            var (tasks, traders, questCacheVerifiedAt) =
+                await LoadTaskAndTraderCachesAsync(progress, cancellationToken);
             RefreshGuards.AssertPreviousDatabaseIsBackfilled(previousQuests);
 
             progress?.Invoke(
