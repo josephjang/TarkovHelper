@@ -389,8 +389,9 @@ public static class DiffReport
         report.AppendLine("## Map positions");
         report.AppendLine();
         report.AppendLine("Hand-entered positions of the quests that stay. Every position that is not on the same "
-            + "text at the same place is listed, because a marker on the wrong objective sends the player to the "
-            + "wrong spot.");
+            + "text, at the same place in the list and on the same map is listed, because a marker on the wrong "
+            + "objective or the wrong map sends the player to the wrong spot. The map in brackets is the map of the "
+            + "objective, or the location of the quest when the objective names none.");
         report.AppendLine();
 
         var changes = ComputePositionChanges(previous, candidate, join);
@@ -428,11 +429,12 @@ public static class DiffReport
 
         foreach (var pair in join.Pairs.OrderBy(p => p.Candidate.Name, StringComparer.Ordinal))
         {
-            var unclaimed = after[pair.Candidate.Id].Where(o => o.Position != null).ToList();
+            var positions = Positions(before, pair.Previous);
+            var unclaimed = Positions(after, pair.Candidate);
             var moved = new List<ObjectiveRow>();
 
             // The unmoved ones first: two objectives of one quest can hold the same points.
-            foreach (var objective in before[pair.Previous.Id].Where(o => o.Position != null))
+            foreach (var objective in positions)
             {
                 var stayed = unclaimed.FirstOrDefault(o =>
                     o.SortOrder == objective.SortOrder && o.Position == objective.Position);
@@ -444,10 +446,7 @@ public static class DiffReport
 
                 unclaimed.Remove(stayed);
                 changes.Add(new PositionChange(
-                    stayed.Description == objective.Description
-                        ? PositionChangeKind.Unchanged
-                        : PositionChangeKind.NewText,
-                    pair.Candidate.Name, objective, stayed));
+                    KindOf(objective, stayed), pair.Candidate.Name, objective, stayed));
             }
 
             var gone = new List<ObjectiveRow>();
@@ -462,7 +461,7 @@ public static class DiffReport
 
                 unclaimed.Remove(target);
                 changes.Add(new PositionChange(
-                    PositionChangeKind.NewPlace, pair.Candidate.Name, objective, target));
+                    KindOf(objective, target), pair.Candidate.Name, objective, target));
             }
 
             // Then the objective itself, by its text and next by its place: a corrected position
@@ -484,6 +483,31 @@ public static class DiffReport
         }
 
         return changes;
+
+        // With the map that the app draws the marker on, which is often the location of the quest.
+        static List<ObjectiveRow> Positions(ILookup<string, ObjectiveRow> objectives, QuestRow quest) =>
+            objectives[quest.Id]
+                .Where(o => o.Position != null)
+                .Select(o => string.IsNullOrEmpty(o.Map) ? o with { Map = quest.Location } : o)
+                .ToList();
+
+        // For two objectives with the same points. The map comes first, because the points mean
+        // another spot there.
+        static PositionChangeKind KindOf(ObjectiveRow from, ObjectiveRow to)
+        {
+            if (!MapsOf(from.Map).SetEquals(MapsOf(to.Map)))
+                return PositionChangeKind.NewMap;
+            if (from.SortOrder != to.SortOrder)
+                return PositionChangeKind.NewPlace;
+            return from.Description == to.Description ? PositionChangeKind.Unchanged : PositionChangeKind.NewText;
+        }
+
+        // An objective says "Lab" where the location of a quest says "The Lab".
+        static HashSet<string> MapsOf(string? map) =>
+            (map ?? "")
+                .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+                .Select(m => m.Equals("The Lab", StringComparison.OrdinalIgnoreCase) ? "Lab" : m)
+                .ToHashSet(StringComparer.OrdinalIgnoreCase);
     }
 
     private static void RenderRequiredItems(
@@ -798,7 +822,7 @@ public sealed record ObjectiveShapeChange(string Quest, int PreviousCount, int C
 
 public enum PositionChangeKind
 {
-    /// <summary>Same place, same text.</summary>
+    /// <summary>Same place, same text, same map.</summary>
     Unchanged,
 
     /// <summary>Same place, other text.</summary>
@@ -806,6 +830,9 @@ public enum PositionChangeKind
 
     /// <summary>Another place in the list.</summary>
     NewPlace,
+
+    /// <summary>The same points on another map, whatever the text and the place are.</summary>
+    NewMap,
 
     /// <summary>The same objective, by its text or its place, at another point of the map.</summary>
     NewPoint,
@@ -817,7 +844,10 @@ public enum PositionChangeKind
     Added,
 }
 
-/// <summary>Where one hand-entered map position was and is now.</summary>
+/// <summary>
+/// Where one hand-entered map position was and is now. The map of each objective is the location
+/// of its quest when the objective names none.
+/// </summary>
 public sealed record PositionChange(
     PositionChangeKind Kind, string Quest, ObjectiveRow? Previous, ObjectiveRow? Candidate);
 

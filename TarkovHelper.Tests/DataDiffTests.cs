@@ -380,6 +380,42 @@ public sealed class DataDiffTests : IDisposable
         Assert.Equal(PositionChangeKind.Lost, Assert.Single(changes, c => c.Previous!.SortOrder == 0).Kind);
     }
 
+    [Theory]
+    // The map of the objective itself.
+    [InlineData("Woods", "Customs", "Any", "Any", "NewMap", "| NewMap | Stirrup | #0 Mark it (Woods) | #0 Mark it (Customs) |")]
+    // No map on the objective, so the location of the quest.
+    [InlineData("", "", "Woods", "Customs", "NewMap", "| NewMap | Stirrup | #0 Mark it (Woods) | #0 Mark it (Customs) |")]
+    [InlineData("Woods", "", "Any", "Customs, Woods", "NewMap", "| NewMap | Stirrup | #0 Mark it (Woods) | #0 Mark it (Customs, Woods) |")]
+    // The same maps in another form, or a location that the objective overrides.
+    [InlineData("", "", "Customs, Woods", "woods,Customs", "Unchanged", null)]
+    [InlineData("Lab", "", "Any", "The Lab", "Unchanged", null)]
+    [InlineData("Woods", "Woods", "Customs", "Any", "Unchanged", null)]
+    public void Lists_a_position_that_kept_its_points_on_another_map(
+        string mapBefore, string mapAfter, string locationBefore, string locationAfter, string kind, string? row)
+    {
+        var quests = new[] { Quest("key-1", "Stirrup", bsgId: "5c0be13186f7746309d759c8") };
+        var objectives = new[] { ("key-1", 0, "Mark it") };
+        var previous = Database("previous.db", quests: quests, objectives: objectives);
+        var candidate = Database("candidate.db", quests: quests, objectives: objectives);
+        AddPositions(previous, "LocationPoints", (0, "[1]"));
+        AddPositions(candidate, "LocationPoints", (0, "[1]"));
+        SetMaps(previous, mapBefore, locationBefore);
+        SetMaps(candidate, mapAfter, locationAfter);
+
+        var section = Section(Render(previous, candidate), "## Map positions");
+
+        Assert.Contains($"- {kind}: 1", section);
+        if (row == null)
+            Assert.DoesNotContain("| Stirrup |", section);
+        else
+            Assert.Contains(row, section);
+
+        static void SetMaps(string path, string map, string location) => Run(path,
+            "ALTER TABLE QuestObjectives ADD COLUMN MapName TEXT",
+            $"UPDATE QuestObjectives SET MapName = NULLIF('{map}', '')",
+            $"UPDATE Quests SET Location = '{location}'");
+    }
+
     [Fact]
     public void Reports_the_required_items_a_quest_gained_and_lost()
     {
