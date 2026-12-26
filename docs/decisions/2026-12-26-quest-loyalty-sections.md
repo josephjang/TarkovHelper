@@ -169,9 +169,13 @@ marks a new control.
 - R11: A checkbox in the filter bar turns grouping on and off. It is on by
   default, and its state persists. Off gives today's flat list in today's
   order.
-- R12: Navigation to a quest from a prerequisite link, the Items tab or the
-  Collector tab still selects the quest and scrolls to it. A collapsed section
-  that holds the quest expands.
+- R12: Navigation from a prerequisite link, the Items tab, the Collector tab or
+  the "Show in list" button selects a quest that passes the filters and scrolls
+  to it. A collapsed section that holds the quest expands, and the expansion
+  persists like a click. A quest that the filters hide keeps today's behavior:
+  the detail pane shows it with a notice, and no section expands. A collapsed
+  section never causes that notice. A refresh caused by progress or data expands
+  no section.
 
 <img src="images/2026-12-26-quest-loyalty-sections-list.png" width="780"
      alt="Mockup of the quest list grouped under six section headers">
