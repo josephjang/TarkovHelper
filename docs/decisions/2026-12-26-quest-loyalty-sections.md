@@ -151,10 +151,12 @@ on the map area. Figure 1 leaves out the existing BEAR and USEC switch.
 - R4: The database build reports each quest whose wiki section disagrees with
   the JSON API. The rule is that quests which share one `globalVariable`
   requirement share one trader and one section. The report names the quest
-  and does not change the published value.
+  and does not change the published value. It also states how many quests it
+  compared, and a run that compared none fails.
 - R5: `QuestDbService` detects the column on read, as it does for its other
   optional columns. With a database that lacks it, the list is flat, the
-  grouping checkbox and the map chips are hidden, and nothing else changes.
+  grouping checkbox and the map chips are hidden, and nothing else changes. A
+  value outside R1 reads as no value, so later data can add one safely.
 - R6: With grouping on, `QuestListPage` shows the quests that pass the filters
   under section headers in this order: LL1, LL2, LL3, LL4, main, then one
   group named Other for quests without a value. A section with no quest to
@@ -164,13 +166,15 @@ on the map area. Figure 1 leaves out the existing BEAR and USEC switch.
 - R8: Inside a section, quests keep the progression order of today's flat
   list.
 - R9: A header shows the section name, the done and total counts, and the
-  Active count. The counts cover the quests that pass every filter except the
-  status chips. They change in the same refresh as the chips.
+  Active count. They are the numbers of the Done, All and Active status chips,
+  each limited to the section, so the headers add up to the chips. They change in
+  the same refresh as the chips.
 - R10: A click on a header collapses or expands its section. All sections
   start expanded. The collapsed set persists across restarts.
 - R11: A checkbox in the filter bar turns grouping on and off. It is on by
   default, and its state persists. Off gives today's flat list in today's
-  order.
+  order. Every control of the filter bar stays reachable at the window's minimum
+  width of 600.
 - R12: Navigation from a prerequisite link, the Items tab, the Collector tab or
   the "Show in list" button selects a quest that passes the filters and scrolls
   to it. A collapsed section that holds the quest expands, and the expansion
@@ -230,11 +234,18 @@ objectives. The drawer names LL3, and one click adds it to the selection.
 - R22: The progress count and the bar at the top of the drawer cover the map
   objectives of the selected sections, or all map objectives when no chip is
   selected.
-- R19: Section headers use the game's own wording in English, Korean and
-  Japanese. The map chips shorten the four levels to LL1, LL2, LL3 and LL4.
-  Every new control has strings in the three languages.
-- R20: `feature-quest-unlock-sort.md` carries a `Superseded in part by` note
-  that names this document.
+- R19: Section headers use the wording in the table. The map chips shorten the
+  four levels to LL1, LL2, LL3 and LL4. Every new control has strings in the
+  three languages.
+
+  | Section | English | Korean | Japanese |
+  |---|---|---|---|
+  | LL1 to LL4 | Loyalty level 1 | 우호도 레벨 1 | ロイヤルティレベル 1 |
+  | Main | Main tasks | 주요 임무 | メインタスク |
+  | No value | Other | 기타 | その他 |
+
+- R20: `feature-quest-unlock-sort.md` and its Korean copy each carry a
+  `Superseded in part by` note that names this document.
 
 ## Decisions
 
@@ -343,10 +354,13 @@ objectives. The drawer names LL3, and one click adds it to the selection.
   wiki. Nobody has compared that with the game's Fence screen. Compare them
   before the data ships, and adjust R2 if the game shows something else.
 - The fresh-profile counts in Problem come from a script, not from the app.
-  `2026-09-22-remove-quest-recommendations.md` counts 224 Active quests for a
-  fresh profile at level 15, and the script counts about 206. The cause of
-  the difference is not known. Measure the counts with the app during the
-  work, and correct the tables and the figures if they differ.
+  `2026-09-22-remove-quest-recommendations.md` counts 224 Active quests for the
+  same profile. A script gives exactly 224 when it skips the edition, prestige,
+  decode count and karma gates and treats an "Accept" prerequisite as met.
+  `GetStatus` applies those gates, which gives 206. The app has not confirmed
+  either count.
+- The Korean headers come from the game's screen. The English and Japanese
+  headers have not been compared with the game. Compare them before release.
 - The Active count on a header takes over the gap in the unlock judgment that
   Non-Goals names. The grouping makes the gap easier to see: an LL4 header can
   show Active quests for a level 15 player. Accepted: the view shows what
