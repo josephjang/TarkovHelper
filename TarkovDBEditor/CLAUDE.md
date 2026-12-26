@@ -43,9 +43,11 @@ API-backed services are for explicit population or synchronization workflows.
 Do not introduce an API dependency into normal browsing, editing, validation,
 or application runtime paths.
 
-`Debug > Cache Tarkov Dev Data` is the one action that talks to tarkov.dev, through
-`Services/TarkovDevJsonClient.cs` (json.tarkov.dev; the GraphQL endpoint has been down
-since about 2026-07-22). Everything downstream reads the cache files it writes.
+`Debug > Cache Tarkov Dev Data` is the one action that reads game data from
+json.tarkov.dev, through `Services/TarkovDevJsonClient.cs` (the GraphQL endpoint has been
+down since about 2026-07-22). Everything downstream reads the cache files it writes.
+`Debug > Fetch Wiki Data` and `Debug > Refresh Hideout Data` download only missing
+pictures from tarkov.dev, from the links in those cache files.
 
 **An empty fetch is a failure, never an empty cache.** A 200 carrying an error body
 parsed to an empty set and overwrote the cache with `{}` in January 2026, and the
