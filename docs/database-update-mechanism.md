@@ -108,12 +108,19 @@ User-Agent를 무엇으로 바꾸든 403(`cf-mitigated: challenge`)만 돌아옵
 없는 페이지는 오류가 아니라 "삭제된 퀘스트"로 읽히므로,
 `MediaWikiExportClient`는 50개를 넘는 배치를 조용히 자르지 않고 거부합니다.
 
-Wiki는 페이지 정체성, 목표 텍스트, 필요 아이템, 위치, 에디션을 담당하고,
+Wiki는 페이지 정체성, 목표 텍스트, 필요 아이템, 위치, 에디션, 섹션을 담당하고,
 게임 규칙(레벨, 카파, 진영, 프레스티지 레벨, 선행 퀘스트, 트레이더 충성도)과 외부 ID는
 JSON API가 담당합니다. 어느 쪽이 이기는지는
 `docs/decisions/feature-quest-data-1-1-refresh.spec.md`의 필드별 우선순위 표에 있습니다.
 다만 그 표는 프레스티지의 출처를 아직 Wiki로 적고 있습니다. 프레스티지 레벨은 그 표가 아니라
 `docs/decisions/2026-12-26-quest-data-refresh-1-3.md`의 D6을 따릅니다.
+
+섹션(`Quests.LoyaltySection`)은 게임의 임무 화면에서 퀘스트가 놓이는 자리이며, 위키 페이지의
+`LL requirement` 필드에서 읽습니다. 사람이 손으로 채우는 필드이므로 새로고침이 JSON API로
+확인합니다. 같은 섹션의 퀘스트를 몇 개 완료해야 열리는 퀘스트가 있고, JSON API는 그 조건을
+`otherRequirements`의 `globalVariable`로 알려 줍니다. 같은 변수를 기다리는 퀘스트는 트레이더와
+섹션이 같아야 합니다. 새로고침은 그렇지 않은 퀘스트를 실행 로그의 `[SECTION DISAGREES]` 줄에
+적고, 발행되는 값은 바꾸지 않습니다. 비교할 수 있는 퀘스트가 하나도 없으면 새로고침이 실패합니다.
 
 ### 2. DB 파일 생성/업데이트
 
@@ -163,6 +170,8 @@ public async Task<RefreshResult> RefreshDataFromCacheAsync(
    퍼블리시 PR에 첨부합니다. `Map positions` 절에서 옮겨지거나 문구가 바뀌거나
    지도가 바뀌거나 없어진 위치를 하나씩 확인하고, 잘못된 위치는 후보 DB에서 고칩니다.
    없어진 위치의 좌표는 실행 로그의 `[POSITION Dropped]` 줄에 남아 있습니다.
+   `Loyalty sections` 절에서는 섹션별 개수와 퀘스트마다의 섹션을 확인합니다.
+   `Loyalty sections against the JSON API` 절에 나온 퀘스트는 위키 페이지를 고쳐야 바로잡힙니다.
 8. 테스트 스위트를 후보 DB로 돌린다. 레거시 스모크(`LegacySmokeE2ETests`)는
    `data/v1`을 읽는 배포 빌드(v2026.8.0 이후)마다 한 번씩 돌린다. 빌드 폴더는
    `TARKOVHELPER_LEGACY_APP_DIR`로, 후보 DB는 `TARKOVHELPER_CANDIDATE_DB`로 지정한다.

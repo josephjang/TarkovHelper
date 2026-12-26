@@ -278,7 +278,7 @@ objectives. The drawer names LL3, and one click adds it to the selection.
   considered, because many players plan around the story chains. It was
   rejected for now for two reasons. The game's order lets a player compare
   the two screens line by line, and it keeps LL1 at the top, where a new
-  player starts. The prerequisite data also favors it. In 42 prerequisite
+  player starts. The prerequisite data also favors it. In 41 prerequisite
   rows a main quest needs a quest from an LL section. In 12 rows it is the
   reverse. Revisit after players have used the view for the first weeks of a
   wipe. If they plan around main first, move it or make its position a
@@ -294,7 +294,7 @@ objectives. The drawer names LL3, and one click adds it to the selection.
 
 - **D5: With grouping on, the section decides a quest's position before its
   prerequisites do.** A quest can then appear above its prerequisite, when the
-  prerequisite sits in a later section. This holds for 22 of the 216
+  prerequisite sits in a later section. This holds for 22 of the 188
   prerequisite rows of the bundled database. In 12 rows an LL3 or LL4 quest
   needs a main quest: Broadcast - Part 3 needs Broadcast - Part 2. In 10 rows a
   main quest needs a quest in Other. Moving such quests
@@ -312,15 +312,15 @@ objectives. The drawer names LL3, and one click adds it to the selection.
   as main was rejected because it gives them a label that the game does not. The
   group holds three kinds of quest. The first is the quests of traders without
   loyalty sections (BTR Driver, Lightkeeper, Ref). The second is quests that the
-  JSON API does not serve. Today these are the seasonal quests and quests that
-  the game removed, such as the Make Amends chain. The refresh of D9 deletes the
-  removed ones, so the seasonal quests remain. The third is any quest whose wiki
+  JSON API does not serve. In db_version 1.1.0 these were the seasonal quests and
+  quests that the game had removed, such as the Make Amends chain. The refresh of
+  D9 left none, but a new season can add some. The third is any quest whose wiki
   page lacks the field. Classifying by the wiki field alone was considered for
-  the second kind. It was rejected because nine quests that the API does not
-  serve have an empty field, and they would appear among the main tasks. Under
-  R2 the bundled database has 291 quests in LL1 to LL4, 112 main and 85 in
-  Other. Revisit if the game shows those traders' tasks under a section name of
-  their own.
+  the second kind. It was rejected because nine such quests of db_version 1.1.0
+  had an empty field, and they would have appeared among the main tasks. Under
+  R2 the bundled database (db_version 1.3.1) has 298 quests in LL1 to LL4, 113
+  main and 54 in Other. Revisit if the game shows those traders' tasks under a
+  section name of their own.
 
 - **D8: The map keeps one selection for all maps.** One selection per map
   was considered. It was rejected because the selection states a plan ("LL1
@@ -354,7 +354,8 @@ objectives. The drawer names LL3, and one click adds it to the selection.
   same profile. A script gives exactly 224 when it skips the edition, prestige,
   decode count and karma gates and treats an "Accept" prerequisite as met.
   `GetStatus` applies those gates, which gives 206. The app has not confirmed
-  either count.
+  either count for that database. With db_version 1.3.1 it shows 205 Active
+  quests for the same profile.
 - The Korean headers come from the game's screen. The English and Japanese
   headers have not been compared with the game. Compare them before release.
 - The Active count on a header takes over the gap in the unlock judgment that
