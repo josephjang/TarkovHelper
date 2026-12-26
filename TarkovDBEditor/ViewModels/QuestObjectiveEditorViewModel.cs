@@ -213,7 +213,8 @@ public class QuestObjectiveEditorViewModel : INotifyPropertyChanged
         _allObjectives.Clear();
         _filteredObjectives.Clear();
 
-        if (!_db.IsConnected || string.IsNullOrEmpty(_selectedMapKey)) return;
+        var mapKey = _selectedMapKey;
+        if (!_db.IsConnected || string.IsNullOrEmpty(mapKey)) return;
 
         var connectionString = $"Data Source={_db.DatabasePath}";
         await using var connection = new SqliteConnection(connectionString);
@@ -227,17 +228,16 @@ public class QuestObjectiveEditorViewModel : INotifyPropertyChanged
                    q.Name as QuestName, q.NameEN, q.Location as QuestLocation, q.WikiPageLink
             FROM QuestObjectives o
             JOIN Quests q ON o.QuestId = q.Id
-            WHERE o.MapName = @MapKey
-               OR (o.MapName IS NULL AND q.Location = @MapKey)
-               OR (o.MapName = '' AND q.Location = @MapKey)
             ORDER BY q.Name, o.SortOrder";
 
         await using var cmd = new SqliteCommand(sql, connection);
-        cmd.Parameters.AddWithValue("@MapKey", _selectedMapKey);
-
         await using var reader = await cmd.ExecuteReaderAsync();
         while (await reader.ReadAsync())
         {
+            var mapName = reader.IsDBNull(10) ? null : reader.GetString(10);
+            var questLocation = reader.IsDBNull(19) ? null : reader.GetString(19);
+            if (!IsOnMap(mapName, questLocation, mapKey)) continue;
+
             var obj = new QuestObjectiveItem
             {
                 Id = reader.GetString(0),
@@ -250,7 +250,7 @@ public class QuestObjectiveEditorViewModel : INotifyPropertyChanged
                 ItemId = reader.IsDBNull(7) ? null : reader.GetString(7),
                 ItemName = reader.IsDBNull(8) ? null : reader.GetString(8),
                 RequiresFIR = !reader.IsDBNull(9) && reader.GetInt64(9) != 0,
-                MapName = reader.IsDBNull(10) ? null : reader.GetString(10),
+                MapName = mapName,
                 LocationName = reader.IsDBNull(11) ? null : reader.GetString(11),
                 LocationPointsJson = reader.IsDBNull(12) ? null : reader.GetString(12),
                 OptionalPointsJson = reader.IsDBNull(13) ? null : reader.GetString(13),
@@ -259,7 +259,7 @@ public class QuestObjectiveEditorViewModel : INotifyPropertyChanged
                 ApprovedAt = reader.IsDBNull(16) ? null : DateTime.TryParse(reader.GetString(16), out var dt) ? dt : null,
                 QuestName = reader.IsDBNull(17) ? null : reader.GetString(17),
                 QuestNameEN = reader.IsDBNull(18) ? null : reader.GetString(18),
-                QuestLocation = reader.IsDBNull(19) ? null : reader.GetString(19),
+                QuestLocation = questLocation,
                 WikiPageLink = reader.IsDBNull(20) ? null : reader.GetString(20)
             };
 
@@ -271,6 +271,17 @@ public class QuestObjectiveEditorViewModel : INotifyPropertyChanged
         OnPropertyChanged(nameof(TotalCount));
         OnPropertyChanged(nameof(ProgressPercent));
     }
+
+    /// <summary>
+    /// Whether an objective belongs to the selected map. An objective that names its own map is
+    /// only on that map. Any other objective is on every map of its quest's location, which can
+    /// be a comma-separated list. The names are compared by their standard form, because a map
+    /// key such as "StreetsOfTarkov" or "Labs" is not the spelling the database stores.
+    /// </summary>
+    private static bool IsOnMap(string? mapName, string? questLocation, string mapKey) =>
+        string.IsNullOrEmpty(mapName)
+            ? MapConfig.ParseMultiMapLocation(questLocation).Any(map => MapConfig.AreMapNamesEqual(map, mapKey))
+            : MapConfig.AreMapNamesEqual(mapName, mapKey);
 
     public async Task LoadApiMarkersForMapAsync()
     {

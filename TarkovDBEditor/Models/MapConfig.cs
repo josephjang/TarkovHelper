@@ -84,6 +84,19 @@ public class MapConfig
     }
 
     /// <summary>
+    /// The map names of a <c>Quests.Location</c> value, which is one name or a comma-separated list.
+    /// </summary>
+    public static List<string> ParseMultiMapLocation(string? location)
+    {
+        if (string.IsNullOrWhiteSpace(location))
+            return new List<string>();
+
+        return location
+            .Split(new[] { ',', '/' }, StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
+            .ToList();
+    }
+
+    /// <summary>
     /// 맵 식별 키 (예: "Woods", "Customs")
     /// </summary>
     public string Key { get; set; } = string.Empty;
