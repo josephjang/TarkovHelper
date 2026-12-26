@@ -14,8 +14,8 @@ public sealed class DiffOptions
 
 /// <summary>
 /// Renders the review artefact for a regeneration: every added, removed and renamed quest,
-/// every field change, the prerequisite edges gained and lost, the loyalty gates, the objective
-/// lists whose shape changed, the items and their icons, and the NULL rates.
+/// every field change, the prerequisite edges gained and lost, the loyalty gates and sections, the
+/// objective lists whose shape changed, the items and their icons, and the NULL rates.
 /// <para>
 /// It exists because a 1.1 refresh changes essentially every quest row, which nobody can review
 /// in a database browser. The report is what gets read before a publish, and it is attached to
@@ -47,6 +47,7 @@ public static class DiffReport
         RenderQuestFieldChanges(report, join);
         RenderPrerequisites(report, previous, candidate);
         RenderTraderGates(report, previous, candidate);
+        RenderLoyaltySections(report, previous, candidate, join);
         RenderObjectiveShapeChanges(report, previous, candidate, join);
         RenderMapPositions(report, previous, candidate, join);
         RenderRequiredItems(report, previous, candidate, join);
@@ -328,6 +329,80 @@ public static class DiffReport
         }
 
         report.AppendLine();
+    }
+
+    /// <summary>
+    /// The section of every quest, with the counts above it. No rule can prove a section right,
+    /// because people fill in its source by hand, so a person reads the whole list.
+    /// </summary>
+    private static void RenderLoyaltySections(
+        StringBuilder report, DataSnapshot previous, DataSnapshot candidate, QuestJoin join)
+    {
+        report.AppendLine("## Loyalty sections");
+        report.AppendLine();
+
+        if (!previous.HasLoyaltySections && !candidate.HasLoyaltySections)
+        {
+            report.AppendLine("Neither database has the column `Quests.LoyaltySection`.");
+            report.AppendLine();
+            return;
+        }
+
+        // The published values sort into the order of the game's screen. No value comes last.
+        var sections = previous.Quests.Concat(candidate.Quests)
+            .Select(q => q.LoyaltySection)
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(s => string.IsNullOrEmpty(s))
+            .ThenBy(s => s, StringComparer.Ordinal)
+            .ToList();
+
+        report.AppendLine("| Section | Previous | Candidate |");
+        report.AppendLine("|---|---:|---:|");
+        foreach (var section in sections)
+            report.AppendLine($"| {Value(section)} | {Count(previous, section)} | {Count(candidate, section)} |");
+        report.AppendLine();
+
+        if (previous.HasLoyaltySections && candidate.HasLoyaltySections)
+        {
+            var changed = join.Pairs.Where(p => p.Previous.LoyaltySection != p.Candidate.LoyaltySection).ToList();
+            report.AppendLine($"Quests that changed section: {changed.Count}");
+            report.AppendLine();
+            if (changed.Count > 0)
+            {
+                report.AppendLine("| Quest | Trader | Previous | Candidate |");
+                report.AppendLine("|---|---|---|---|");
+                foreach (var pair in changed.OrderBy(p => p.Candidate.Name, StringComparer.Ordinal))
+                {
+                    report.AppendLine($"| {Cell(pair.Candidate.Name)} | {Value(pair.Candidate.Trader)} | "
+                        + $"{Value(pair.Previous.LoyaltySection)} | {Value(pair.Candidate.LoyaltySection)} |");
+                }
+
+                report.AppendLine();
+            }
+        }
+
+        if (!candidate.HasLoyaltySections)
+            return;
+
+        report.AppendLine($"<details><summary>The section of all {candidate.Quests.Count} quests</summary>");
+        report.AppendLine();
+        report.AppendLine("| Trader | Section | Quest |");
+        report.AppendLine("|---|---|---|");
+        foreach (var quest in candidate.Quests
+            .OrderBy(q => q.Trader, StringComparer.Ordinal)
+            .ThenBy(q => sections.IndexOf(q.LoyaltySection))
+            .ThenBy(q => q.Name, StringComparer.Ordinal))
+        {
+            report.AppendLine($"| {Value(quest.Trader)} | {Value(quest.LoyaltySection)} | {Cell(quest.Name)} |");
+        }
+
+        report.AppendLine();
+        report.AppendLine("</details>");
+        report.AppendLine();
+
+        static string Count(DataSnapshot snapshot, string? section) => snapshot.HasLoyaltySections
+            ? snapshot.Quests.Count(q => q.LoyaltySection == section).ToString()
+            : "-";
     }
 
     private static void RenderObjectiveShapeChanges(StringBuilder report, DataSnapshot previous, DataSnapshot candidate, QuestJoin join)

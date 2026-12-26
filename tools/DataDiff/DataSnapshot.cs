@@ -21,7 +21,8 @@ public sealed record QuestRow(
     string? ExcludedEdition,
     int? RequiredPrestigeLevel,
     int? RequiredDecodeCount,
-    string? NormalizedName);
+    string? NormalizedName,
+    string? LoyaltySection);
 
 public sealed record ItemRow(string Id, string? BsgId, string Name);
 
@@ -63,6 +64,11 @@ public sealed class DataSnapshot
     public required SortedDictionary<string, TableSchema> Schema { get; init; }
     public required SortedDictionary<string, int> RowCounts { get; init; }
     public required List<QuestRow> Quests { get; init; }
+
+    /// <summary>Whether the quests can carry a section at all, which an old database cannot.</summary>
+    public bool HasLoyaltySections =>
+        Schema.TryGetValue("Quests", out var quests) && quests.Columns.ContainsKey("LoyaltySection");
+
     public required List<ItemRow> Items { get; init; }
     public required List<RequirementEdge> Requirements { get; init; }
     public required List<TraderGate> TraderGates { get; init; }
@@ -147,7 +153,7 @@ public sealed class DataSnapshot
             Select(schema, "Quests",
                 "Id", "BsgId", "Name", "NameEN", "NameKO", "NameJA", "Trader", "Location", "MinLevel", "MinScavKarma",
                 "KappaRequired", "Faction", "RequiredEdition", "ExcludedEdition", "RequiredPrestigeLevel",
-                "RequiredDecodeCount", "NormalizedName"),
+                "RequiredDecodeCount", "NormalizedName", "LoyaltySection"),
             connection);
         using var reader = cmd.ExecuteReader();
         while (reader.Read())
@@ -169,7 +175,8 @@ public sealed class DataSnapshot
                 Str(reader, 13),
                 Int(reader, 14),
                 Int(reader, 15),
-                Str(reader, 16)));
+                Str(reader, 16),
+                Str(reader, 17)));
         }
 
         return rows;
