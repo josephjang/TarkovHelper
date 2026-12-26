@@ -294,6 +294,11 @@ objectives. The drawer names LL3, and one click adds it to the selection.
 - R2 makes ten Fence quests main, because five Fence quests carry LL1 on the
   wiki. Nobody has compared that with the game's Fence screen. Compare them
   before the data ships, and adjust R2 if the game shows something else.
+- The fresh-profile counts in Problem come from a script, not from the app.
+  `2026-09-22-remove-quest-recommendations.md` counts 224 Active quests for a
+  fresh profile at level 15, and the script counts about 206. The cause of
+  the difference is not known. Measure the counts with the app during the
+  work, and correct the tables and the figures if they differ.
 - The Active count on a header takes over the gap in the unlock judgment that
   Non-Goals names. The grouping makes the gap easier to see: an LL4 header can
   show Active quests for a level 15 player. Accepted: the view shows what
