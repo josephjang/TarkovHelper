@@ -427,41 +427,37 @@ public static class DiffReport
         var after = candidate.Objectives.ToLookup(o => o.QuestId, StringComparer.Ordinal);
         var changes = new List<PositionChange>();
 
+        // How two objectives with the same points are matched, the surest rule first.
+        var samePoints = new Func<ObjectiveRow, ObjectiveRow, bool>[]
+        {
+            (from, to) => from.SortOrder == to.SortOrder && from.Description == to.Description,
+            (from, to) => from.Description == to.Description,
+            (from, to) => from.SortOrder == to.SortOrder,
+            (_, _) => true,
+        };
+
         foreach (var pair in join.Pairs.OrderBy(p => p.Candidate.Name, StringComparer.Ordinal))
         {
-            var positions = Positions(before, pair.Previous);
+            var gone = Positions(before, pair.Previous);
             var unclaimed = Positions(after, pair.Candidate);
-            var moved = new List<ObjectiveRow>();
+            var followed = new List<PositionChange>();
 
-            // The unmoved ones first: two objectives of one quest can hold the same points.
-            foreach (var objective in positions)
+            // Objectives of one quest can hold the same points, so the points alone do not say
+            // which one is which. Each rule sees every position before the next, weaker one does.
+            foreach (var isSame in samePoints)
             {
-                var stayed = unclaimed.FirstOrDefault(o =>
-                    o.SortOrder == objective.SortOrder && o.Position == objective.Position);
-                if (stayed == null)
+                foreach (var objective in gone.ToList())
                 {
-                    moved.Add(objective);
-                    continue;
+                    var target = unclaimed.FirstOrDefault(o =>
+                        o.Position == objective.Position && isSame(objective, o));
+                    if (target == null)
+                        continue;
+
+                    gone.Remove(objective);
+                    unclaimed.Remove(target);
+                    followed.Add(new PositionChange(
+                        KindOf(objective, target), pair.Candidate.Name, objective, target));
                 }
-
-                unclaimed.Remove(stayed);
-                changes.Add(new PositionChange(
-                    KindOf(objective, stayed), pair.Candidate.Name, objective, stayed));
-            }
-
-            var gone = new List<ObjectiveRow>();
-            foreach (var objective in moved)
-            {
-                var target = unclaimed.FirstOrDefault(o => o.Position == objective.Position);
-                if (target == null)
-                {
-                    gone.Add(objective);
-                    continue;
-                }
-
-                unclaimed.Remove(target);
-                changes.Add(new PositionChange(
-                    KindOf(objective, target), pair.Candidate.Name, objective, target));
             }
 
             // Then the objective itself, by its text and next by its place: a corrected position
@@ -473,11 +469,12 @@ public static class DiffReport
                         && gone.All(g => g.Description != o.Description));
                 if (target != null)
                     unclaimed.Remove(target);
-                changes.Add(new PositionChange(
+                followed.Add(new PositionChange(
                     target == null ? PositionChangeKind.Lost : PositionChangeKind.NewPoint,
                     pair.Candidate.Name, objective, target));
             }
 
+            changes.AddRange(followed.OrderBy(c => c.Previous!.SortOrder));
             changes.AddRange(unclaimed.Select(o =>
                 new PositionChange(PositionChangeKind.Added, pair.Candidate.Name, null, o)));
         }
