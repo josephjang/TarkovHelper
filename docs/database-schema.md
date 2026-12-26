@@ -124,6 +124,9 @@ CREATE TABLE Quests (
     -- 진행 상황이 기록되는 키
     NormalizedName TEXT,
 
+    -- 게임의 임무 화면에서 퀘스트가 놓이는 섹션
+    LoyaltySection TEXT,           -- "LL1", "LL2", "LL3", "LL4", "Main", 또는 NULL
+
     -- 승인 상태
     IsApproved INTEGER NOT NULL DEFAULT 0,
     ApprovedAt TEXT,
@@ -150,6 +153,16 @@ LOWER(REPLACE(REPLACE(REPLACE(Name, ' ', '-'), '''', ''), '.', ''))
 따라서 tarkov.dev 스타일(`sew-it-good-part-4`)로 저장하면 퀘스트 228개의 진행 상황이
 조용히 사라집니다. 이름이 바뀐 퀘스트는 **원래 제목**에서 나온 값을 그대로 유지하므로,
 `NormalizedName`이 현재 `Name`과 일치하지 않을 수 있습니다(그것이 의도입니다).
+
+`LoyaltySection`은 게임 1.1의 임무 화면이 퀘스트를 나누는 섹션입니다. `LL1`부터 `LL4`까지는
+트레이더 충성도 레벨 1부터 4까지를 뜻하고, `Main`은 주요 임무를 뜻합니다. 편집기는 위키 퀘스트
+페이지의 `LL requirement` 필드에서 이 값을 읽습니다. 필드가 비어 있는 퀘스트는 JSON API가 그
+퀘스트를 제공하고 같은 트레이더의 다른 퀘스트에 레벨이 있을 때만 `Main`이 됩니다. 필드가 없는
+페이지를 포함해 나머지 퀘스트의 값은 NULL입니다.
+
+이 값은 퀘스트 목록과 지도에 표시하는 분류이며, 퀘스트의 상태를 정하는 조건이 아닙니다. 충성도
+조건은 `QuestTraderRequirements`에 있습니다. 앱은 컬럼 존재 여부를 확인하고 읽으며, 모르는 값을
+NULL과 똑같이 취급합니다(`QuestDbService`, `LoyaltySections.Parse`).
 
 ### QuestRequirements
 

@@ -1,5 +1,13 @@
 # Quest List — Progression (Unlock) Sort Order PRD
 
+> Superseded in part by `2026-12-26-quest-loyalty-sections.requirements.md`: the
+> quest list now shows a header for each loyalty section, and grouping by section
+> is the default. This reverses the part about headers in Goal 2, in the Non-Goal
+> "Trader grouping or group headers" and in the decision "Flat list, not
+> trader-grouped". The list is still not grouped by trader. With grouping on, R1
+> (prerequisite order) holds inside a section only. With grouping off, every
+> decision here still applies.
+
 ## Overview
 
 - **Status**: Shipped — PR #5 merged 2026-07-01

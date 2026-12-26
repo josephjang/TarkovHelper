@@ -21,7 +21,9 @@ refreshes both.
 
 ## Context
 
-Verified at 5e12a91, the commit on `main` that this change starts from.
+Verified at 050a300, the commit on `main` that this change starts from. It
+publishes the quest refresh as db_version 1.3.0. "Today" in this document means
+that commit.
 
 **Data build.** `WikiQuestService` keeps the full text of each wiki page
 (`CachedQuestInfo.PageContent`) and has one `Extract...` method per field. Those
@@ -31,7 +33,8 @@ quests from the caches without network access. `UpsertQuestsAsync` deletes the
 quests that are not in the new set and updates every column of the others.
 `TarkovDevJsonClient` does not read a task's `otherRequirements` today. When
 upstream answers 304 (not modified), it keeps the cached file, so a cache written
-before this change has no such field.
+before this change has no such field. Each cache file carries a format number
+(`shape`). The client fetches a file with another number in full.
 
 **Quest list.** `QuestListPage.ApplyFilters` builds a `List<QuestViewModel>`,
 sorts it by `_unlockRank` and assigns it to `LstQuests.ItemsSource`. The assigned
@@ -70,9 +73,9 @@ text, for example `5`, counts as missing and appears in the refresh log.
 **Check (R4).** `TarkovDevJsonClient` reads the `globalVariable` entries of
 `otherRequirements`. The build groups the quests by variable id. It reports each
 group that holds more than one trader or section, with the quests that differ from
-the majority, and the number of quests that it compared. The task cache carries a
-format number. A cache with an older number is fetched without the conditional
-header, so a 304 answer cannot keep a file that lacks the field.
+the majority, and the number of quests that it compared (TD4). This change raises
+the format number of the task cache, so a 304 answer cannot keep a file that
+lacks the field.
 
 **Producing the data (R3).** This change starts from the database that the quest
 refresh published. The build runs from the wiki cache of that refresh, so the
@@ -125,15 +128,24 @@ finishes first.
 ### Files touched
 
 - `TarkovDBEditor/Services/`: `WikiQuestService`, `RefreshDataService`,
-  `TarkovDevJsonClient`, `TarkovDevDataService`
-- `tools/DataDiff/`: `DataSnapshot`, `DiffReport`
-- `TarkovHelper/Models/TarkovTask`, `TarkovHelper/Services/QuestDbService`
+  `TarkovDevJsonClient`, `TarkovDevDataService`, and the new
+  `QuestLoyaltySections` (the rule of R2 and the check of R4)
+- `tools/DataDiff/`: `DataSnapshot`, `DiffReport`, `RefreshLog`, `Program`
+- `TarkovHelper/Models/`: `TarkovTask`, `Map/QuestObjectiveLocation`, and the new
+  `LoyaltySection`
+- `TarkovHelper/Services/`: `QuestDbService`, `LocalizationService.Quest`,
+  `LocalizationService.Map`
 - `TarkovHelper/Services/Settings/`: `QuestListSettings`, `MapSettings`
-- `TarkovHelper/Services/`: `LocalizationService.Quest`, `LocalizationService.Map`
-- `TarkovHelper/Pages/`: `QuestListPage`, `QuestListFilter`, a new row builder
-- `TarkovHelper/Pages/Map/`: `MapPage`, `MapQuestMarkerManager`
+- `TarkovHelper/Services/Map/`: `QuestObjectiveService`, and the new
+  `MapObjectives` (which objectives count, and the order of the drawer)
+- `TarkovHelper/Pages/`: `QuestListPage`, the new row builder `QuestListRows`, and
+  the new `QuestRowStyleSelector`
+- `TarkovHelper/Pages/Components/`: the new `SectionHeaderButton` and
+  `FillFirstWrapPanel`
+- `TarkovHelper/Pages/Map/`: `MapPage`, `MapQuestMarkerManager`, and the new
+  `MapSectionFilter` (the state of the chips and the hint)
 - `TarkovHelper.Tests/`: the tests in Test Strategy, `E2ETestHarness`,
-  `DataFormatBaseline.v1.json`
+  `E2EQuestData`, `DataFormatBaseline.v1.json`
 - `data/v1/`, `docs/database-schema.md`, `docs/database-update-mechanism.md`
 - `feature-quest-unlock-sort.md` and `feature-quest-unlock-sort.ko.md`
 
@@ -142,7 +154,7 @@ finishes first.
 - **D6: The wiki is the source of the section, and the JSON API is the
   check.** Deriving the section from the API's `globalVariable` requirements
   alone was rejected. Only quests that need a count of completed tasks carry
-  that requirement: 167 of the 302 tasks with a wiki level have one. The
+  that requirement: 167 of the 298 quests with a wiki level have one. The
   first quests of a group carry none, so the API cannot place every quest.
   The wiki names the section on each quest page, but people fill it in by
   hand, which is why R4 exists. The check is useful today. Of the 27
@@ -167,6 +179,36 @@ finishes first.
 - **TD3: The section filter runs before the markers and the drawer read the
   objectives.** Adding the section to `ApplyDrawerFilters` was considered. It would
   leave the markers unfiltered, or need the same rule in a second place.
+
+- **TD4: A quest counts as compared only when its group can show a
+  disagreement.** Counting every quest with a variable was considered. A build
+  that reads the wrong id for the variables would then still report many compared
+  quests, each alone in its group, and R4 would pass without a comparison. The
+  same holds for a wiki field that disappears, because every group would then
+  agree on "no section". So a group counts when it holds two or more quests and at
+  least one of them has a section.
+
+- **TD5: The rows of the list take the width of the list, not the width of their
+  content.** The rows had no limit before, so a long name in a narrow window
+  pushed the status badge out of view. That defect is older than this change. A
+  header row made it worse, because its counts stand at the right end. On a
+  narrow list the counts of a header move to a second line.
+
+- **TD6: The filter bar gives the search box the width that the other controls
+  leave, and wraps them on a narrow window.** A wrapping panel alone would give
+  the search box a fixed width at every window size.
+
+- **TD7: A check mark in the drawer refreshes the map once.** Before, the click
+  refreshed the markers through the progress event and then a second time by
+  itself. The progress event now refreshes the drawer too, so the second refresh
+  is gone. A refresh that follows a click still scrolls to the selected objective.
+
+- **TD8: Progress events refresh at once, and only profile and data events go
+  through the `RefreshCoalescer`.** Combining the progress events too was
+  considered, because a burst of log events could rebuild the drawer many times.
+  A log sync writes the quests of a profile in one batch and raises one event, so
+  it causes one refresh, however many quests it holds. Verification has the time
+  of one refresh.
 
 ## Test Strategy
 
@@ -202,14 +244,60 @@ Unit and database tests run with `dotnet test TarkovHelper.Tests`. End-to-end
   chip. A second one switches the markers off, changes the map and switches them
   on. A third one raises the player level with the Map tab open. A unit test
   covers a data update that adds the column.
-- Speed: with all 488 quests and grouping on, the time of `ApplyFilters` is
+- Speed: with all 465 quests and grouping on, the time of `ApplyFilters` is
   measured against grouping off. Scrolling is checked by hand.
 
-The existing E2E tests seed grouping off, except those that test this change.
+The existing E2E tests that find a quest by its position in the list seed grouping
+off. A header row would stand before it.
 
 ## Verification
 
-No check has run. Nothing is implemented.
+The checks ran on 2026-12-27 on the finished code with db_version 1.3.1. Only
+documents changed after them.
+
+**Checked**
+
+- **Build and tests.** `dotnet build TarkovHelper.sln` gives no warning. All 2238
+  tests outside the E2E category pass, and 140 of them are new.
+- **E2E.** One run of the whole category passes: 56 passed, none failed, 7 of them
+  new. The run skips the two tests of `LegacySmokeE2ETests`, which need a released
+  build. R3 below has their result.
+- **The tests themselves.** The code was broken on purpose in 108 ways, one at a
+  time. A test failed each time. The new tests of the published
+  data fail on db_version 1.3.0.
+- **R1, R2.** The published database has 75 quests in LL1, 93 in LL2, 81 in LL3,
+  49 in LL4, 113 main and 54 without a section. The 54 are the quests of Ref (20),
+  BTR Driver (17) and Lightkeeper (14), and three pages without the field: The
+  Tarkov Butcher, Ease the Move and Scope the Clearing.
+- **R3.** `DataFormatDriftTests` passes. The `tools/DataDiff` report against
+  db_version 1.3.0 lists the section of every quest. It shows no added, removed or
+  renamed quest, no changed field and no changed map position. A comparison of
+  all rows finds other differences only in the update times and in the column
+  list of `_schema_meta`. `LegacySmokeE2ETests` passes with the releases v2026.8.0
+  and v2026.9.0 on the new database.
+- **R4.** The build compared 167 quests in 26 groups. One more quest carries a
+  variable that no other quest shares. One group disagrees: The Tarkov Butcher has
+  no section, and the other quests of its group are in LL2 of Therapist.
+- **The app on screen.** The grouped list was viewed in English and Korean, with a
+  collapsed section and at window width 600. The drawer was viewed without a
+  chip, with one and two chips, and with the hint of R16 in the three languages.
+- **Speed.** The times are from a Debug build. `ApplyFilters` over all 465 quests
+  takes about 9 ms with grouping on and about 6 ms with grouping off. With the
+  layout of the new rows, the times are about 25 ms and 12 ms. One refresh of the
+  markers and the drawer takes about 7 ms on Streets of Tarkov with its 37
+  objectives, and 22 to 65 ms with layout. A profile switch causes two
+  refreshes.
+
+**Not checked**
+
+- Nobody has compared the English and Japanese headers (R19) or the Fence
+  quests (R2) with the game. The product requirements list both as risks. The
+  first belongs before the release, the second before the data ships.
+- Nobody has scrolled the grouped list by hand. A test scrolls the map drawer only.
+- R12 from the Items tab and the Collector tab has no test with a collapsed
+  section. Both tabs use the navigation code of the tested prerequisite link.
+- No log sync of many quests ran with the Map tab open. The number of refreshes
+  in TD8 comes from the code.
 
 ## Risks & Migration
 
@@ -223,5 +311,5 @@ No check has run. Nothing is implemented.
 - The rows of the list are rebuilt on each filter change, as today. Header rows add
   at most six.
 - The drawer now refreshes on every progress change, which is more often than today.
-  A burst of log events can rebuild it several times. Measure it during a log sync
-  of many quests, and combine the refreshes if it is slow.
+  Accepted: one refresh is short, and a log sync causes one for the profile on
+  screen (TD8). Live log events that arrive one by one cause one refresh each.
