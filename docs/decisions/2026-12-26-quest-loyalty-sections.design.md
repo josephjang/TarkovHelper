@@ -75,10 +75,14 @@ header, so a 304 answer cannot keep a file that lacks the field.
 
 **Producing the data (R3).** This change starts from the database that the quest
 refresh published. The build runs from the wiki cache of that refresh, so the
-wiki part of the data does not move. The task cache is fetched again for the
-check, and any upstream change since the refresh appears in the `tools/DataDiff`
-report. The tool gains a table of the sections: counts, and the value of each
-quest.
+wiki part of the data does not move. The editor keeps that cache in
+`wiki_data/cache/` next to its executable, which git ignores, so the refresh saves
+a copy outside the build output. The command is "Refresh Data (from Cache)". "Fetch
+Wiki Data" would read the wiki again. The task cache is fetched again for the
+check, and it also decides which quests exist. The publish stops when the
+`tools/DataDiff` report shows an added, removed or renamed quest. The refresh is
+then repeated as its own change. The tool gains a table of the sections: counts,
+and the value of each quest.
 
 **List (R6 to R12).** A pure function takes the filtered quests, the ranks, the
 status chip counts per section and the collapsed set. It returns the rows: a
