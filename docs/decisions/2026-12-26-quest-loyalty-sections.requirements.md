@@ -231,8 +231,10 @@ objectives. The drawer names LL3, and one click adds it to the selection.
 
 - R21: The chips, the hint of R16, the drawer list and the markers change
   together. They follow a change of quest or objective progress, of the selected
-  map, of the selection and of the database. The counts stay correct while the
-  quest markers are switched off.
+  map, of the selection, of the database, and of the profile values that decide
+  a quest's status, such as level and trader loyalty. The counts stay correct
+  while the quest markers are switched off, and switching them on draws the
+  markers of the current map.
 - R22: The progress count and the bar at the top of the drawer cover the map
   objectives of the selected sections, or all map objectives when no chip is
   selected.
