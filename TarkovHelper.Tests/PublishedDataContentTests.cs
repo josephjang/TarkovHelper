@@ -495,25 +495,33 @@ public sealed class PublishedDataContentTests
               AND (IconUrl IS NULL OR IconUrl NOT LIKE 'https://assets.tarkov.dev/%')"));
     }
 
-    [Theory]
-    [InlineData("Items")]
-    [InlineData("Quests")]
-    [InlineData("QuestObjectives")]
-    [InlineData("QuestRequiredItems")]
-    [InlineData("QuestRequirements")]
-    [InlineData("QuestTraderRequirements")]
-    [InlineData("OptionalQuests")]
-    [InlineData("Traders")]
-    [InlineData("HideoutStations")]
-    [InlineData("HideoutLevels")]
-    public void No_column_the_refresh_writes_names_a_path_of_the_build_machine(string table)
+    [Fact]
+    public void Only_the_editors_own_screenshot_folder_names_a_path_of_the_build_machine()
     {
-        // The 1.1 publish named one in Items.IconUrl of the two dogtag items.
-        var rows = Query($"SELECT * FROM {table}");
+        // The 1.1 publish named one in Items.IconUrl of the two dogtag items. The tables come from
+        // the file itself, so a table that a later publish adds is read without a change here.
+        var rowsByTable = Query(
+                "SELECT name FROM sqlite_master WHERE type = 'table' AND name NOT LIKE 'sqlite_%' ORDER BY name")
+            .ToDictionary(r => r[0], r => Query($"SELECT * FROM \"{r[0]}\""), StringComparer.Ordinal);
 
-        Assert.NotEmpty(rows);
-        Assert.DoesNotContain(rows, row => row.Any(value =>
-            System.Text.RegularExpressions.Regex.IsMatch(value, @"(^|[^A-Za-z])[A-Za-z]:\\|^file:|/(home|Users)/")));
+        // What the refresh writes, so that a listing that broke cannot make the check below vacuous.
+        string[] written =
+        [
+            "Items", "Quests", "QuestObjectives", "QuestRequiredItems", "QuestRequirements",
+            "QuestTraderRequirements", "OptionalQuests", "Traders", "HideoutStations", "HideoutLevels",
+            "HideoutItemRequirements", "HideoutStationRequirements", "HideoutTraderRequirements",
+            "HideoutSkillRequirements",
+        ];
+        Assert.All(written, table =>
+            Assert.True(rowsByTable.TryGetValue(table, out var rows) && rows.Count > 0, $"{table} has no rows"));
+
+        var paths = rowsByTable
+            .SelectMany(t => t.Value.Where(row => !IsEditorScreenshotFolder(t.Key, row))
+                .SelectMany(row => row.Where(NamesALocalPath).Select(value => $"{t.Key}: {value}")))
+            .ToList();
+
+        Assert.True(paths.Count == 0,
+            $"{paths.Count} values name a path of the build machine:\n  {string.Join("\n  ", paths.Take(10))}");
     }
 
     [Fact]
@@ -549,6 +557,17 @@ public sealed class PublishedDataContentTests
     private static IEnumerable<string> ItemIds() => Query("SELECT Id FROM Items").Select(r => r[0]);
 
     private static bool IsHangul(char c) => c >= '가' && c <= '힣';
+
+    private static bool NamesALocalPath(string value) =>
+        System.Text.RegularExpressions.Regex.IsMatch(value, @"(^|[^A-Za-z])[A-Za-z]:\\|^file:|/(home|Users)/");
+
+    /// <summary>
+    /// The one row that is known to name a local folder. The editor keeps its screenshot folder in
+    /// the database it edits, so the published file carries that setting. No refresh writes it and
+    /// the app does not read it.
+    /// </summary>
+    private static bool IsEditorScreenshotFolder(string table, string[] row) =>
+        table == "AppSettings" && row[0] == AppSettingsService.ScreenshotWatcherPath;
 
     private static int Count(string sql) =>
         int.Parse(Scalar(sql), CultureInfo.InvariantCulture);
