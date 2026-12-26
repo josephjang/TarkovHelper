@@ -197,9 +197,11 @@ that has a position on the selected map, by the rule that today's markers use.
   have work on the map without a known position.
 - R17: The drawer list shows the section of each quest. It orders quests by
   section before its existing order.
-- R18: The section selection combines with the drawer's status filter, its
-  type filter and its hidden quests. A quest shows only when it passes all of
-  them.
+- R18: In the drawer list, the section selection combines with the status
+  filter, the type filter and the "This Map" checkbox. An objective shows only
+  when it passes all of them. The markers combine the section selection with the
+  setting that hides completed objectives, and with nothing else. The drawer's
+  other filters do not affect the markers, as today.
 
 <img src="images/2026-12-26-quest-loyalty-sections-map.png" width="780"
      alt="Mockup of the map with the section chips in the quest drawer">
