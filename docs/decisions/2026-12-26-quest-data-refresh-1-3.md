@@ -192,7 +192,8 @@ guard reports.
 - R14: A map position (`QuestObjectives.LocationPoints` and `OptionalPoints`)
   follows the text of its objective inside the quest (D8). The PR lists every
   position that moved, stayed on a new text or was dropped, with a verdict for
-  each. A person makes the verdict before the publish.
+  each. A person checks a part of the verdicts on a drawn map before the
+  publish (D14).
 - R15: `Quests.Location` holds every map that the location line of the wiki
   page links. It holds `Any` when the line is empty, as it does today. The PR
   lists every quest whose location changed.
@@ -367,6 +368,13 @@ guard reports.
   whose right place is known. To leave them would keep markers that send the
   player to a wrong place. The zones are not a new source of the pipeline: this
   is one correction by hand, and a later refresh carries the positions by D8.
+- **D14: A person checks a part of the verdicts, not all of them.** R14 first
+  asked a person for the verdict on every changed position. The build changed
+  172 positions. Each verdict comes from a comparison with the zone in the game
+  data or, without a zone, from the text of the objective. The maintainer then
+  looked at 27 of the 172 on a drawn map. All 27 were right, and the maintainer
+  accepted the other 145 without a look. To look at all 172 was rejected: a
+  wrong position moves one marker, and a data publish alone can correct it.
 
 ## Risks
 
