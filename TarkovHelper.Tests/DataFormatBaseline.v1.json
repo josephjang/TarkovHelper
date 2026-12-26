@@ -251,6 +251,7 @@
       "IsApproved": "INTEGER",
       "KappaRequired": "INTEGER",
       "Location": "TEXT",
+      "LoyaltySection": "TEXT",
       "MinLevel": "INTEGER",
       "MinLevelApproved": "INTEGER",
       "MinLevelApprovedAt": "TEXT",
