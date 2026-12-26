@@ -302,10 +302,17 @@ guard reports.
   would copy the steps that the menu handlers hold today. Revisit when a refresh
   runs on a schedule.
 - **D10: An empty location line on the wiki means Any.** The wiki emptied the
-  line of Our Own Land and of Stick to It, which name Lighthouse in the
-  published data. A fallback to the map in the JSON API was rejected. It would
-  repair one of the two quests, and it would add a second source for one field.
-  The map filter hides quests with the location Any, and issue 59 of this
+  line of five quests that stay. The published data names these maps for them:
+  - Our Own Land: Lighthouse
+  - Stick to It: Lighthouse and Icebreaker
+  - The Huntsman Path - Liberation: The Lab and Reserve
+  - The Huntsman Path - Outcasts: Lighthouse and Icebreaker
+  - The Survivalist Path - Unprotected but Dangerous: Woods
+
+  A fallback to the map in the JSON API was rejected. The JSON API names a map
+  for two of the five quests, Our Own Land and The Huntsman Path - Outcasts. The
+  fallback would repair only those two, and it would add a second source for one
+  field. The map filter hides quests with the location Any, and issue 59 of this
   repository covers that defect.
 - **D11: Item categories are published as the wiki names them.** The wiki
   renamed Ammo boxes to Ammo packs, moved 33 items from Valuables to Tarko
