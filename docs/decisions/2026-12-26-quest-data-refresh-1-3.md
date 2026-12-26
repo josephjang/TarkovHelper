@@ -231,6 +231,11 @@ guard reports.
   the same wiki page gets the same row key, and its recorded progress shows
   again. The two quests with a renamed page would return under a new key,
   without their progress.
+
+  Three Make Amends quests were the only quests with a decode count, so the DSP
+  selector in the profile drawer now changes nothing. The app hides the selector
+  while no loaded quest has a decode count. It shows the selector again when a
+  publish brings such a quest back. The stored value stays.
 - **D4: The version token is `1.3.0`.** `1.2.0`, the next number, was rejected.
   The token `1.1.0` names the game patch that its data describes, and a reader
   expects the same of the next token. `DatabaseUpdateService` compares tokens
