@@ -625,6 +625,14 @@ namespace TarkovDBEditor.Services
             logBuilder.AppendLine($"Pages claimed by several game records: {resolution.Collisions.Count}");
             logBuilder.AppendLine($"Previous rows no imported quest kept: {resolution.UncarriedPreviousRows.Count}");
             logBuilder.AppendLine($"Game prerequisites with no row to point at: {result.StrandedPrerequisites.Count}");
+            logBuilder.AppendLine($"Loyalty sections: {DescribeLoyaltySections(result.Quests)}");
+
+            foreach (var field in result.UnexpectedLoyaltyFields)
+            {
+                logBuilder.AppendLine(
+                    $"  [LL REQUIREMENT] '{field.Quest}' holds '{field.Text}', which is not a loyalty level. "
+                    + "The quest is read as a page without the field.");
+            }
 
             foreach (var reuse in resolution.TitleReuses)
                 logBuilder.AppendLine($"  [TITLE REUSE] '{reuse.PreviousName}' -> '{reuse.Title}' (task {reuse.BsgId})");
@@ -662,6 +670,13 @@ namespace TarkovDBEditor.Services
                     + $"which no row can name: {prerequisite.Reason}.");
             }
         }
+
+        /// <summary>How many quests each section holds, in a form for the run log.</summary>
+        private static string DescribeLoyaltySections(IEnumerable<DbQuest> quests) =>
+            string.Join(", ", quests
+                .GroupBy(q => q.LoyaltySection ?? "no section")
+                .OrderBy(g => g.Key, StringComparer.Ordinal)
+                .Select(g => $"{g.Key} {g.Count()}"));
 
         /// <summary>
         /// The refusals a refresh makes before it writes anything, with the thresholds they
@@ -1398,12 +1413,25 @@ namespace TarkovDBEditor.Services
             var itemLookup = new ItemLookup(items);
             var questIdByTitle = resolution.Quests.ToDictionary(q => q.Title, q => q.Id, StringComparer.Ordinal);
 
+            var sectionSources = new List<QuestLoyaltySections.Source>();
             foreach (var quest in resolution.Quests)
             {
                 cachedQuests.TryGetValue(quest.Title, out var cached);
-                result.Quests.Add(BuildQuestRow(quest, cached, traderNamesById));
+                var row = BuildQuestRow(quest, cached, traderNamesById);
+                result.Quests.Add(row);
                 result.TraderRequirements.AddRange(BuildTraderRequirements(quest, traderNamesById));
+
+                var loyalty = WikiQuestService.ExtractLoyaltyRequirement(cached?.PageContent ?? "");
+                sectionSources.Add(new QuestLoyaltySections.Source(row, loyalty, quest.Task != null));
+                if (loyalty.UnexpectedText != null)
+                {
+                    result.UnexpectedLoyaltyFields.Add(
+                        new UnexpectedLoyaltyField { Quest = quest.Title, Text = loyalty.UnexpectedText });
+                }
             }
+
+            // A second pass, because the section of a main task depends on the trader's other quests.
+            QuestLoyaltySections.Assign(sectionSources);
 
             // A loyalty row's key is the (quest, trader) pair, so a record naming one trader
             // twice would insert the same key twice and abort the regeneration on the primary
@@ -2589,6 +2617,7 @@ namespace TarkovDBEditor.Services
                 // against them. A count alone cannot be acted on; the names can.
                 uncarriedPreviousRows = resolution.UncarriedPreviousRows.Select(r => new { r.Id, r.Name, r.BsgId }),
                 strandedPrerequisites = result.StrandedPrerequisites,
+                unexpectedLoyaltyFields = result.UnexpectedLoyaltyFields,
             };
 
             var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions
@@ -3373,8 +3402,9 @@ namespace TarkovDBEditor.Services
                 new() { Name = "RequiredDecodeCount", DisplayName = "Decode Count", Type = ColumnType.Integer, SortOrder = 15 },
                 new() { Name = "RequiredPrestigeLevel", DisplayName = "Prestige Level", Type = ColumnType.Integer, SortOrder = 16 },
                 new() { Name = "NormalizedName", DisplayName = "Normalized Name", Type = ColumnType.Text, SortOrder = 17 },
-                new() { Name = "IsApproved", DisplayName = "Approved", Type = ColumnType.Boolean, SortOrder = 18 },
-                new() { Name = "UpdatedAt", DisplayName = "Updated At", Type = ColumnType.DateTime, SortOrder = 19 }
+                new() { Name = "LoyaltySection", DisplayName = "Loyalty Section", Type = ColumnType.Text, SortOrder = 18 },
+                new() { Name = "IsApproved", DisplayName = "Approved", Type = ColumnType.Boolean, SortOrder = 19 },
+                new() { Name = "UpdatedAt", DisplayName = "Updated At", Type = ColumnType.DateTime, SortOrder = 20 }
             };
 
             var schemaJson = JsonSerializer.Serialize(columns);
@@ -3493,6 +3523,7 @@ namespace TarkovDBEditor.Services
                     RequiredPrestigeLevelApproved INTEGER NOT NULL DEFAULT 0,
                     RequiredPrestigeLevelApprovedAt TEXT,
                     NormalizedName TEXT,
+                    LoyaltySection TEXT,
                     IsApproved INTEGER NOT NULL DEFAULT 0,
                     ApprovedAt TEXT,
                     UpdatedAt TEXT
@@ -3516,6 +3547,13 @@ namespace TarkovDBEditor.Services
             {
                 using var alterCmd = new SqliteCommand(
                     "ALTER TABLE Quests ADD COLUMN NormalizedName TEXT", connection, transaction);
+                await alterCmd.ExecuteNonQueryAsync();
+            }
+
+            if (!existingColumns.Contains("LoyaltySection"))
+            {
+                using var alterCmd = new SqliteCommand(
+                    "ALTER TABLE Quests ADD COLUMN LoyaltySection TEXT", connection, transaction);
                 await alterCmd.ExecuteNonQueryAsync();
             }
 
@@ -4761,8 +4799,8 @@ namespace TarkovDBEditor.Services
                 if (!exists)
                 {
                     var insertSql = @"
-                        INSERT INTO Quests (Id, BsgId, Name, NameEN, NameKO, NameJA, WikiPageLink, Trader, Location, MinLevel, MinScavKarma, KappaRequired, Faction, RequiredEdition, ExcludedEdition, RequiredDecodeCount, RequiredPrestigeLevel, NormalizedName, UpdatedAt)
-                        VALUES (@Id, @BsgId, @Name, @NameEN, @NameKO, @NameJA, @WikiPageLink, @Trader, @Location, @MinLevel, @MinScavKarma, @KappaRequired, @Faction, @RequiredEdition, @ExcludedEdition, @RequiredDecodeCount, @RequiredPrestigeLevel, @NormalizedName, @UpdatedAt)";
+                        INSERT INTO Quests (Id, BsgId, Name, NameEN, NameKO, NameJA, WikiPageLink, Trader, Location, MinLevel, MinScavKarma, KappaRequired, Faction, RequiredEdition, ExcludedEdition, RequiredDecodeCount, RequiredPrestigeLevel, NormalizedName, LoyaltySection, UpdatedAt)
+                        VALUES (@Id, @BsgId, @Name, @NameEN, @NameKO, @NameJA, @WikiPageLink, @Trader, @Location, @MinLevel, @MinScavKarma, @KappaRequired, @Faction, @RequiredEdition, @ExcludedEdition, @RequiredDecodeCount, @RequiredPrestigeLevel, @NormalizedName, @LoyaltySection, @UpdatedAt)";
 
                     using var insertCmd = new SqliteCommand(insertSql, connection, transaction);
                     AddQuestParameters(insertCmd, quest, now);
@@ -4776,7 +4814,7 @@ namespace TarkovDBEditor.Services
                     var updateSql = @"
                         UPDATE Quests SET
                             BsgId = @BsgId, Name = @Name, NameEN = @NameEN, NameKO = @NameKO, NameJA = @NameJA,
-                            WikiPageLink = @WikiPageLink, Trader = @Trader, Location = @Location, MinLevel = @MinLevel, MinScavKarma = @MinScavKarma, KappaRequired = @KappaRequired, Faction = @Faction, RequiredEdition = @RequiredEdition, ExcludedEdition = @ExcludedEdition, RequiredDecodeCount = @RequiredDecodeCount, RequiredPrestigeLevel = @RequiredPrestigeLevel, NormalizedName = @NormalizedName, UpdatedAt = @UpdatedAt
+                            WikiPageLink = @WikiPageLink, Trader = @Trader, Location = @Location, MinLevel = @MinLevel, MinScavKarma = @MinScavKarma, KappaRequired = @KappaRequired, Faction = @Faction, RequiredEdition = @RequiredEdition, ExcludedEdition = @ExcludedEdition, RequiredDecodeCount = @RequiredDecodeCount, RequiredPrestigeLevel = @RequiredPrestigeLevel, NormalizedName = @NormalizedName, LoyaltySection = @LoyaltySection, UpdatedAt = @UpdatedAt
                         WHERE Id = @Id";
 
                     using var updateCmd = new SqliteCommand(updateSql, connection, transaction);
@@ -4809,6 +4847,7 @@ namespace TarkovDBEditor.Services
             cmd.Parameters.AddWithValue("@RequiredDecodeCount", (object?)quest.RequiredDecodeCount ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@RequiredPrestigeLevel", (object?)quest.RequiredPrestigeLevel ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@NormalizedName", quest.NormalizedName);
+            cmd.Parameters.AddWithValue("@LoyaltySection", (object?)quest.LoyaltySection ?? DBNull.Value);
             cmd.Parameters.AddWithValue("@UpdatedAt", now);
         }
         /// <summary>
@@ -5191,6 +5230,9 @@ namespace TarkovDBEditor.Services
         /// these are named rather than counted against a threshold.
         /// </summary>
         public List<StrandedPrerequisite> StrandedPrerequisites { get; set; } = new();
+
+        /// <summary>The pages whose <c>LL requirement</c> field a person has to look at.</summary>
+        public List<UnexpectedLoyaltyField> UnexpectedLoyaltyFields { get; set; } = new();
     }
 
     /// <summary>
@@ -5271,6 +5313,12 @@ namespace TarkovDBEditor.Services
         /// its progress in the field. See <see cref="QuestNormalizedName"/>.
         /// </summary>
         public string NormalizedName { get; set; } = "";
+
+        /// <summary>
+        /// The section of the trader's task screen: LL1 to LL4, Main, or null when no source
+        /// places the quest. See <see cref="QuestLoyaltySections"/>.
+        /// </summary>
+        public string? LoyaltySection { get; set; }
     }
 
     /// <summary>

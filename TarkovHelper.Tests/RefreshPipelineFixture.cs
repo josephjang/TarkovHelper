@@ -331,12 +331,17 @@ internal sealed class RefreshPipelineFixture : IDisposable
     /// <param name="objectives">
     /// The lines under Objectives, with their wiki markup. Default is one line that names the location.
     /// </param>
+    /// <param name="llRequirement">
+    /// The text of the infobox field <c>LL requirement</c>. Empty text gives an empty field, and
+    /// null leaves the field out.
+    /// </param>
     public static string Page(
         string trader = "Prapor",
         string location = "Customs",
         int? minLevel = null,
         string? extraRequirement = null,
-        string[]? objectives = null)
+        string[]? objectives = null,
+        string? llRequirement = null)
     {
         var requirements = new List<string>();
         if (minLevel.HasValue)
@@ -350,6 +355,8 @@ internal sealed class RefreshPipelineFixture : IDisposable
         text.AppendLine("{{Infobox quest");
         text.AppendLine("|given by = [[" + trader + "]]");
         text.AppendLine("|location = [[" + location + "]]");
+        if (llRequirement != null)
+            text.AppendLine("|LL requirement  =" + llRequirement);
         text.AppendLine("}}");
         text.AppendLine("==Requirements==");
         foreach (var requirement in requirements)
@@ -361,8 +368,10 @@ internal sealed class RefreshPipelineFixture : IDisposable
     }
 
     /// <summary>A page the wiki marks as playable only in the current season.</summary>
-    public static string SeasonalPage() =>
-        Page(extraRequirement: "* Must be playing in the [[Seasons#Season 1: KORD BREACH|Seasonal mode]].");
+    public static string SeasonalPage(string? llRequirement = null) =>
+        Page(
+            extraRequirement: "* Must be playing in the [[Seasons#Season 1: KORD BREACH|Seasonal mode]].",
+            llRequirement: llRequirement);
 
     /// <param name="wikiLink">
     /// The record's <c>wikiLink</c>. Defaults to the page the title names, which is what the

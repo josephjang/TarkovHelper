@@ -1608,6 +1608,36 @@ namespace TarkovDBEditor.Services
         }
 
         /// <summary>
+        /// Reads the infobox field <c>LL requirement</c>: the loyalty level whose section of the
+        /// trader's task screen holds the quest.
+        /// <para>
+        /// Unlike the extractors around it, this one tells an empty field from a missing one. The
+        /// wiki leaves the field empty on a main task, and a page without the field says nothing
+        /// about the section. Text that is neither empty nor a level counts as missing, and the
+        /// result keeps it so that the refresh log can name it.
+        /// </para>
+        /// </summary>
+        public static WikiLoyaltyRequirement ExtractLoyaltyRequirement(string content)
+        {
+            if (string.IsNullOrEmpty(content))
+                return WikiLoyaltyRequirement.Missing;
+
+            var field = Regex.Match(
+                content, @"^[ \t]*\|[ \t]*LL requirement[ \t]*=(?<value>[^\r\n]*)",
+                RegexOptions.Multiline | RegexOptions.IgnoreCase);
+            if (!field.Success)
+                return WikiLoyaltyRequirement.Missing;
+
+            var value = field.Groups["value"].Value.Trim();
+            if (value.Length == 0)
+                return WikiLoyaltyRequirement.Empty;
+
+            return value is "1" or "2" or "3" or "4"
+                ? WikiLoyaltyRequirement.OfLevel(value[0] - '0')
+                : WikiLoyaltyRequirement.Unexpected(value);
+        }
+
+        /// <summary>
         /// PageContent에서 |related 필드를 파싱하여 대체 퀘스트(Other Choices) 목록 반환
         /// 주의: |related2, |related3 등은 다른 용도이므로 |related만 정확히 매칭해야 함
         /// </summary>
@@ -2091,6 +2121,22 @@ namespace TarkovDBEditor.Services
         // 도그태그 관련 정보
         public int? DogtagMinLevel { get; set; }   // 도그태그 최소 레벨 (예: 15레벨 이상)
         public string? DogtagFaction { get; set; } // 도그태그 진영: "BEAR", "USEC", or null
+    }
+
+    /// <summary>
+    /// What a quest page says in its <c>LL requirement</c> field.
+    /// See <see cref="WikiQuestService.ExtractLoyaltyRequirement"/>.
+    /// </summary>
+    /// <param name="HasField">False when the page lacks the field or holds unexpected text.</param>
+    /// <param name="Level">1 to 4, or null when the field is empty or missing.</param>
+    /// <param name="UnexpectedText">The field's text when it is neither empty nor a level.</param>
+    public readonly record struct WikiLoyaltyRequirement(bool HasField, int? Level, string? UnexpectedText)
+    {
+        public static readonly WikiLoyaltyRequirement Missing = new(false, null, null);
+        public static readonly WikiLoyaltyRequirement Empty = new(true, null, null);
+
+        public static WikiLoyaltyRequirement OfLevel(int level) => new(true, level, null);
+        public static WikiLoyaltyRequirement Unexpected(string text) => new(false, null, text);
     }
 
     /// <summary>
