@@ -303,7 +303,7 @@ namespace TarkovDBEditor.Services
                 // requirement rows and six objectives naming "BEAR Dogtag" or "USEC Dogtag" with
                 // no item behind them: no icon, no name lookup, nothing to match in the inventory.
                 // EnsureDogtagItemsExist appends what it creates to the list written below.
-                var dogtagItems = EnsureDogtagItemsExist(itemsResult.Items, questsResult, logBuilder);
+                var dogtagItems = EnsureDogtagItemsExist(itemsResult.Items, questsResult, logBuilder, progress);
                 LinkDogtagItemIds(questsResult, logBuilder);
                 if (dogtagItems.Count > 0)
                 {
@@ -2674,12 +2674,18 @@ namespace TarkovDBEditor.Services
         /// Dogtag 아이템이 필요하면 자동 생성
         /// QuestRequiredItems/QuestObjectives에서 DogtagFaction이 설정된 항목이 있으면
         /// BEAR Dogtag, USEC Dogtag를 Items 테이블에 추가
-        /// 아이콘은 기존 Dogtag 아이콘을 좌/우로 잘라서 생성
+        /// 아이콘은 기존 Dogtag 아이콘에 인식표 두 개가 나란히 있을 때만 좌/우로 잘라서 생성하고,
+        /// 만들 수 없는 아이콘은 복사할 파일 이름을 알린다
         /// </summary>
+        /// <param name="progress">
+        /// Also receives the faction icons that are missing. The full refresh passes it, as it does
+        /// for the other items without an icon; the from-cache path writes them to the log only.
+        /// </param>
         private List<DbItem> EnsureDogtagItemsExist(
             List<DbItem> existingItems,
             QuestsFetchResult questsResult,
-            StringBuilder? logBuilder)
+            StringBuilder? logBuilder,
+            Action<string>? progress = null)
         {
             var result = new List<DbItem>();
             var existingItemNames = new HashSet<string>(existingItems.Select(i => i.Name), StringComparer.OrdinalIgnoreCase);
@@ -2742,6 +2748,7 @@ namespace TarkovDBEditor.Services
 
             // 진영별 아이콘 생성 (좌/우 자르기)
             CreateDogtagFactionIcons(baseDogtagIconPath, iconDir, neededFactions, logBuilder);
+            ReportMissingDogtagIcons(iconDir, neededFactions, logBuilder, progress);
 
             // 필요한 Dogtag 아이템 생성
             foreach (var faction in neededFactions)
@@ -2792,8 +2799,8 @@ namespace TarkovDBEditor.Services
                     ShortNameKO = $"{faction} 태그",
                     ShortNameJA = $"{faction} タグ",
                     WikiPageLink = "https://escapefromtarkov.fandom.com/wiki/Dogtag",
-                    // No page or record has this picture, and the file cut above is found by the
-                    // item's key. A path here would publish the build machine's folder names.
+                    // No page or record has this picture, and the icon file is found by the item's
+                    // key. A path here would publish the build machine's folder names.
                     IconUrl = null,
                     Category = "Dogtag",
                     Categories = "[\"Dogtag\"]",
@@ -2820,6 +2827,11 @@ namespace TarkovDBEditor.Services
         /// <summary>
         /// 원본 Dogtag 아이콘을 좌/우로 잘라서 진영별 아이콘 생성
         /// BEAR: 좌측 절반, USEC: 우측 절반
+        /// <para>
+        /// 인식표 두 개가 나란히 있는 예전 위키 그림(127x64)만 자를 수 있다. tarkov.dev 그림(64x64)에는
+        /// 인식표가 하나뿐이어서, 반으로 자르면 같은 인식표의 조각 두 개가 된다. 그런 그림이면 파일을
+        /// 만들지 않는다.
+        /// </para>
         /// </summary>
         private void CreateDogtagFactionIcons(
             string? baseDogtagIconPath,
@@ -2848,6 +2860,13 @@ namespace TarkovDBEditor.Services
                 int height = originalImage.PixelHeight;
 
                 logBuilder?.AppendLine($"  [DOGTAG ICON] Original image size: {fullWidth}x{height}");
+
+                // Two tags side by side are about twice as wide as high, and one tag is square.
+                if (fullWidth < height * 1.5)
+                {
+                    logBuilder?.AppendLine("  [DOGTAG ICON] The base icon shows one tag, so there is nothing to cut");
+                    return;
+                }
 
                 foreach (var faction in neededFactions)
                 {
@@ -2883,6 +2902,28 @@ namespace TarkovDBEditor.Services
             catch (Exception ex)
             {
                 logBuilder?.AppendLine($"  [DOGTAG ICON ERROR] Failed to create faction icons: {ex.Message}");
+            }
+        }
+
+        /// <summary>
+        /// Names each faction dogtag that has no icon file. These items have no game record to take
+        /// a picture from, so the run reports them, as it does every such item, and does not stop.
+        /// </summary>
+        internal static void ReportMissingDogtagIcons(
+            string iconDir,
+            IEnumerable<string> neededFactions,
+            StringBuilder? logBuilder,
+            Action<string>? progress)
+        {
+            foreach (var faction in neededFactions)
+            {
+                var iconFileName = $"dogtag-{faction.ToLower()}.png";
+                if (File.Exists(Path.Combine(iconDir, iconFileName)))
+                    continue;
+
+                var message = $"No icon for {faction} Dogtag: copy {iconFileName} from TarkovHelper/Assets/icons into wiki_data/icons";
+                logBuilder?.AppendLine($"  [DOGTAG ICON] {message}");
+                progress?.Invoke(message);
             }
         }
 
