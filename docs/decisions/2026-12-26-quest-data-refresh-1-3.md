@@ -159,10 +159,12 @@ guard reports.
   `PublishConstraintTests` pin such facts today. Three are counts: 13 Kappa
   quests, 12 prerequisites of Collector and 488 quests. Two more are a seasonal
   quest that the wiki alone supplies, and at least one quest without a game id.
-- R10: The publish PR gives the findings of the `tools/DataDiff` report between
-  the 1.1.0 database and the candidate. It also names each objective that loses
-  its map position while its quest stays, and each position that stayed on an
-  objective with new text.
+- R10: `tools/DataDiff` also reports what the 1.1 report could not show. It
+  lists the old and the new value of each changed location, prestige level,
+  faction, decode count, name and game id. It lists the changed required items
+  of each quest, and each map position that moved, stayed on a new text or was
+  lost. The publish PR gives the findings of the report between the 1.1.0
+  database and the candidate.
 - R11: The wiki page cache and the task cache of the build are kept as one
   archive outside the build output of the editor. The publish PR states its
   SHA-256 digest.
@@ -292,6 +294,11 @@ guard reports.
   pipeline was rejected, because it would grow with each change of the wiki. A
   released build shows Tarko figurines as its own group in the item filter
   until its next update.
+- **D12: The review tool grows with this change.** The report of
+  `tools/DataDiff` gives counts for some fields and nothing for required items.
+  On the trial data, 33 staying quests have other required items than before. A
+  reviewer cannot see them in the report. A separate script was rejected,
+  because the next refresh needs the same view.
 
 ## Risks
 
