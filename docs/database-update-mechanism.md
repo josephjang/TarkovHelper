@@ -149,6 +149,7 @@ public async Task<RefreshResult> RefreshDataFromCacheAsync(
    실행하기 전에 `TarkovHelper/Assets/icons`의 아이콘을 `wiki_data/icons`에 복사한다.
    이미 있는 아이콘은 다시 받지 않습니다. 게임 기록이 있는 아이템의 그림 링크가
    끊어져 있으면 실행이 DB를 쓰기 전에 멈추고, 직접 넣을 파일의 이름을 알려 줍니다.
+   그림이 없는 아이템이 10개를 넘으면 오류 창에는 10개만 나오고, 전체 목록과 링크는 실행 로그에 있습니다.
 6. `Debug > Refresh Hideout Data`.
 7. `dotnet run --project tools/DataDiff -- data/v1/tarkov_data.db <후보.db>
    --icons TarkovHelper/Assets/icons --log wiki_data/logs/refresh_<ts>.json > report.md`

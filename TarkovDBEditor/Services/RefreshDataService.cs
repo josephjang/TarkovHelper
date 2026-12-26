@@ -262,7 +262,7 @@ namespace TarkovDBEditor.Services
 
                 // Wiki 데이터 수집 (Items)
                 progress?.Invoke("Fetching Wiki item categories...");
-                var itemsResult = await FetchAndProcessItemsAsync(previousItems, progress, cancellationToken);
+                var itemsResult = await FetchAndProcessItemsAsync(previousItems, logBuilder, progress, cancellationToken);
                 logBuilder.AppendLine($"Items fetched: {itemsResult.Items.Count} items");
                 logBuilder.AppendLine($"Icons: {itemsResult.IconsDownloaded} downloaded, {itemsResult.IconsFailed} failed, {itemsResult.IconsCached} cached");
 
@@ -387,6 +387,7 @@ namespace TarkovDBEditor.Services
         /// </summary>
         private async Task<ItemsFetchResult> FetchAndProcessItemsAsync(
             IReadOnlyList<PreviousItemRow> previousItems,
+            StringBuilder logBuilder,
             Action<string>? progress = null,
             CancellationToken cancellationToken = default)
         {
@@ -548,12 +549,8 @@ namespace TarkovDBEditor.Services
             await cacheService.SaveCacheAsync();
 
             // After the cache is saved, so the next run starts from the pages this one read.
-            var downloadErrors = cacheService.GetAndClearFailedDownloads();
-            RefreshGuards.AssertGameItemsHaveIcons(
-                itemList.Items
-                    .Where(i => devItemsById.ContainsKey(i.Id) && !cacheService.HasPublishableIcon(i.Id))
-                    .Select(i => (i.Id, i.Name, downloadErrors.TryGetValue(i.Id, out var error) ? error.Error : "no picture link"))
-                    .ToList());
+            RequireGameItemIcons(
+                itemList.Items.Where(i => devItemsById.ContainsKey(i.Id)), cacheService, logBuilder);
 
             // 리비전 생성 (아이템 수 + 최종 수정 시간 해시)
             var revision = $"{enrichedItems.Count}_{DateTime.UtcNow:yyyyMMddHH}";
@@ -567,6 +564,38 @@ namespace TarkovDBEditor.Services
                 IconsCached = downloadResult.AlreadyDownloaded,
                 ItemsWithoutIcon = wikiOnlyWithoutIcon.Select(i => i.Name).ToList()
             };
+        }
+
+        /// <summary>
+        /// Refuses the run when an item with a game record has no icon file. The error goes into a
+        /// dialog and names only the first items, so the run log gets all of them first, each with
+        /// its picture link and the file name that a picture added by hand must have.
+        /// </summary>
+        internal static void RequireGameItemIcons(
+            IEnumerable<WikiItem> gameItems,
+            WikiCacheService cacheService,
+            StringBuilder logBuilder)
+        {
+            var downloadErrors = cacheService.GetAndClearFailedDownloads();
+            var withoutIcon = gameItems
+                .Where(i => !cacheService.HasPublishableIcon(i.Id))
+                .Select(i => (
+                    Item: i,
+                    Reason: downloadErrors.TryGetValue(i.Id, out var error) ? error.Error : "no picture link"))
+                .ToList();
+
+            if (withoutIcon.Count > 0)
+            {
+                logBuilder.AppendLine($"Items with a game record and without an icon ({withoutIcon.Count}):");
+                foreach (var (item, reason) in withoutIcon)
+                {
+                    var link = string.IsNullOrEmpty(item.IconUrl) ? "" : $" from {item.IconUrl}";
+                    logBuilder.AppendLine($"  {item.Name}: {item.Id}.png{link} ({reason})");
+                }
+            }
+
+            RefreshGuards.AssertGameItemsHaveIcons(
+                withoutIcon.Select(w => (w.Item.Id, w.Item.Name, w.Reason)).ToList());
         }
 
         #region Quest building
@@ -1186,7 +1215,7 @@ namespace TarkovDBEditor.Services
                 throw new InvalidOperationException(
                     $"{withoutIcon.Count} item(s) with a game record have no icon: "
                     + string.Join("; ", withoutIcon.Take(10).Select(i => $"{i.Name} ({i.Reason}) as {i.Id}.png"))
-                    + (withoutIcon.Count > 10 ? "; ..." : "")
+                    + (withoutIcon.Count > 10 ? "; ... The run log lists all of them" : "")
                     + ". Nothing was written to the database. Run the refresh again to download the missing icons. "
                     + "When the link itself is dead, put a picture under the name given here into wiki_data/icons first.");
             }
