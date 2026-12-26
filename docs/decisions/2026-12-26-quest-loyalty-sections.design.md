@@ -114,8 +114,10 @@ Progress events, a map change, a chip click, the marker switch and a data update
 all call it. The profile setting events that `QuestListPage` listens to call it
 through a `RefreshCoalescer`, as on that page, because one profile change raises
 many of them. The
-drawer keeps its scroll position and its expanded groups in a refresh that the
-user did not start. `MapPage` also listens to `QuestDbService.DataRefreshed`, so
+drawer keeps its scroll position in a refresh that the user did not start. Today
+each refresh scrolls to the selected objective. In the drawer list, a quest's
+section is a label before its name, and the section is the first sort key with the
+"Group" checkbox on or off (R17). `MapPage` also listens to `QuestDbService.DataRefreshed`, so
 the sections are right whichever service finishes first.
 
 ### Files touched
@@ -177,12 +179,15 @@ Unit and database tests run with `dotnet test TarkovHelper.Tests`. End-to-end
 - R4: pipeline tests for a group that agrees, a group that disagrees, and a cache
   without the field, which must fail.
 - R5: `QuestDbService` tests with the column, without it and with an unknown value.
+  A page test asserts that the checkbox and the chips are hidden without the
+  column, and that the map ignores a stored selection.
 - R6 to R11: unit tests of the row builder for order, empty sections, collapsed
   sections and grouping off. A test asserts that the header counts add up to the
   chips, with a faction quest in the data. A layout test covers the filter bar at
   width 600.
 - R10 to R12: E2E tests for collapse, restart, and navigation to a quest in a
-  collapsed section and to a quest that the filters hide.
+    collapsed section and to a quest that the filters hide. They also cover "Show in
+  list", and a progress refresh that must not expand a section.
 - R13, R14, R16, R18, R22: unit tests of the section filter and the counts,
     including a quest without a position, a quest whose objectives are complete, and
   an objective on The Lab. A test covers the click that adds a section (R16).
@@ -208,7 +213,9 @@ No check has run. Nothing is implemented.
 - **Order.** The quest refresh publishes first. Then this change merges with the
   new database, and an app release follows. A released build ignores the column. A
   new build with an older database hides the new controls (R5).
-- **Rollback.** A publish of the previous database hides the feature again. The
+- **Rollback.** A publish of the previous database hides the feature again. It also
+  restores the previous `DataFormatBaseline.v1.json`, because
+  `DataFormatDriftTests` fails on a column that disappears. The
   stored settings do no harm, because older builds do not read them.
 - The rows of the list are rebuilt on each filter change, as today. Header rows add
   at most six.

@@ -148,8 +148,8 @@ on the map area. Figure 1 leaves out the existing BEAR and USEC switch.
 - R3: The value is an additive column inside the current data format. A
   released client reads the new database unchanged. `DataFormatDriftTests`
   passes after its baseline adopts the addition. The report of
-  `tools/DataDiff` for the publish lists the section of every quest, and every
-  other difference from the refreshed database appears in it.
+    `tools/DataDiff` for the publish lists the section of every quest. In the other
+  fields that the tool compares, it shows no added, removed or renamed quest.
 - R4: The database build reports each quest whose wiki section disagrees with
   the JSON API. The rule is that quests which share one `globalVariable`
   requirement share one trader and one section. The report names the quest
@@ -312,8 +312,9 @@ objectives. The drawer names LL3, and one click adds it to the selection.
   Counting them as main was rejected because it gives them a label that the
   game does not. The group holds three kinds of quest. The first is the quests
   of traders without loyalty sections (BTR Driver, Lightkeeper, Ref). The second
-  is quests that the JSON API does not serve: seasonal quests, and quests that
-  the game removed, such as the Make Amends chain. The third is any quest whose
+    is quests that the JSON API does not serve. Today these are the seasonal quests
+  and quests that the game removed, such as the Make Amends chain. The refresh of
+  D9 deletes the removed ones, so the seasonal quests remain. The third is any quest whose
   wiki page lacks the field. Classifying by the wiki field alone was considered
   for the second kind. It was rejected because nine quests that the API does not
   serve have an empty field, and they would appear among the main tasks. Under
