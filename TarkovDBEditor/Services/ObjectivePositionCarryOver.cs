@@ -1,6 +1,7 @@
 using System;
 using System.Collections.Generic;
 using System.Linq;
+using TarkovDBEditor.Models;
 
 namespace TarkovDBEditor.Services
 {
@@ -126,9 +127,14 @@ namespace TarkovDBEditor.Services
             string.Join(' ', description.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries))
                 .ToLowerInvariant();
 
+        /// <summary>
+        /// The maps by their standard names, because an objective says "Lab" where the location
+        /// of its quest says "The Lab".
+        /// </summary>
         private static HashSet<string> MapsOf(string? map) =>
             (map ?? "")
                 .Split(',', StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)
-                .ToHashSet(StringComparer.OrdinalIgnoreCase);
+                .Select(MapConfig.NormalizeMapName)
+                .ToHashSet(StringComparer.Ordinal);
     }
 }
