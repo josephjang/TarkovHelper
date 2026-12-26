@@ -81,9 +81,13 @@ GET https://json.tarkov.dev/regular/hideout    # 하이드아웃 스테이션
 번역 대상 문자열은 데이터 파일에 `"<taskId> name"` 같은 **키**로만 들어 있어 옆의
 로케일 파일에서 찾아야 합니다.
 
-캐시 파일은 `wiki_data/cache/tarkov_dev_*.json`이며, `wiki_data/cache/tarkov_dev_etags.json`에
-저장된 ETag로 조건부 요청을 보냅니다. 데이터 파일과 로케일 파일이 모두 304면 기존
-캐시를 그대로 두고, 하나라도 바뀌면 그룹 전체를 다시 읽습니다(304에는 본문이 없으므로).
+캐시 파일은 `wiki_data/cache/tarkov_dev_*.json`이며, 파일마다 모양 번호(`shape`)가 있습니다.
+지금 편집기가 읽는 모양의 온전한 캐시 파일이 있을 때만
+`wiki_data/cache/tarkov_dev_etags.json`에 저장된 ETag로 조건부 요청을 보냅니다. 데이터 파일과
+로케일 파일이 모두 304면 기존 캐시를 그대로 두고, 하나라도 바뀌면 그룹 전체를 다시
+읽습니다(304에는 본문이 없으므로). 캐시 파일이 없거나 손상되었거나 모양이 다르면 조건 없이
+전체를 다시 받습니다. 새로고침은 손상된 파일과 모양이 다른 파일을 읽지 않고 멈추며,
+`Debug > Cache Tarkov Dev Data`를 실행하라고 알려 줍니다.
 
 빈 응답은 성공이 아니라 **실패**입니다. 200에 오류 본문이 실려 와 빈 집합으로 파싱되고
 그것이 캐시를 `{}`로 덮어쓴 것이 2026년 1월 재생성의 원인이었고, 그 뒤 7개월 동안
@@ -152,10 +156,11 @@ public async Task<RefreshResult> RefreshDataFromCacheAsync(
    그림이 없는 아이템이 10개를 넘으면 오류 창에는 10개만 나오고, 전체 목록과 링크는 실행 로그에 있습니다.
 6. `Debug > Refresh Hideout Data`.
 7. `dotnet run --project tools/DataDiff -- data/v1/tarkov_data.db <후보.db>
-   --icons TarkovHelper/Assets/icons --log wiki_data/logs/refresh_<ts>.json > report.md`
-   로 비교 리포트를 만들고 검토한다. 이 리포트가 퍼블리시 전에 읽는 산출물이며,
+   --icons TarkovHelper/Assets/icons --log wiki_data/logs/refresh_<ts>.json --out report.md`
+   로 비교 리포트를 만들고 검토한다. Windows PowerShell 5.1에서 `>`로 저장하면 한국어와
+   일본어 이름이 깨질 수 있으므로 `--out`을 사용합니다. 이 리포트가 퍼블리시 전에 읽는 산출물이며,
    퍼블리시 PR에 첨부합니다. `Map positions` 절에서 옮겨지거나 문구가 바뀌거나
-   없어진 위치를 하나씩 확인하고, 잘못된 위치는 후보 DB에서 고칩니다.
+   지도가 바뀌거나 없어진 위치를 하나씩 확인하고, 잘못된 위치는 후보 DB에서 고칩니다.
    없어진 위치의 좌표는 실행 로그의 `[POSITION Dropped]` 줄에 남아 있습니다.
 8. 테스트 스위트를 후보 DB로 돌린다. 레거시 스모크(`LegacySmokeE2ETests`)는
    `data/v1`을 읽는 배포 빌드(v2026.8.0 이후)마다 한 번씩 돌린다. 빌드 폴더는
