@@ -926,13 +926,14 @@ namespace TarkovDBEditor.Services
         {
             try
             {
-                var filePath = PublishableIconPath(_iconDir, wikiId);
-
                 using var response = await _httpClient.GetAsync(iconUrl, cancellationToken);
                 response.EnsureSuccessStatusCode();
 
                 var bytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-                await File.WriteAllBytesAsync(filePath, bytes, cancellationToken);
+                if (!IsPicture(bytes))
+                    throw new InvalidDataException("the answer is not a picture");
+
+                await WriteIconAsync(PublishableIconPath(_iconDir, wikiId), bytes, cancellationToken);
 
                 return true;
             }
@@ -941,6 +942,35 @@ namespace TarkovDBEditor.Services
                 // 실패한 다운로드 로깅
                 _failedDownloads.TryAdd(wikiId, (iconUrl, ex.Message));
                 return false;
+            }
+        }
+
+        /// <summary>
+        /// Whether the bytes start like a PNG, JPEG, GIF or WebP file. A server can answer 200 with
+        /// a web page. Such a file under an icon's name would count as downloaded in every later run.
+        /// </summary>
+        private static bool IsPicture(ReadOnlySpan<byte> bytes) =>
+            bytes.StartsWith(new byte[] { 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A })
+            || bytes.StartsWith(new byte[] { 0xFF, 0xD8, 0xFF })
+            || bytes.StartsWith("GIF8"u8)
+            || (bytes.Length >= 12 && bytes.StartsWith("RIFF"u8) && bytes[8..].StartsWith("WEBP"u8));
+
+        /// <summary>
+        /// Writes an icon through a temporary file. An icon that exists is never fetched again, so
+        /// a write that stops halfway must not leave a file under the icon's name.
+        /// </summary>
+        private static async Task WriteIconAsync(string filePath, byte[] bytes, CancellationToken cancellationToken)
+        {
+            var tempPath = filePath + ".tmp";
+            try
+            {
+                await File.WriteAllBytesAsync(tempPath, bytes, cancellationToken);
+                File.Move(tempPath, filePath, overwrite: true);
+            }
+            catch
+            {
+                File.Delete(tempPath);
+                throw;
             }
         }
 
