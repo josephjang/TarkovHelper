@@ -342,12 +342,15 @@ guard reports.
 - **D13: A wrong position is corrected from the zone in the game data.** The
   task file of json.tarkov.dev gives most objectives a zone in game coordinates.
   The reading compared each position with the zone of the objective with the
-  same text. It found 91 positions away from their zone, far more than the few
+  same text. It found 93 positions away from their zone, far more than the few
   that the previous refresh had moved. Most of them belong to objectives
   without a map name and hold coordinates of an earlier map scale. The marker
   of the fishing table in Wet Job - Part 2 stood more than 300 m from the table.
-  - Each of the 91 positions gets the point of its zone. Black Swan also gets
-    points for the other two heat exchangers.
+  Two of the 93 hold the coordinates of another map. Capturing Outposts showed
+  the Scav base of Customs on Shoreline, and Vitamins showed a point of
+  Shoreline on Factory.
+  - Each of the 93 positions gets the point or the area of its zone. Black Swan
+    also gets points for the other two heat exchangers.
   - Six objectives get back a point that the refresh dropped or never had:
     - the two first ATM groups of Pyramid Scheme
     - the two places of Glory to CPSU
@@ -360,7 +363,7 @@ guard reports.
     no real coordinates. The text of The Key to Success has its zone under other
     words.
 
-  Two other ways were rejected. To clear all 91 positions would remove markers
+  Two other ways were rejected. To clear all 93 positions would remove markers
   whose right place is known. To leave them would keep markers that send the
   player to a wrong place. The zones are not a new source of the pipeline: this
   is one correction by hand, and a later refresh carries the positions by D8.

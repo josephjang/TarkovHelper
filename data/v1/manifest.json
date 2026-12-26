@@ -4,7 +4,7 @@
   "version": "1.3.0",
   "database": {
     "file": "tarkov_data.db",
-    "digest": "sha256:eee1dac9e4295f646c83b27de9aadde34ee8aed61a101ac7f9e1621523b190f7",
+    "digest": "sha256:bd4cfb801613e6ae2eb11e00f1cd4445e9e048df12adc9a342090dcedcd900f8",
     "size": 7151616
   }
 }

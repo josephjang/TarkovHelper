@@ -3,8 +3,10 @@ using System.Collections.Generic;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using TarkovDBEditor.Services;
+using TarkovHelper.Models.Map;
 using TarkovHelper.Services;
 
 namespace TarkovHelper.Tests;
@@ -537,6 +539,55 @@ public sealed class PublishedDataContentTests
 
         Assert.True(orphans.Count == 0,
             $"{orphans.Count} icons have no item:\n  {string.Join("\n  ", orphans.Take(10))}");
+    }
+
+    #endregion
+
+    #region Map positions
+
+    /// <summary>
+    /// A position with the coordinates of another map, or of an earlier map scale, is often
+    /// outside the picture that the app draws it on, so the player never sees the marker. The 1.1
+    /// data held 21 such points. A wrong point inside the picture still needs a person.
+    /// </summary>
+    [Fact]
+    public void Every_map_position_is_on_the_picture_of_its_map()
+    {
+        var maps = JsonSerializer.Deserialize<MapConfigList>(
+            File.ReadAllText(Path.Combine(TestRepo.Root(), "TarkovHelper", "Assets", "DB", "Data", "map_configs.json")),
+            new JsonSerializerOptions { PropertyNameCaseInsensitive = true })!.Maps;
+
+        var rows = Query(
+            "SELECT q.Name, o.SortOrder, COALESCE(NULLIF(o.MapName, ''), q.Location), "
+            + "COALESCE(NULLIF(o.LocationPoints, ''), '[]'), COALESCE(NULLIF(o.OptionalPoints, ''), '[]') "
+            + "FROM QuestObjectives o JOIN Quests q ON q.Id = o.QuestId "
+            + "WHERE COALESCE(o.LocationPoints, '') <> '' OR COALESCE(o.OptionalPoints, '') <> ''");
+        Assert.InRange(rows.Count, 300, 1000);
+
+        var hidden = new List<string>();
+        foreach (var row in rows)
+        {
+            var map = maps.SingleOrDefault(m => m.MatchesMapName(row[2]));
+            if (map == null)
+            {
+                hidden.Add($"{row[0]} #{row[1]}: no map is named {row[2]}");
+                continue;
+            }
+
+            foreach (var json in new[] { row[3], row[4] })
+            {
+                using var points = JsonDocument.Parse(json);
+                foreach (var point in points.RootElement.EnumerateArray())
+                {
+                    var (x, z) = (point.GetProperty("X").GetDouble(), point.GetProperty("Z").GetDouble());
+                    var (screenX, screenY) = map.GameToScreenForPlayer(x, z);
+                    if (screenX < 0 || screenX > map.ImageWidth || screenY < 0 || screenY > map.ImageHeight)
+                        hidden.Add($"{row[0]} #{row[1]}: ({x}, {z}) is outside {map.Key}");
+                }
+            }
+        }
+
+        Assert.Empty(hidden);
     }
 
     #endregion
