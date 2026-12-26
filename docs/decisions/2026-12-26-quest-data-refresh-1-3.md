@@ -150,15 +150,19 @@ guard reports.
   id, and quests use three of those.
 - R7: `data/v1/manifest.json` carries the version `1.3.0` and data format 1.
 - R8: v2026.8.0 and v2026.9.0, the released builds that read the data channel,
-  load the new database and show the recorded progress of a quest that stays.
-  The files under `TarkovHelper/Assets/`, which v2026.7.0 reads, stay
-  byte-identical.
+  load the new database and show the recorded progress of a quest that stays. A
+  quest that is now limited to the other faction is the exception named in
+  Risks. `TarkovHelper/Assets/tarkov_data.db` and
+  `TarkovHelper/Assets/db_version.txt`, which v2026.7.0 reads, stay
+  byte-identical. `LegacySmokeE2ETests` runs against both builds, and the PR
+  gives the result.
 - R9: The test suite passes with the new database in `data/v1/`. A test that
   pins a fact of the 1.1 publish then states the fact of this publish, or a
-  rule that holds for every publish. `PublishedDataContentTests` and
-  `PublishConstraintTests` pin such facts today. Three are counts: 13 Kappa
-  quests, 12 prerequisites of Collector and 488 quests. Two more are a seasonal
-  quest that the wiki alone supplies, and at least one quest without a game id.
+  rule that holds for every publish. Such facts are the counts of quests,
+  prerequisites, Kappa quests and Collector prerequisites. Others are a
+  seasonal quest that the wiki alone supplies, a quest without a game id, and a
+  quest with a decode count. The icon test allows an item without a game id. A
+  new test pins the three rows of R12.
 - R10: `tools/DataDiff` also reports what the 1.1 report could not show. It
   lists the old and the new value of each changed location, prestige level,
   faction, decode count, name and game id. It lists the changed required items
@@ -338,7 +342,15 @@ guard reports.
   Huntsman Path - Administrator and The Tarkov Shooter - Part 5. The resolver
   keeps one record by its fixed order of evidence, and the report names each
   page. Events of the other record leave the quest as it is.
-- **R8 has no automated check yet.** `LegacySmokeE2ETests` runs a released
-  build against a candidate database, and it was written for v2026.7.0. That
-  build reads the frozen endpoint, so this publish stays away from it. Whether
-  the test can drive v2026.8.0 or v2026.9.0 is unchecked.
+- **The smoke test of released builds does not work today.**
+  `LegacySmokeE2ETests` was written for v2026.7.0. On 2026-12-26 it failed on
+  v2026.8.0 and v2026.9.0. On v2026.9.0 it also failed with the published
+  database, so the cause is the test. It looks for lists that those builds name
+  differently. This change repairs the test. If it cannot drive a build, a
+  person checks that build by hand.
+- **A bad publish needs a new version token.** The app compares tokens for
+  equality only, and a changed database under an old token reaches nobody who
+  has that token. A correction or a return to the 1.1 data gets a new token
+  such as `1.3.1`. The repairs and the new database are separate commits, so
+  the data can be reverted alone. The pinned facts of the tests are in the data
+  commit and revert with it.
