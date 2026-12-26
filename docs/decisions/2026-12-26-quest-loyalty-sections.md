@@ -128,10 +128,12 @@ next. A map that shows only the chosen sections also shows fewer markers.
 
 ## Requirements
 
-Figures 1 to 3 are mockups of the target. They are drawings, not screenshots
-of the app. Their numbers are those of the fresh level 15 profile in Problem.
+Figures 1 to 3 are mockups of the layout. They are drawings, not screenshots
+of the app. Their numbers are examples and differ from the counts in Problem.
 A cyan label names the requirement that a part shows, and a dashed frame
-marks a new control.
+marks a new control. Three parts of Figures 2 and 3 only explain the figure, and
+the app does not get them: the "Shown" line, the "Markers" label and the message
+on the map area. Figure 1 leaves out the existing BEAR and USEC switch.
 
 - R1: The published database carries one optional section value for each
   quest: loyalty level 1, 2, 3 or 4, main, or no value. `WikiQuestService` in
@@ -211,7 +213,7 @@ that has a position on the selected map, by the rule that today's markers use.
      alt="Mockup of the map with the section chips in the quest drawer">
 
 Figure 2 (mockup): the quest drawer with LL2 selected on Streets of Tarkov.
-The selection hides 12 of the 26 markers. The dashed circles show the hidden
+The dashed circles show the hidden
 markers in this figure only, and the app does not draw them. The marker
 positions are the objectives' coordinates, drawn without the map image.
 
@@ -225,6 +227,9 @@ objectives. The drawer names LL3, and one click adds it to the selection.
   together. They follow a change of quest or objective progress, of the selected
   map, of the selection and of the database. The counts stay correct while the
   quest markers are switched off.
+- R22: The progress count and the bar at the top of the drawer cover the map
+  objectives of the selected sections, or all map objectives when no chip is
+  selected.
 - R19: Section headers use the game's own wording in English, Korean and
   Japanese. The map chips shorten the four levels to LL1, LL2, LL3 and LL4.
   Every new control has strings in the three languages.
