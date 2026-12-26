@@ -91,6 +91,7 @@ namespace TarkovHelper.Pages
             { "Household goods", "Barter" },
             { "Tools", "Barter" },
             { "Valuables", "Barter" },
+            { "Tarko figurines", "Barter" },
             { "Other", "Barter" },
 
             // Info & Keys
@@ -110,6 +111,8 @@ namespace TarkovHelper.Pages
             // Ammo
             { "Rounds", "Ammo" },
             { "Ammo boxes", "Ammo" },
+            { "Ammo packs", "Ammo" },
+            { "Ammunition", "Ammo" },
             { "Shrapnel", "Ammo" },
 
             // Weapon mods
@@ -160,7 +163,7 @@ namespace TarkovHelper.Pages
         /// <summary>
         /// Get the parent/grouped category for a given category
         /// </summary>
-        private static string GetParentCategory(string? category)
+        internal static string GetParentCategory(string? category)
         {
             if (string.IsNullOrEmpty(category))
                 return "Other";
