@@ -20,6 +20,8 @@ public sealed class TarkovDevCacheShapeTests
 
     [Theory]
     [InlineData(null)]
+    // The shape before the game variables. Read as current, it would carry none of them.
+    [InlineData(1)]
     [InlineData(99)]
     public async Task A_task_cache_of_another_shape_fails_the_run_before_it_writes(int? shape)
     {

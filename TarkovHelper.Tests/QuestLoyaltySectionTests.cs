@@ -1,4 +1,5 @@
 using System.IO;
+using System.Text.Json.Nodes;
 using System.Threading.Tasks;
 using TarkovDBEditor.Services;
 
@@ -7,7 +8,8 @@ namespace TarkovHelper.Tests;
 /// <summary>
 /// The section that a refresh publishes for each quest: what the wiki field says, and which
 /// quests without a level are main tasks (R1 and R2 of
-/// 2026-12-26-quest-loyalty-sections.requirements.md).
+/// 2026-12-26-quest-loyalty-sections.requirements.md). Also the check of the result against the
+/// JSON API (R4).
 /// </summary>
 public sealed class QuestLoyaltySectionTests
 {
@@ -170,6 +172,124 @@ public sealed class QuestLoyaltySectionTests
 
         var schema = Assert.Single(fixture.Query("SELECT SchemaJson FROM _schema_meta WHERE TableName = 'Quests'"))[0];
         Assert.Contains("LoyaltySection", schema);
+    }
+
+    #endregion
+
+    #region The check against the JSON API
+
+    [Fact]
+    public async Task Quests_that_share_a_variable_and_a_section_agree()
+    {
+        using var fixture = CheckFixture(
+            ("Easy One", "1", "Prapor", "v1"), ("Easy Two", "1", "Prapor", "v1"),
+            ("Hard One", "4", "Prapor", "v4"), ("Hard Two", "4", "Prapor", "v4"),
+            ("Alone", "2", "Prapor", "v2"), ("No Variable", "3", "Prapor", null));
+
+        var log = File.ReadAllText((await RefreshAsync(fixture)).LogPath!);
+
+        Assert.Contains(
+            "Loyalty sections compared with the JSON API: 4 quests in 2 groups (1 not comparable). Groups that disagree: 0",
+            log);
+        Assert.DoesNotContain("[SECTION DISAGREES]", log);
+    }
+
+    [Fact]
+    public async Task A_quest_that_differs_from_its_group_is_named_and_keeps_its_value()
+    {
+        // The shape of The Tarkov Butcher: its page lacks the field, and its variable is the one
+        // of the LL2 quests.
+        using var fixture = CheckFixture(
+            ("Work One", "2", "Prapor", "v2"), ("Work Two", "2", "Prapor", "v2"),
+            ("The Butcher", null, "Prapor", "v2"));
+
+        var log = File.ReadAllText((await RefreshAsync(fixture)).LogPath!);
+
+        Assert.Contains(
+            "[SECTION DISAGREES] 'The Butcher' (Prapor, no section): "
+            + "the other quests that wait for variable v2 are Prapor, LL2.",
+            log);
+        Assert.Contains("Groups that disagree: 1", log);
+        Assert.Null(fixture.ReadQuestColumn("LoyaltySection")["The Butcher"]);
+    }
+
+    [Fact]
+    public async Task A_group_with_quests_of_two_traders_disagrees()
+    {
+        using var fixture = CheckFixture(
+            ("Work One", "2", "Prapor", "v2"), ("Work Two", "2", "Prapor", "v2"),
+            ("Arena Work", "2", "Ref", "v2"));
+
+        var log = File.ReadAllText((await RefreshAsync(fixture)).LogPath!);
+
+        Assert.Contains("[SECTION DISAGREES] 'Arena Work' (Ref, LL2)", log);
+    }
+
+    [Fact]
+    public async Task A_group_without_a_majority_names_all_its_quests()
+    {
+        using var fixture = CheckFixture(
+            ("Work One", "1", "Prapor", "v2"), ("Work Two", "2", "Prapor", "v2"));
+
+        var log = File.ReadAllText((await RefreshAsync(fixture)).LogPath!);
+
+        Assert.Contains("[SECTION DISAGREES] 'Work One' (Prapor, LL1), 'Work Two' (Prapor, LL2)", log);
+    }
+
+    [Fact]
+    public async Task The_report_reaches_the_log_that_the_diff_tool_reads()
+    {
+        using var fixture = CheckFixture(
+            ("Work One", "2", "Prapor", "v2"), ("Work Two", "2", "Prapor", "v2"),
+            ("Odd Work", "5", "Prapor", "v2"));
+
+        await RefreshAsync(fixture);
+
+        var path = Assert.Single(Directory.GetFiles(Path.Combine(fixture.WikiDataDir, "logs"), "refresh_*.json"));
+        var log = JsonNode.Parse(File.ReadAllText(path))!;
+        Assert.Equal(3, (int)log["loyaltySectionCheck"]!["QuestsCompared"]!);
+        Assert.Equal(
+            "Odd Work",
+            (string)log["loyaltySectionCheck"]!["Disagreements"]![0]!["Quests"]![0]!["Quest"]!);
+        Assert.Equal("5", (string)log["unexpectedLoyaltyFields"]![0]!["Text"]!);
+    }
+
+    [Theory]
+    // No two quests share a variable, which is what reading the wrong id gives.
+    [InlineData("v1", "v2", "1")]
+    // The task cache carries no variables.
+    [InlineData(null, null, "1")]
+    // The pages lost the field, so every group agrees on nothing.
+    [InlineData("v1", "v1", null)]
+    public async Task A_run_that_compares_no_quest_fails_before_it_writes(
+        string? firstVariable, string? secondVariable, string? llRequirement)
+    {
+        using var fixture = CheckFixture(
+            ("Work One", llRequirement, "Prapor", firstVariable),
+            ("Work Two", llRequirement, "Prapor", secondVariable));
+
+        var result = await fixture.RefreshAsync(addComparablePair: false);
+
+        Assert.False(result.Success);
+        Assert.Contains("compared the loyalty section of no quest", result.ErrorMessage);
+        Assert.False(fixture.TableExists("QuestTraderRequirements"));
+    }
+
+    private static RefreshPipelineFixture CheckFixture(
+        params (string Title, string? LlRequirement, string Trader, string? Variable)[] quests)
+    {
+        string TraderId(string name) => name == "Ref" ? RefId : PraporId;
+        return new RefreshPipelineFixture()
+            .WithWikiPages(quests
+                .Select(q => (q.Title, RefreshPipelineFixture.Page(q.Trader, llRequirement: q.LlRequirement)))
+                .ToArray())
+            .WithTasks(quests
+                .Select((q, i) => RefreshPipelineFixture.Task(
+                    $"task-{i}", q.Title, TraderId(q.Trader),
+                    variables: q.Variable == null ? Array.Empty<string>() : new[] { q.Variable }))
+                .ToArray())
+            .WithTraders((PraporId, "Prapor"), (RefId, "Ref"))
+            .WithDatabase(quests.Select((q, i) => (q.Title, (string?)$"task-{i}")).ToArray());
     }
 
     #endregion

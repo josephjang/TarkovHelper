@@ -634,6 +634,10 @@ namespace TarkovDBEditor.Services
                     + "The quest is read as a page without the field.");
             }
 
+            logBuilder.AppendLine(DescribeLoyaltySectionCheck(result.LoyaltySectionCheck));
+            foreach (var disagreement in result.LoyaltySectionCheck.Disagreements)
+                logBuilder.AppendLine($"  [SECTION DISAGREES] {DescribeDisagreement(disagreement)}");
+
             foreach (var reuse in resolution.TitleReuses)
                 logBuilder.AppendLine($"  [TITLE REUSE] '{reuse.PreviousName}' -> '{reuse.Title}' (task {reuse.BsgId})");
 
@@ -677,6 +681,26 @@ namespace TarkovDBEditor.Services
                 .GroupBy(q => q.LoyaltySection ?? "no section")
                 .OrderBy(g => g.Key, StringComparer.Ordinal)
                 .Select(g => $"{g.Key} {g.Count()}"));
+
+        private static string DescribeLoyaltySectionCheck(LoyaltySectionCheck check) =>
+            $"Loyalty sections compared with the JSON API: {check.QuestsCompared} quests in "
+            + $"{check.GroupsCompared} groups ({check.QuestsNotCompared} not comparable). "
+            + $"Groups that disagree: {check.Disagreements.Count}";
+
+        /// <summary>
+        /// Names the quests of one disagreement and what the rest of their group has. The wiki page
+        /// is where a person corrects it.
+        /// </summary>
+        private static string DescribeDisagreement(LoyaltySectionDisagreement disagreement)
+        {
+            var quests = string.Join(", ", disagreement.Quests.Select(q =>
+                $"'{q.Quest}' ({q.Trader ?? "no trader"}, {q.Section ?? "no section"})"));
+            return disagreement.HasMajority
+                ? $"{quests}: the other quests that wait for variable {disagreement.VariableId} are "
+                    + $"{disagreement.MajorityTrader ?? "no trader"}, {disagreement.MajoritySection ?? "no section"}."
+                : $"{quests}: these quests wait for the same variable {disagreement.VariableId}, and no section "
+                    + "of theirs is the most common one.";
+        }
 
         /// <summary>
         /// The refusals a refresh makes before it writes anything, with the thresholds they
@@ -992,6 +1016,33 @@ namespace TarkovDBEditor.Services
                     + $"Requirements section ({share:P0}, over the {MaxSeasonalPagesMissingTheMarker:P0} limit) do not "
                     + "match the marker ExtractIsSeasonal reads, so those seasonal quests would silently leave the app. "
                     + "The wiki's wording has moved; update ExtractIsSeasonal and its tests.");
+            }
+
+            /// <summary>
+            /// Refuses a run in which no loyalty section was compared with the JSON API, and
+            /// reports the sections that disagree.
+            /// <para>
+            /// People fill in the wiki field by hand, so the comparison is what makes the section
+            /// data reviewable. A comparison of nothing looks like a clean one. It happens when the
+            /// task cache carries no variables, or when no page carries the field.
+            /// </para>
+            /// </summary>
+            public static void AssertLoyaltySectionsWereCompared(
+                LoyaltySectionCheck check,
+                Action<string>? progress)
+            {
+                if (check.QuestsCompared == 0)
+                {
+                    throw new InvalidOperationException(
+                        "The refresh compared the loyalty section of no quest with the JSON API. "
+                        + "Two quests that wait for the same globalVariable are needed, and one of them needs a "
+                        + "section. Check that the wiki pages still have the 'LL requirement' field and that the "
+                        + "task cache carries globalVariableIds. Run 'Debug > Cache Tarkov Dev Data' to fetch it again.");
+                }
+
+                progress?.Invoke(DescribeLoyaltySectionCheck(check));
+                foreach (var disagreement in check.Disagreements)
+                    progress?.Invoke($"  Section disagrees: {DescribeDisagreement(disagreement)}");
             }
 
             /// <summary>
@@ -1422,7 +1473,7 @@ namespace TarkovDBEditor.Services
                 result.TraderRequirements.AddRange(BuildTraderRequirements(quest, traderNamesById));
 
                 var loyalty = WikiQuestService.ExtractLoyaltyRequirement(cached?.PageContent ?? "");
-                sectionSources.Add(new QuestLoyaltySections.Source(row, loyalty, quest.Task != null));
+                sectionSources.Add(new QuestLoyaltySections.Source(row, loyalty, quest.Task));
                 if (loyalty.UnexpectedText != null)
                 {
                     result.UnexpectedLoyaltyFields.Add(
@@ -1432,6 +1483,7 @@ namespace TarkovDBEditor.Services
 
             // A second pass, because the section of a main task depends on the trader's other quests.
             QuestLoyaltySections.Assign(sectionSources);
+            result.LoyaltySectionCheck = QuestLoyaltySections.Check(sectionSources);
 
             // A loyalty row's key is the (quest, trader) pair, so a record naming one trader
             // twice would insert the same key twice and abort the regeneration on the primary
@@ -1458,6 +1510,7 @@ namespace TarkovDBEditor.Services
             RefreshGuards.AssertKappaSetDidNotVanish(previousKappaQuests, result.Quests, progress);
             RefreshGuards.AssertCollectorsChainIsInTheKappaSet(tasks, resolution, result.Quests, progress);
             RefreshGuards.AssertPublishConstraints(result, progress);
+            RefreshGuards.AssertLoyaltySectionsWereCompared(result.LoyaltySectionCheck, progress);
 
             progress?.Invoke(
                 $"Built {result.Quests.Count} quests, {result.Requirements.Count} prerequisites, "
@@ -2618,6 +2671,7 @@ namespace TarkovDBEditor.Services
                 uncarriedPreviousRows = resolution.UncarriedPreviousRows.Select(r => new { r.Id, r.Name, r.BsgId }),
                 strandedPrerequisites = result.StrandedPrerequisites,
                 unexpectedLoyaltyFields = result.UnexpectedLoyaltyFields,
+                loyaltySectionCheck = result.LoyaltySectionCheck,
             };
 
             var json = JsonSerializer.Serialize(payload, new JsonSerializerOptions
@@ -5233,6 +5287,9 @@ namespace TarkovDBEditor.Services
 
         /// <summary>The pages whose <c>LL requirement</c> field a person has to look at.</summary>
         public List<UnexpectedLoyaltyField> UnexpectedLoyaltyFields { get; set; } = new();
+
+        /// <summary>How the sections compare with the JSON API. Review material, like the lists above.</summary>
+        public LoyaltySectionCheck LoyaltySectionCheck { get; set; } = new();
     }
 
     /// <summary>

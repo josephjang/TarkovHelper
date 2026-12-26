@@ -45,8 +45,58 @@ internal sealed class RefreshPipelineFixture : IDisposable
     /// </summary>
     public List<string> ProgressMessages { get; } = new();
 
-    public Task<RefreshResult> RefreshAsync() =>
-        CreateService().RefreshDataFromCacheAsync(DatabasePath, progress: ProgressMessages.Add);
+    /// <param name="addComparablePair">
+    /// False runs on exactly the quests that the test wrote. By default a test whose quests give
+    /// the refresh no section to compare gets two more quests, because such a refresh fails (see
+    /// <see cref="ComparablePair"/>).
+    /// </param>
+    public Task<RefreshResult> RefreshAsync(bool addComparablePair = true)
+    {
+        if (addComparablePair)
+            AddComparablePairIfNeeded();
+        return CreateService().RefreshDataFromCacheAsync(DatabasePath, progress: ProgressMessages.Add);
+    }
+
+    /// <summary>
+    /// The titles of the two quests that <see cref="RefreshAsync"/> adds. They share a trader, a
+    /// section and a game variable, which is the least that the section check needs.
+    /// </summary>
+    public static readonly string[] ComparablePair = { "Section Pair One", "Section Pair Two" };
+
+    private void AddComparablePairIfNeeded()
+    {
+        if (!File.Exists(QuestCachePath) || !File.Exists(TaskCachePath) || !File.Exists(TraderCachePath))
+            return;
+
+        var pages = JsonSerializer.Deserialize<QuestCacheFile>(File.ReadAllText(QuestCachePath))!;
+        var tasks = JsonSerializer.Deserialize<TarkovDevQuestsCache>(File.ReadAllText(TaskCachePath))!;
+        var isComparable = tasks.Quests
+            .Where(t => pages.Quests.ContainsKey(t.NameEN))
+            .SelectMany(t => t.GlobalVariableIds)
+            .GroupBy(id => id)
+            .Any(g => g.Count() > 1);
+        // An empty cache is what those tests are about, so it stays empty.
+        if (isComparable || pages.Quests.Count == 0 || tasks.Quests.Count == 0)
+            return;
+
+        var confirmedAt = File.GetLastWriteTime(TaskCachePath);
+        foreach (var title in ComparablePair)
+        {
+            // No objectives, so a test that reads the objectives table finds only its own.
+            pages.Quests[title] = new CachedQuestInfo
+            {
+                QuestName = title,
+                PageContent = Page(objectives: Array.Empty<string>()),
+                RevisionId = 1,
+            };
+            if (tasks.Quests.All(t => t.NameEN != title))
+                tasks.Quests.Add(Task("id-of-" + title, title, variables: new[] { "section-pair" }));
+        }
+
+        File.WriteAllText(QuestCachePath, JsonSerializer.Serialize(pages, WriteOptions));
+        File.WriteAllText(TaskCachePath, JsonSerializer.Serialize(tasks, WriteOptions));
+        File.SetLastWriteTime(TaskCachePath, confirmedAt);
+    }
 
     #region Caches
 
@@ -333,7 +383,8 @@ internal sealed class RefreshPipelineFixture : IDisposable
     /// </param>
     /// <param name="llRequirement">
     /// The text of the infobox field <c>LL requirement</c>. Empty text gives an empty field, and
-    /// null leaves the field out.
+    /// null leaves the field out. Default is a level, because a refresh in which no quest has a
+    /// section fails.
     /// </param>
     public static string Page(
         string trader = "Prapor",
@@ -341,7 +392,7 @@ internal sealed class RefreshPipelineFixture : IDisposable
         int? minLevel = null,
         string? extraRequirement = null,
         string[]? objectives = null,
-        string? llRequirement = null)
+        string? llRequirement = "1")
     {
         var requirements = new List<string>();
         if (minLevel.HasValue)
@@ -387,6 +438,10 @@ internal sealed class RefreshPipelineFixture : IDisposable
     /// whose completion fails a prerequisite. Default is none, which is the shape of every task
     /// nothing can fail.
     /// </param>
+    /// <param name="variables">
+    /// The game variables that the task waits for. Default is one that all tasks of the trader
+    /// share, because a refresh in which no two tasks share one fails.
+    /// </param>
     public static TarkovDevQuestCacheItem Task(
         string id,
         string title,
@@ -399,7 +454,8 @@ internal sealed class RefreshPipelineFixture : IDisposable
         string? wikiLink = null,
         string? normalizedName = null,
         (string Type, string? TaskId, string[] Status)[]? failedBy = null,
-        int? requiredPrestigeLevel = null) =>
+        int? requiredPrestigeLevel = null,
+        string[]? variables = null) =>
         new()
         {
             Id = id,
@@ -425,6 +481,7 @@ internal sealed class RefreshPipelineFixture : IDisposable
                     Status = f.Status.ToList(),
                 })
                 .ToList(),
+            GlobalVariableIds = (variables ?? new[] { "section-of-" + traderId }).ToList(),
         };
 
     /// <summary>
