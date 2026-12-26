@@ -110,6 +110,41 @@ public sealed class RefreshGuardTests
         Assert.Contains("trader cache is empty", result.ErrorMessage);
     }
 
+    /// <summary>
+    /// The full refresh crawls the wiki for an hour before it builds the quests, so a cache that
+    /// it cannot use has to stop it before the first request. The progress callback fails the run
+    /// at the first message of the crawl, so this test never reaches the network.
+    /// </summary>
+    [Theory]
+    [InlineData("tarkov_dev_quests.json", "{\"Shape\":0,\"Quests\":[]}", "another version of the editor")]
+    [InlineData("tarkov_dev_quests.json", "{", "not a readable tarkov.dev cache file")]
+    [InlineData("tarkov_dev_quests.json", null, "task cache is empty or missing")]
+    [InlineData("tarkov_dev_traders.json", "{", "not a readable tarkov.dev cache file")]
+    [InlineData("tarkov_dev_traders.json", null, "trader cache is empty or missing")]
+    public async Task A_full_refresh_checks_the_quest_caches_before_the_crawl(
+        string file, string? content, string expected)
+    {
+        using var fixture = new RefreshPipelineFixture()
+            .WithTasks(RefreshPipelineFixture.Task(StirrupId, "Stirrup"))
+            .WithTraders((PraporId, "Prapor"))
+            .WithDatabase(("Stirrup", StirrupId));
+        var path = Path.Combine(fixture.CacheDir, file);
+        File.Delete(path);
+        if (content != null)
+            File.WriteAllText(path, content);
+
+        var result = await fixture.CreateService().RefreshDataAsync(
+            fixture.DatabasePath,
+            message =>
+            {
+                if (message.StartsWith("Fetching Wiki", StringComparison.Ordinal))
+                    throw new InvalidOperationException("the crawl started");
+            });
+
+        Assert.False(result.Success);
+        Assert.Contains(expected, result.ErrorMessage);
+    }
+
     [Fact]
     public async Task A_task_cache_that_lags_the_crawl_fails_the_run()
     {
