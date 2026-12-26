@@ -144,12 +144,18 @@ public async Task<RefreshResult> RefreshDataFromCacheAsync(
 3. `Debug > Cache Tarkov Dev Data` (tasks, items, traders, hideout).
 4. `Debug > Export Wiki Quests` (위키 크롤; `api.php` export).
 5. `Debug > Fetch Wiki Data` (아이템 + 아이콘 + 퀘스트 + 트레이더, 한 트랜잭션).
+   실행하기 전에 `TarkovHelper/Assets/icons`의 아이콘을 `wiki_data/icons`에 복사한다.
+   이미 있는 아이콘은 다시 받지 않습니다. 게임 기록이 있는 아이템의 그림 링크가
+   끊어져 있으면 실행이 DB를 쓰기 전에 멈추고, 직접 넣을 파일의 이름을 알려 줍니다.
 6. `Debug > Refresh Hideout Data`.
 7. `dotnet run --project tools/DataDiff -- data/v1/tarkov_data.db <후보.db>
    --icons TarkovHelper/Assets/icons --log wiki_data/logs/refresh_<ts>.json > report.md`
    로 비교 리포트를 만들고 검토한다. 이 리포트가 퍼블리시 전에 읽는 산출물이며,
-   퍼블리시 PR에 첨부합니다.
-8. 레거시 스모크(`LegacySmokeE2ETests`)와 테스트 스위트를 후보 DB로 돌린다.
+   퍼블리시 PR에 첨부합니다. `Map positions` 절에서 옮겨지거나 문구가 바뀌거나
+   없어진 위치를 하나씩 확인하고, 잘못된 위치는 후보 DB에서 고칩니다.
+8. 테스트 스위트를 후보 DB로 돌린다. 레거시 스모크(`LegacySmokeE2ETests`)는
+   `data/v1`을 읽는 배포 빌드(v2026.8.0 이후)마다 한 번씩 돌린다. 빌드 폴더는
+   `TARKOVHELPER_LEGACY_APP_DIR`로, 후보 DB는 `TARKOVHELPER_CANDIDATE_DB`로 지정한다.
 9. `Tools > Publish DB Update`.
 
 ### 3. 앱 릴리즈 패키징

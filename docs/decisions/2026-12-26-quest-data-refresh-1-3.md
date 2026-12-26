@@ -256,6 +256,10 @@ guard reports.
   record keeps the wiki link, and the run reports it as an item without an
   icon. Quests use three such items, and the task file of the JSON API links
   pictures of them. Those three files are added by hand in the publish commit.
+  The picture link of one item with a game record, the Scourge version of the FN
+  P90, answers 404. Its file is the picture of the same weapon as a preset, also
+  added by hand. The guard stops a run on a dead link, and the message names the
+  file to add.
 - **D8: A map position follows the text of its objective.** The refresh
   compares the old and the new objectives of one quest, and applies four rules
   in order.
@@ -275,7 +279,7 @@ guard reports.
   last three groups, because a new wording can also be a new task. That person
   clears a wrong position or enters a dropped one again in the build database.
   The same reading covers the wrong positions that the published database
-  already holds.
+  already holds (D13).
 
   A rule that measures how similar two texts are was rejected: it needs a
   limit, and a wrong limit fails silently. A missing position is better than a
@@ -305,6 +309,29 @@ guard reports.
   On the trial data, 33 staying quests have other required items than before. A
   reviewer cannot see them in the report. A separate script was rejected,
   because the next refresh needs the same view.
+- **D13: A wrong position is corrected from the zone in the game data.** The
+  task file of json.tarkov.dev gives most objectives a zone in game coordinates.
+  The reading compared each position with the zone of the objective with the
+  same text. It found 91 positions away from their zone, far more than the few
+  that the previous refresh had moved. Most of them belong to objectives
+  without a map name and hold coordinates of an earlier map scale. The marker
+  of the fishing table in Wet Job - Part 2 stood more than 300 m from the table.
+  - Each of the 91 positions gets the point of its zone. Black Swan also gets
+    points for the other two heat exchangers.
+  - Six objectives get back a point that the refresh dropped or never had: the
+    two first ATM groups of Pyramid Scheme, the two places of Glory to CPSU, the
+    other two roofs of Reconnaissance and the flare of Trouble in the Big City.
+  - 15 positions without a zone are cleared, because their objective is now
+    another task or their point is off the place.
+  - Four positions stay against the zone. The wiki guide confirms the published
+    points of Small Business - Part 3. The zone of Offensive Reconnaissance has
+    no real coordinates. The text of The Key to Success has its zone under other
+    words.
+
+  Two other ways were rejected. To clear all 91 positions would remove markers
+  whose right place is known. To leave them would keep markers that send the
+  player to a wrong place. The zones are not a new source of the pipeline: this
+  is one correction by hand, and a later refresh carries the positions by D8.
 
 ## Risks
 
