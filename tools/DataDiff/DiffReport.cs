@@ -450,13 +450,32 @@ public static class DiffReport
                     pair.Candidate.Name, objective, stayed));
             }
 
+            var gone = new List<ObjectiveRow>();
             foreach (var objective in moved)
             {
                 var target = unclaimed.FirstOrDefault(o => o.Position == objective.Position);
+                if (target == null)
+                {
+                    gone.Add(objective);
+                    continue;
+                }
+
+                unclaimed.Remove(target);
+                changes.Add(new PositionChange(
+                    PositionChangeKind.NewPlace, pair.Candidate.Name, objective, target));
+            }
+
+            // Then the objective itself, by its text and next by its place: a corrected position
+            // reads as one line, and not as one that is lost and one that is added.
+            foreach (var objective in gone)
+            {
+                var target = unclaimed.FirstOrDefault(o => o.Description == objective.Description)
+                    ?? unclaimed.FirstOrDefault(o => o.SortOrder == objective.SortOrder
+                        && gone.All(g => g.Description != o.Description));
                 if (target != null)
                     unclaimed.Remove(target);
                 changes.Add(new PositionChange(
-                    target == null ? PositionChangeKind.Lost : PositionChangeKind.NewPlace,
+                    target == null ? PositionChangeKind.Lost : PositionChangeKind.NewPoint,
                     pair.Candidate.Name, objective, target));
             }
 
@@ -787,6 +806,9 @@ public enum PositionChangeKind
 
     /// <summary>Another place in the list.</summary>
     NewPlace,
+
+    /// <summary>The same objective, by its text or its place, at another point of the map.</summary>
+    NewPoint,
 
     /// <summary>On no objective of the candidate.</summary>
     Lost,

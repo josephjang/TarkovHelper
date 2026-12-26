@@ -332,6 +332,37 @@ public sealed class DataDiffTests : IDisposable
     }
 
     [Fact]
+    public void Reads_a_corrected_position_as_one_change()
+    {
+        var quests = new[] { Quest("key-1", "Stirrup", bsgId: "5c0be13186f7746309d759c8") };
+        var previous = Database("previous.db", quests: quests, objectives: new[]
+        {
+            ("key-1", 0, "Old text"), ("key-1", 1, "Travels"), ("key-1", 2, "Leaves"),
+        });
+        var candidate = Database("candidate.db", quests: quests, objectives: new[]
+        {
+            ("key-1", 0, "New text"), ("key-1", 2, "Travels"), ("key-1", 3, "Arrives"),
+        });
+        AddPositions(previous, "LocationPoints", (0, "[1]"), (1, "[2]"), (2, "[3]"));
+        AddPositions(candidate, "LocationPoints", (0, "[4]"), (2, "[5]"), (3, "[6]"));
+
+        var before = DataSnapshot.Read(previous);
+        var after = DataSnapshot.Read(candidate);
+        var changes = DiffReport.ComputePositionChanges(before, after, QuestJoin.Build(before, after));
+
+        // "Leaves" had the place that "Travels" has now, and must not claim it.
+        Assert.Equal(
+            new (PositionChangeKind, int?, int?)[]
+            {
+                (PositionChangeKind.NewPoint, 0, 0),
+                (PositionChangeKind.NewPoint, 1, 2),
+                (PositionChangeKind.Lost, 2, null),
+                (PositionChangeKind.Added, null, 3),
+            },
+            changes.Select(c => (c.Kind, c.Previous?.SortOrder, c.Candidate?.SortOrder)));
+    }
+
+    [Fact]
     public void Two_objectives_with_the_same_points_are_matched_to_their_own_places()
     {
         var quests = new[] { Quest("key-1", "Stirrup", bsgId: "5c0be13186f7746309d759c8") };
