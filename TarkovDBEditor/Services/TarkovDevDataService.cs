@@ -46,7 +46,7 @@ namespace TarkovDBEditor.Services
         internal const int ItemsCacheShape = 1;
 
         /// <summary>The shape of the quests file; see <see cref="ItemsCacheShape"/>.</summary>
-        internal const int QuestsCacheShape = 1;
+        internal const int QuestsCacheShape = 2;
 
         /// <summary>
         /// The shape of the hideout and traders files, which have not changed since the number was
@@ -1070,6 +1070,21 @@ namespace TarkovDBEditor.Services
         }
 
         private List<TarkovDevTaskFailCondition> _failConditions = new();
+
+        /// <summary>
+        /// The game variables that this task waits for. Each one counts the completed tasks of one
+        /// trader's section, so tasks that share a variable share a section, and the refresh checks
+        /// the wiki's sections against that. Never null, for the same reason as
+        /// <see cref="FailConditions"/> above.
+        /// </summary>
+        [JsonPropertyName("globalVariableIds")]
+        public List<string> GlobalVariableIds
+        {
+            get => _globalVariableIds;
+            set => _globalVariableIds = value ?? new List<string>();
+        }
+
+        private List<string> _globalVariableIds = new();
     }
 
     /// <summary>

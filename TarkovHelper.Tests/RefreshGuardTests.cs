@@ -219,7 +219,7 @@ public sealed class RefreshGuardTests
         Assert.True(result.Success, result.ErrorMessage);
         Assert.Contains(
             fixture.ProgressMessages,
-            m => m.Contains("1 tasks and 1 traders from the tarkov.dev cache")
+            m => m.Contains($"{1 + RefreshPipelineFixture.ComparablePair.Length} tasks and 1 traders from the tarkov.dev cache")
                 && m.Contains($"(verified {TaskCacheConfirmedAt:yyyy-MM-dd HH:mm})"));
     }
 
@@ -1218,7 +1218,7 @@ public sealed class RefreshGuardTests
         Assert.True(result.Success, result.ErrorMessage);
 
         var rows = fixture.Query("SELECT Name, Id, NormalizedName FROM Quests");
-        var row = Assert.Single(rows);
+        var row = Assert.Single(rows, r => !RefreshPipelineFixture.ComparablePair.Contains(r[0]));
         Assert.Equal("Shooter Born in Heaven", row[0]);
         Assert.Equal(WikiQuestIdentity.IdFor("A Shooter Born in Heaven"), row[1]);
         Assert.Equal("a-shooter-born-in-heaven", row[2]);
@@ -2455,7 +2455,9 @@ public sealed class RefreshGuardTests
         var result = await fixture.RefreshAsync();
 
         Assert.True(result.Success, result.ErrorMessage);
-        Assert.Equal(new[] { "Stirrup" }, fixture.ReadQuestColumn("Name").Keys);
+        Assert.Equal(
+            new[] { "Stirrup" },
+            fixture.ReadQuestColumn("Name").Keys.Except(RefreshPipelineFixture.ComparablePair));
     }
 
     [Fact]

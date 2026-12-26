@@ -164,6 +164,23 @@ public sealed class TarkovDevJsonClientTests
     }
 
     [Fact]
+    public async Task Reads_the_variable_that_a_task_waits_for_and_not_the_id_of_the_entry()
+    {
+        // Every entry has an id of its own. Read instead of the variable, it would put each quest
+        // in a group of one, and the section check would compare nothing.
+        using var server = FakeServer.WithTasks();
+        using var client = server.CreateClient();
+
+        var tasks = (await client.FetchTasksAsync(conditional: false))!.Value;
+
+        Assert.Equal(
+            new[] { "variable-1" },
+            tasks.Single(t => t.Id == "5c0be13186f7746309d759c8").GlobalVariableIds);
+        // Upstream writes null and not an empty list on some tasks.
+        Assert.Empty(tasks.Single(t => t.Id == "5c51aac186f77432ea65c552").GlobalVariableIds);
+    }
+
+    [Fact]
     public async Task Resolves_a_korean_name_and_leaves_an_untranslated_one_null()
     {
         // A quest with no Korean entry falls back to English at display time rather than
@@ -812,7 +829,9 @@ public sealed class TarkovDevJsonClientTests
         }
 
         var refetched = JsonNode.Parse(File.ReadAllText(path))!.AsObject();
-        Assert.Equal(1, (int?)refetched["shape"]);
+        Assert.Equal(
+            isItems ? TarkovDevDataService.ItemsCacheShape : TarkovDevDataService.QuestsCacheShape,
+            (int?)refetched["shape"]);
         var collection = isItems ? "items" : "quests";
         Assert.Equal(written[collection]!.ToJsonString(), refetched[collection]!.ToJsonString());
     }
@@ -922,6 +941,7 @@ public sealed class TarkovDevJsonClientTests
                     "wikiLink":"https://escapefromtarkov.fandom.com/wiki/Collector",
                     "trader":"54cb50c76803fa8b248b4571",
                     "minPlayerLevel":42,
+                    "otherRequirements":null,
                     "kappaRequired":true,
                     "lightkeeperRequired":false,
                     "factionName":"Any",
@@ -944,6 +964,10 @@ public sealed class TarkovDevJsonClientTests
                     "factionName":"Any",
                     "availableDelaySecondsMin":3600,
                     "taskRequirements":[{"task":"5c51aac186f77432ea65c552","status":["complete"]}],
+                    "otherRequirements":[
+                      {"id":"entry-1","type":"globalVariable","variableId":"variable-1","compareMethod":">=","value":2},
+                      {"id":"entry-2","type":"dialogue"}
+                    ],
                     "failConditions":[
                       {"id":"f1","description":"f1","type":"taskStatus","count":null,"optional":false,
                        "task":"5c51aac186f77432ea65c552","status":["complete"],"zones":[],"maps":[]},

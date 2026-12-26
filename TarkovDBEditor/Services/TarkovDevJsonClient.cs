@@ -172,6 +172,7 @@ namespace TarkovDBEditor.Services
                     TraderLevelRequirements = BuildTraderLevelRequirements(task.TraderRequirements, droppedGates),
                     TaskRequirements = BuildTaskRequirements(task.TaskRequirements),
                     FailConditions = BuildFailConditions(task.FailConditions),
+                    GlobalVariableIds = BuildGlobalVariableIds(task.OtherRequirements),
                 });
             }
 
@@ -652,6 +653,18 @@ namespace TarkovDBEditor.Services
             return result;
         }
 
+        /// <summary>
+        /// The game variables that a task waits for. An entry has an <c>id</c> of its own, which is
+        /// different on every task, and a <c>variableId</c>, which tasks share. Only the second one
+        /// says which tasks belong together.
+        /// </summary>
+        private static List<string> BuildGlobalVariableIds(List<JsonOtherRequirement>? source) =>
+            (source ?? new List<JsonOtherRequirement>())
+                .Where(r => r.Type == "globalVariable" && !string.IsNullOrEmpty(r.VariableId))
+                .Select(r => r.VariableId!)
+                .Distinct(StringComparer.Ordinal)
+                .ToList();
+
         /// <summary>URL-decodes a wiki link so <c>%28</c> and <c>(</c> compare equal.</summary>
         internal static string NormalizeWikiLink(string wikiLink)
         {
@@ -961,6 +974,17 @@ namespace TarkovDBEditor.Services
             [JsonPropertyName("taskRequirements")] public List<JsonTaskRequirement>? TaskRequirements { get; set; }
             [JsonPropertyName("traderRequirements")] public List<JsonTraderRequirement>? TraderRequirements { get; set; }
             [JsonPropertyName("failConditions")] public List<JsonTaskFailCondition>? FailConditions { get; set; }
+            [JsonPropertyName("otherRequirements")] public List<JsonOtherRequirement>? OtherRequirements { get; set; }
+        }
+
+        /// <summary>
+        /// An <c>otherRequirements</c> entry. The kind <c>globalVariable</c> counts the completed
+        /// tasks of one section. The other kind, <c>dialogue</c>, has no variable.
+        /// </summary>
+        private sealed class JsonOtherRequirement
+        {
+            [JsonPropertyName("type")] public string? Type { get; set; }
+            [JsonPropertyName("variableId")] public string? VariableId { get; set; }
         }
 
         private sealed class JsonTaskRequirement
