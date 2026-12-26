@@ -1,0 +1,204 @@
+# Technical Design: Loyalty sections in the quest list and on the map
+
+Product Requirements: [Loyalty sections in the quest list and on the map](2026-12-26-quest-loyalty-sections.requirements.md)
+
+## Summary
+
+The database build derives one text value per quest from the wiki page that it
+already caches, and writes it to a new nullable column. The app reads the column
+when it exists. The quest list stays one flat, virtualized `ListBox`: a section
+header is a row of that list, not a WPF group. On the map, one filter by section
+runs before the markers and the drawer read the objectives, and one method
+refreshes both.
+
+## Non-Goals
+
+- Merging the duplicated `ColumnExistsAsync` helpers (issue #56).
+- Calculating quest status from the section.
+- Moving the drawer out of `MapPage`, or a general rework of its filters.
+- Replacing the list's `ItemsSource` swap with incremental updates.
+
+## Context
+
+Verified at 5e12a91, the commit on `main` that this change starts from.
+
+**Data build.** `WikiQuestService` keeps the full text of each wiki page
+(`CachedQuestInfo.PageContent`) and has one `Extract...` method per field. Those
+methods return the same null for an empty field and for a missing one, which R2
+must tell apart. `RefreshDataService.RefreshDataFromCacheAsync` rebuilds the
+quests from the caches without network access. `UpsertQuestsAsync` deletes the
+quests that are not in the new set and updates every column of the others.
+`TarkovDevJsonClient` does not read a task's `otherRequirements` today. When
+upstream answers 304 (not modified), it keeps the cached file, so a cache written
+before this change has no such field.
+
+**Quest list.** `QuestListPage.ApplyFilters` builds a `List<QuestViewModel>`,
+sorts it by `_unlockRank` and assigns it to `LstQuests.ItemsSource`. The assigned
+list is also the test for "does the quest pass the filters":
+`CurrentFilteredList` reads it back from the control, and
+`IsVisibleUnderCurrentFilters` decides between a selection and the
+hidden-by-filters notice. `QuestListFilter.CountByStatusTag` computes the chip
+counts. The end-to-end helpers in `E2ETestHarness` read only the direct
+`ListItem` children of the list.
+
+**Map.** `MapQuestMarkerManager.RefreshMarkers` collects the map's objectives and
+draws them. `MapPage.RefreshQuestMarkers` copies them into
+`_currentMapObjectives`, which `RefreshQuestDrawer` reads. Two facts conflict
+with R21. The progress events call only `RefreshQuestMarkers`. When markers are
+switched off, `RefreshMarkers` returns before it collects the objectives, so the
+list of the previous map stays. `ApplyDrawerFilters` runs after
+`UpdateMapProgress`, so the progress count ignores the drawer's filters.
+
+**Data updates while the app runs.** The task set and the objectives come from
+two services, `QuestDbService` and `QuestObjectiveDbService`. Each raises its own
+`DataRefreshed`, in no fixed order. `MapPage` listens to the second only.
+
+## Design
+
+**Column (R1, R3, R5).** `Quests.LoyaltySection` is a nullable `TEXT` column with
+the values `LL1`, `LL2`, `LL3`, `LL4` and `Main`. `QuestDbService` reads it behind
+`ColumnExistsAsync` into a property of `TarkovTask`, and maps any other text to no
+value. The service also exposes whether the loaded database has the column. The
+checkbox and the chips use that flag for their visibility.
+
+**Derivation (R2).** A new extractor returns one of three results: missing, empty
+or a level. The build then applies R2 in a second step, because the rule needs the
+other quests of the trader and the match with the JSON API. An unexpected field
+text, for example `5`, counts as missing and appears in the refresh log.
+
+**Check (R4).** `TarkovDevJsonClient` reads the `globalVariable` entries of
+`otherRequirements`. The build groups the quests by variable id. It reports each
+group that holds more than one trader or section, with the quests that differ from
+the majority, and the number of quests that it compared. The task cache carries a
+format number. A cache with an older number is fetched without the conditional
+header, so a 304 answer cannot keep a file that lacks the field.
+
+**Producing the data (R3).** This change starts from the database that the quest
+refresh published. The build runs from the wiki cache of that refresh, so the
+wiki part of the data does not move. The task cache is fetched again for the
+check, and any upstream change since the refresh appears in the `tools/DataDiff`
+report. The tool gains a table of the sections: counts, and the value of each
+quest.
+
+**List (R6 to R12).** A pure function takes the filtered quests, the ranks, the
+status chip counts per section and the collapsed set. It returns the rows: a
+header row for each section with a quest to show, followed by the quest rows when
+the section is expanded. `ApplyFilters` keeps the filtered quests in a field, and
+`CurrentFilteredList` returns that field instead of reading the control. A
+collapsed quest therefore still passes the filters, and R12 can expand its section.
+A header row is a list item that cannot be selected. It holds a button that takes
+keyboard focus and reports its expanded state to screen readers. When the selected
+quest is in a section that collapses, the detail pane keeps showing it and no
+notice appears. A collapse keeps the scroll position. `CountByStatusTag` runs once
+for each section, with the criteria of the chips (R9).
+
+**Settings (R10, R11, R15).** `QuestListSettings` gains the grouping switch and
+the collapsed sections. `MapSettings` gains the selected sections. A set is stored
+as the column's values joined by commas, with `Other` for quests without a value.
+An unknown name is ignored on read. With a database that lacks the column, the map
+applies no selection, and the stored one stays for later.
+
+**Map (R13 to R18, R21, R22).** `RefreshMarkers` collects the map's objectives
+before it looks at the marker switch. The full list feeds the chip counts and the
+hint. The list limited to the selected sections feeds the markers, the progress
+count and the drawer. The drawer then applies its own filters as today. One
+`MapPage` method refreshes the markers first and then the drawer if it is open.
+Progress events, a map change, a chip click and a data update all call it. The
+drawer keeps its scroll position and its expanded groups in a refresh that the
+user did not start. `MapPage` also listens to `QuestDbService.DataRefreshed`, so
+the sections are right whichever service finishes first.
+
+### Files touched
+
+- `TarkovDBEditor/Services/`: `WikiQuestService`, `RefreshDataService`,
+  `TarkovDevJsonClient`, `TarkovDevDataService`
+- `tools/DataDiff/`: `DataSnapshot`, `DiffReport`
+- `TarkovHelper/Models/TarkovTask`, `TarkovHelper/Services/QuestDbService`
+- `TarkovHelper/Services/Settings/`: `QuestListSettings`, `MapSettings`
+- `TarkovHelper/Services/`: `LocalizationService.Quest`, `LocalizationService.Map`
+- `TarkovHelper/Pages/`: `QuestListPage`, `QuestListFilter`, a new row builder
+- `TarkovHelper/Pages/Map/`: `MapPage`, `MapQuestMarkerManager`
+- `TarkovHelper.Tests/`: the tests in Test Strategy, `E2ETestHarness`,
+  `DataFormatBaseline.v1.json`
+- `data/v1/`, `docs/database-schema.md`, `docs/database-update-mechanism.md`
+- `feature-quest-unlock-sort.md` and `feature-quest-unlock-sort.ko.md`
+
+## Technical Decisions
+
+- **D6: The wiki is the source of the section, and the JSON API is the
+  check.** Deriving the section from the API's `globalVariable` requirements
+  alone was rejected. Only quests that need a count of completed tasks carry
+  that requirement: 167 of the 302 tasks with a wiki level have one. The
+  first quests of a group carry none, so the API cannot place every quest.
+  The wiki names the section on each quest page, but people fill it in by
+  hand, which is why R4 exists. The check is useful today. Of the 27
+  variables, 26 map to one trader and one section. The last one exposes one
+  quest page without the field (The Tarkov Butcher), whose variable belongs to
+  LL2. The correction belongs on the wiki page, so the quest is in Other until
+  then. Revisit when the API publishes the section as a field of its own.
+
+- **TD1: A section header is a row of the flat list, not a WPF group.** Grouping
+  through `CollectionViewSource` and `GroupStyle` was considered. It needs a
+  separate virtualization setting, keeps the collapsed state in generated
+  containers that virtualization recycles, and puts the quest rows one level
+  deeper in the automation tree, where the end-to-end helpers do not look. Header
+  rows keep the virtualization and `ScrollIntoView` that the list has today. The
+  cost is a second row type that selection and the test helpers must skip. Revisit
+  if a second list needs the same grouping.
+
+- **TD2: The section is text in the database.** An integer from 1 to 5 was
+  considered. It was rejected because 5 for main reads as a loyalty level, and
+  because a later value would look like a valid number to a released build.
+
+- **TD3: The section filter runs before the markers and the drawer read the
+  objectives.** Adding the section to `ApplyDrawerFilters` was considered. It would
+  leave the markers unfiltered, or need the same rule in a second place.
+
+## Test Strategy
+
+Unit and database tests run with `dotnet test TarkovHelper.Tests`. End-to-end
+(E2E) tests need an interactive desktop.
+
+- R1, R2: unit tests of the extractor for a level, an empty field, a missing field
+  and an unexpected text. Pipeline tests for a quest that the API does not serve
+  and for a trader without levels.
+- R3: `DataFormatDriftTests`. `LegacySmokeE2ETests` starts the previous release on
+  the new database. The `tools/DataDiff` report is read before the publish.
+- R4: pipeline tests for a group that agrees, a group that disagrees, and a cache
+  without the field, which must fail.
+- R5: `QuestDbService` tests with the column, without it and with an unknown value.
+- R6 to R11: unit tests of the row builder for order, empty sections, collapsed
+  sections and grouping off. A test asserts that the header counts add up to the
+  chips, with a faction quest in the data. A layout test covers the filter bar at
+  width 600.
+- R10 to R12: E2E tests for collapse, restart, and navigation to a quest in a
+  collapsed section and to a quest that the filters hide.
+- R13, R14, R16, R18, R22: unit tests of the section filter and the counts,
+  including a quest without a position and a quest whose objectives are complete.
+- R15: a settings round trip, and an E2E restart.
+- R17, R19: a unit test of the drawer order, and a test that every string has the
+  three languages. The wording is compared with the game by hand.
+- R20: read by hand in the review.
+- R21: an E2E test completes an objective with the drawer open and reads the chip.
+  A second one switches the markers off and changes the map.
+- Speed: with all 488 quests and grouping on, the time of `ApplyFilters` is measured
+  against grouping off. Scrolling is checked by hand.
+
+The existing E2E tests seed grouping off, except those that test this change.
+
+## Verification
+
+No check has run. Nothing is implemented.
+
+## Risks & Migration
+
+- **Order.** The quest refresh publishes first. Then this change merges with the
+  new database, and an app release follows. A released build ignores the column. A
+  new build with an older database hides the new controls (R5).
+- **Rollback.** A publish of the previous database hides the feature again. The
+  stored settings do no harm, because older builds do not read them.
+- The rows of the list are rebuilt on each filter change, as today. Header rows add
+  at most six.
+- The drawer now refreshes on every progress change, which is more often than today.
+  A burst of log events can rebuild it several times. Measure it during a log sync
+  of many quests, and combine the refreshes if it is slow.

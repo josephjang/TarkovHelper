@@ -1,4 +1,6 @@
-# Change Proposal: Loyalty sections in the quest list and on the map
+# Product Requirements: Loyalty sections in the quest list and on the map
+
+Technical Design: [Loyalty sections in the quest list and on the map](2026-12-26-quest-loyalty-sections.design.md)
 
 ## Summary
 
@@ -247,7 +249,7 @@ objectives. The drawer names LL3, and one click adds it to the selection.
 - R20: `feature-quest-unlock-sort.md` and its Korean copy each carry a
   `Superseded in part by` note that names this document.
 
-## Decisions
+## Product Decisions
 
 - **D1: The list groups by section across traders, not only when one trader
   is selected.** Grouping only under a single-trader filter was considered.
@@ -300,17 +302,8 @@ objectives. The drawer names LL3, and one click adds it to the selection.
   section, and everywhere with grouping off. Revisit if users report that
   they cannot find a prerequisite.
 
-- **D6: The wiki is the source of the section, and the JSON API is the
-  check.** Deriving the section from the API's `globalVariable` requirements
-  alone was rejected. Only quests that need a count of completed tasks carry
-  that requirement: 167 of the 302 tasks with a wiki level have one. The
-  first quests of a group carry none, so the API cannot place every quest.
-  The wiki names the section on each quest page, but people fill it in by
-  hand, which is why R4 exists. The check is useful today. Of the 27
-  variables, 26 map to one trader and one section. The last one exposes one
-  quest page without the field (The Tarkov Butcher), whose variable belongs to
-  LL2. The correction belongs on the wiki page, so the quest is in Other until
-  then. Revisit when the API publishes the section as a field of its own.
+- **D6** (the wiki is the source of the section, the JSON API is the check) is a
+  technical decision and is recorded in Technical Design.
 
 - **D7: Quests without a section form one last group.** Hiding them was
   rejected because the list must hold every quest that passes the filters.
@@ -369,8 +362,5 @@ objectives. The drawer names LL3, and one click adds it to the selection.
 - The default list changes for every user on update (D4).
 - With grouping on, R1 of `feature-quest-unlock-sort.md` holds only inside a
   section (D5).
-- A grouped WPF list does not virtualize its rows unless grouping is set up
-  for it. The list has 488 rows. Measure scrolling and filter changes with
-  grouping on before release.
 - The drawer is 320 units wide by default, and six chips with counts do not
   fit on one line. Accepted: the chips wrap to a second line.
