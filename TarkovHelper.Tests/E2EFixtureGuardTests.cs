@@ -224,10 +224,10 @@ public sealed class E2EQuestsTests : IDisposable
 /// Unit coverage for <see cref="StagedDatabase"/>, the legacy smoke's proof that the fielded
 /// build read the candidate database rather than downloading the published one over it.
 /// <para>
-/// That smoke only runs on a machine holding an extracted release and a candidate, so its
-/// guard has never executed and its failure paths never would. These tests stage the exact
-/// on-disk evidence a v2026.7.0 DownloadDatabaseAsync leaves behind and require each one to be
-/// reported, because a guard that cannot fail is the failure mode being guarded against.
+/// That smoke only runs on a machine holding an extracted release and a candidate, and a build
+/// that honours the disable variable never reaches the guard's failure paths. These tests stage
+/// the on-disk evidence that a released build's database download leaves behind and require each
+/// one to be reported, because a guard that cannot fail is the failure mode being guarded against.
 /// </para>
 /// </summary>
 public sealed class StagedDatabaseTests : IDisposable
@@ -276,7 +276,11 @@ public sealed class StagedDatabaseTests : IDisposable
         var failure = Assert.ThrowsAny<Xunit.Sdk.XunitException>(
             () => StagedDatabase.AssertStillStaged(database, hash, "1.0.10"));
 
-        Assert.Contains("1.0.11", failure.Message);
+        // Both tokens and the variable to look at: no code pins a token, so the message has to
+        // send the reader to the data check of the build.
+        Assert.Contains("now reads '1.0.11'", failure.Message);
+        Assert.Contains("held '1.0.10' when the database was staged", failure.Message);
+        Assert.Contains("TARKOVHELPER_DISABLE_DB_UPDATE", failure.Message);
     }
 
     /// <summary>
@@ -297,7 +301,7 @@ public sealed class StagedDatabaseTests : IDisposable
     }
 
     [Fact]
-    public void A_build_folder_with_no_version_file_passes_when_none_was_pinned()
+    public void A_build_folder_with_no_version_file_passes_when_it_held_none_at_staging()
     {
         var (database, hash) = Stage("candidate bytes", versionToken: null);
 
@@ -309,7 +313,7 @@ public sealed class StagedDatabaseTests : IDisposable
     /// file appearing out of nowhere is the same evidence as one being rewritten.
     /// </summary>
     [Fact]
-    public void A_version_file_appearing_where_none_was_pinned_is_reported()
+    public void A_version_file_appearing_where_none_was_staged_is_reported()
     {
         var (database, hash) = Stage("candidate bytes", versionToken: null);
         File.WriteAllText(VersionFile(database), "1.0.11");
