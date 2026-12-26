@@ -107,6 +107,7 @@ namespace TarkovHelper.Pages
 
             // Money
             { "Money", "Money" },
+            { "Currency", "Money" },
 
             // Ammo
             { "Rounds", "Ammo" },
@@ -159,6 +160,11 @@ namespace TarkovHelper.Pages
             { "Posters", "Misc" },
             { "Dogtag", "Misc" },
         };
+
+        /// <summary>
+        /// The groups the item filter knows. A category without a mapping is not among them.
+        /// </summary>
+        internal static IReadOnlyCollection<string> CategoryGroups => CategoryMapping.Values;
 
         /// <summary>
         /// Get the parent/grouped category for a given category
