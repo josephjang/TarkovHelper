@@ -17,6 +17,10 @@ const string Usage =
     + "  --log <refresh.json> The refresh log the regeneration wrote, for what never reached the\n"
     + "                       database: pages held back, records with no page, source disagreements.\n";
 
+// The report quotes Korean and Japanese quest names. A redirected console writes in the code page
+// of the machine, which cannot hold them all.
+Console.OutputEncoding = new System.Text.UTF8Encoding(encoderShouldEmitUTF8Identifier: false);
+
 var positional = new List<string>();
 string? iconDirectory = null;
 string? logPath = null;
