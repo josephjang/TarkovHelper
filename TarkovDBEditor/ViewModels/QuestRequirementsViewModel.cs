@@ -381,10 +381,11 @@ public class QuestRequirementsViewModel : INotifyPropertyChanged
                 quest.RequiredItemApprovedCount = 0;
             }
 
-            // Add quest's Location to map set
+            // Add quest's Location to map set, and each map of a location that is a list
             if (!string.IsNullOrEmpty(quest.Location))
             {
                 mapSet.Add(quest.Location);
+                mapSet.UnionWith(MapConfig.ParseMultiMapLocation(quest.Location));
             }
 
             _allQuests.Add(quest);
@@ -461,8 +462,9 @@ public class QuestRequirementsViewModel : INotifyPropertyChanged
         if (!string.IsNullOrEmpty(_selectedMapFilter))
         {
             filtered = filtered.Where(q =>
-                // Quest's Location matches
+                // Quest's Location matches, as a whole or by one map of its list
                 (q.Location != null && q.Location.Equals(_selectedMapFilter, StringComparison.OrdinalIgnoreCase)) ||
+                MapConfig.ParseMultiMapLocation(q.Location).Contains(_selectedMapFilter, StringComparer.OrdinalIgnoreCase) ||
                 // Or any Objective's MapName matches
                 (_questObjectiveMaps.TryGetValue(q.Id, out var objMaps) &&
                  objMaps.Contains(_selectedMapFilter, StringComparer.OrdinalIgnoreCase)));
