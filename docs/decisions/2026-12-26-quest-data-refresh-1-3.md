@@ -7,9 +7,10 @@ game patch 1.1, and the game is now at 1.3.5.1. This change rebuilds the
 database from the same two sources with the refresh pipeline of TarkovDBEditor,
 and publishes it as 1.3.0. The quest set, the prerequisites, the minimum
 levels, the faction limits and the Kappa set then match the game data again. A
-trial run on 2026-12-26 showed that the pipeline loses three things today: the
-prestige requirements, the icons of new items, and the link between a map
-position and its objective. This change repairs those three first. The data
+trial run on 2026-12-26 showed that the pipeline loses four things today: the
+prestige requirements, the icons of new items, the link between a map position
+and its objective, and a part of the quest locations. This change repairs those
+four first. The data
 sources and the data format stay as they are.
 
 ## Problem
@@ -71,7 +72,7 @@ carries the wiki's "must be playing in the seasonal mode" requirement line.
 
 A trial run of the pipeline on 2026-12-26, on a copy of the published database,
 completed in one minute and passed every guard. It produced 465 quests: 488,
-less the 34 removals, plus the 11 additions. It also showed three losses that no
+less the 34 removals, plus the 11 additions. It also showed four losses that no
 guard reports.
 
 - **The prestige requirement disappears.** New Beginning (Prestige 2), (Prestige
@@ -88,6 +89,10 @@ guard reports.
   Beneath The Streets objectives at the spot of another objective. The
   published database already holds a few such positions from the previous
   refresh.
+- **A quest location is cut off.** The pipeline stops reading the location line
+  of a wiki page at the first link with a display text. Escort and
+  Slaughterhouse name several maps, and both would become quests for Customs
+  only.
 
 ## Goals
 
@@ -104,7 +109,7 @@ guard reports.
 - The import rule, the choice between two game records of one page, and the
   guard thresholds stay as `feature-quest-data-1-1-refresh.md` built them.
 - A general guard for silent losses belongs to issue 52 of this repository. This
-  change adds a test for each of the three losses that it repairs.
+  change adds a test for each of the four losses that it repairs.
 - The data sources stay json.tarkov.dev and the wiki (D5).
 - The data format stays 1. The publish keeps every column, so `data/index.json`
   keeps its value.
@@ -169,6 +174,9 @@ guard reports.
   follows the text of its objective inside the quest (D8). The PR lists every
   position that moved, stayed on a new text or was dropped, with a verdict for
   each. A person makes the verdict before the publish.
+- R15: `Quests.Location` holds every map that the location line of the wiki
+  page links. It holds `Any` when the line is empty, as it does today. The PR
+  lists every quest whose location changed.
 
 ## Decisions
 
@@ -258,6 +266,12 @@ guard reports.
   stays out of the repository. A permanent command was rejected here, because it
   would copy the steps that the menu handlers hold today. Revisit when a refresh
   runs on a schedule.
+- **D10: An empty location line on the wiki means Any.** The wiki emptied the
+  line of Our Own Land and of Stick to It, which name Lighthouse in the
+  published data. A fallback to the map in the JSON API was rejected. It would
+  repair one of the two quests, and it would add a second source for one field.
+  The map filter hides quests with the location Any, and issue 59 of this
+  repository covers that defect.
 
 ## Risks
 
