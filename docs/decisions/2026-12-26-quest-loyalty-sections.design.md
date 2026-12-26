@@ -1,6 +1,7 @@
 # Technical Design: Loyalty sections in the quest list and on the map
 
-Product Requirements: [Loyalty sections in the quest list and on the map](2026-12-26-quest-loyalty-sections.requirements.md)
+Product Requirements: [Loyalty sections in the quest list and on the
+map](2026-12-26-quest-loyalty-sections.requirements.md)
 
 ## Summary
 
@@ -103,22 +104,23 @@ An unknown name is ignored on read. With a database that lacks the column, the m
 applies no selection, and the stored one stays for later.
 
 **Map (R13 to R18, R21, R22).** `RefreshMarkers` collects the map's objectives
-before it looks at the marker switch. The full list feeds the chip counts and the
-hint. The list limited to the selected sections feeds the markers, the progress count and the drawer. The drawer then applies its own filters as today.
-"This Map", the progress count and the sort of the drawer use the marker rule for
-"on this map", which knows a map's aliases and display name. Today they compare
-the map key only (`MatchesMapKey`), so the drawer hides objectives on The Lab and
-The Labyrinth that the map draws. One
-`MapPage` method refreshes the markers first and then the drawer if it is open.
-Progress events, a map change, a chip click, the marker switch and a data update
-all call it. The profile setting events that `QuestListPage` listens to call it
-through a `RefreshCoalescer`, as on that page, because one profile change raises
-many of them. The
-drawer keeps its scroll position in a refresh that the user did not start. Today
-each refresh scrolls to the selected objective. In the drawer list, a quest's
-section is a label before its name, and the section is the first sort key with the
-"Group" checkbox on or off (R17). `MapPage` also listens to `QuestDbService.DataRefreshed`, so
-the sections are right whichever service finishes first.
+before it looks at the marker switch. The full list feeds the chip counts and
+the hint. The list limited to the selected sections feeds the markers, the
+progress count and the drawer. The drawer then applies its own filters as today.
+"This Map", the progress count and the sort of the drawer use the marker rule
+for "on this map", which knows a map's aliases and display name. Today they
+compare the map key only (`MatchesMapKey`), so the drawer hides objectives on
+The Lab and The Labyrinth that the map draws. One `MapPage` method refreshes the
+markers first and then the drawer if it is open. Progress events, a map change,
+a chip click, the marker switch and a data update all call it. The profile
+setting events that `QuestListPage` listens to call it through a
+`RefreshCoalescer`, as on that page, because one profile change raises many of
+them. The drawer keeps its scroll position in a refresh that the user did not
+start. Today each refresh scrolls to the selected objective. In the drawer list,
+a quest's section is a label before its name, and the section is the first sort
+key with the "Group" checkbox on or off (R17). `MapPage` also listens to
+`QuestDbService.DataRefreshed`, so the sections are right whichever service
+finishes first.
 
 ### Files touched
 
@@ -171,36 +173,37 @@ the sections are right whichever service finishes first.
 Unit and database tests run with `dotnet test TarkovHelper.Tests`. End-to-end
 (E2E) tests need an interactive desktop.
 
-- R1, R2: unit tests of the extractor for a level, an empty field, a missing field
-  and an unexpected text. Pipeline tests for a quest that the API does not serve
-  and for a trader without levels.
-- R3: `DataFormatDriftTests`. `LegacySmokeE2ETests` starts the previous release on
-  the new database. The `tools/DataDiff` report is read before the publish.
-- R4: pipeline tests for a group that agrees, a group that disagrees, and a cache
-  without the field, which must fail.
-- R5: `QuestDbService` tests with the column, without it and with an unknown value.
-  A page test asserts that the checkbox and the chips are hidden without the
-  column, and that the map ignores a stored selection.
+- R1, R2: unit tests of the extractor for a level, an empty field, a missing
+  field and an unexpected text. Pipeline tests for a quest that the API does not
+  serve and for a trader without levels.
+- R3: `DataFormatDriftTests`. `LegacySmokeE2ETests` starts the previous release
+  on the new database. The `tools/DataDiff` report is read before the publish.
+- R4: pipeline tests for a group that agrees, a group that disagrees, and a
+  cache without the field, which must fail.
+- R5: `QuestDbService` tests with the column, without it and with an unknown
+  value. A page test asserts that the checkbox and the chips are hidden without
+  the column, and that the map ignores a stored selection.
 - R6 to R11: unit tests of the row builder for order, empty sections, collapsed
   sections and grouping off. A test asserts that the header counts add up to the
-  chips, with a faction quest in the data. A layout test covers the filter bar at
-  width 600.
+  chips, with a faction quest in the data. A layout test covers the filter bar
+  at width 600.
 - R10 to R12: E2E tests for collapse, restart, and navigation to a quest in a
-    collapsed section and to a quest that the filters hide. They also cover "Show in
-  list", and a progress refresh that must not expand a section.
+  collapsed section and to a quest that the filters hide. They also cover "Show
+  in list", and a progress refresh that must not expand a section.
 - R13, R14, R16, R18, R22: unit tests of the section filter and the counts,
-    including a quest without a position, a quest whose objectives are complete, and
-  an objective on The Lab. A test covers the click that adds a section (R16).
+  including a quest without a position, a quest whose objectives are complete,
+  and an objective on The Lab. A test covers the click that adds a section
+  (R16).
 - R15: a settings round trip, and an E2E restart.
-- R17, R19: a unit test of the drawer order, and a test that every string has the
-  three languages. The wording is compared with the game by hand.
+- R17, R19: a unit test of the drawer order, and a test that every string has
+  the three languages. The wording is compared with the game by hand.
 - R20: read by hand in the review.
-- R21: an E2E test completes an objective with the drawer open and reads the chip.
-  A second one switches the markers off, changes the map and switches them on. A
-  third one raises the player level with the Map tab open. A unit test covers a
-  data update that adds the column.
-- Speed: with all 488 quests and grouping on, the time of `ApplyFilters` is measured
-  against grouping off. Scrolling is checked by hand.
+- R21: an E2E test completes an objective with the drawer open and reads the
+  chip. A second one switches the markers off, changes the map and switches them
+  on. A third one raises the player level with the Map tab open. A unit test
+  covers a data update that adds the column.
+- Speed: with all 488 quests and grouping on, the time of `ApplyFilters` is
+  measured against grouping off. Scrolling is checked by hand.
 
 The existing E2E tests seed grouping off, except those that test this change.
 

@@ -1,6 +1,7 @@
 # Product Requirements: Loyalty sections in the quest list and on the map
 
-Technical Design: [Loyalty sections in the quest list and on the map](2026-12-26-quest-loyalty-sections.design.md)
+Technical Design: [Loyalty sections in the quest list and on the
+map](2026-12-26-quest-loyalty-sections.design.md)
 
 ## Summary
 
@@ -137,46 +138,45 @@ marks a new control. Three parts of Figures 2 and 3 only explain the figure, and
 the app does not get them: the "Shown" line, the "Markers" label and the message
 on the map area. Figure 1 leaves out the existing BEAR and USEC switch.
 
-- R1: The published database carries one optional section value for each
-  quest: loyalty level 1, 2, 3 or 4, main, or no value. `WikiQuestService` in
+- R1: The published database carries one optional section value for each quest:
+  loyalty level 1, 2, 3 or 4, main, or no value. `WikiQuestService` in
   TarkovDBEditor reads it from the `LL requirement` field of the wiki quest
   infobox.
-- R2: A quest is main when all of these hold: its wiki page has the
-  `LL requirement` field, the field is empty, the JSON API serves the quest,
-  and another quest of its trader carries a level. A quest without a level that
+- R2: A quest is main when all of these hold: its wiki page has the `LL
+  requirement` field, the field is empty, the JSON API serves the quest, and
+  another quest of its trader carries a level. A quest without a level that
   fails one of these has no value. A page without the field is such a case.
-- R3: The value is an additive column inside the current data format. A
-  released client reads the new database unchanged. `DataFormatDriftTests`
-  passes after its baseline adopts the addition. The report of
-    `tools/DataDiff` for the publish lists the section of every quest. In the other
-  fields that the tool compares, it shows no added, removed or renamed quest.
+- R3: The value is an additive column inside the current data format. A released
+  client reads the new database unchanged. `DataFormatDriftTests` passes after
+  its baseline adopts the addition. The report of `tools/DataDiff` for the
+  publish lists the section of every quest and shows no added, removed or
+  renamed quest.
 - R4: The database build reports each quest whose wiki section disagrees with
   the JSON API. The rule is that quests which share one `globalVariable`
-  requirement share one trader and one section. The report names the quest
-  and does not change the published value. It also states how many quests it
+  requirement share one trader and one section. The report names the quest and
+  does not change the published value. It also states how many quests it
   compared, and a run that compared none fails.
 - R5: `QuestDbService` detects the column on read, as it does for its other
   optional columns. With a database that lacks it, the list is flat, the
   grouping checkbox and the map chips are hidden, and nothing else changes. A
   value outside R1 reads as no value, so later data can add one safely.
 - R6: With grouping on, `QuestListPage` shows the quests that pass the filters
-  under section headers in this order: LL1, LL2, LL3, LL4, main, then one
-  group named Other for quests without a value. A section with no quest to
-  show has no header.
+  under section headers in this order: LL1, LL2, LL3, LL4, main, then one group
+  named Other for quests without a value. A section with no quest to show has no
+  header.
 - R7: Grouping applies with every value of the trader filter, "all traders"
   included.
-- R8: Inside a section, quests keep the progression order of today's flat
-  list.
-- R9: A header shows the section name, the done and total counts, and the
-  Active count. They are the numbers of the Done, All and Active status chips,
-  each limited to the section, so the headers add up to the chips. They change in
-  the same refresh as the chips.
-- R10: A click on a header collapses or expands its section. All sections
-  start expanded. The collapsed set persists across restarts.
+- R8: Inside a section, quests keep the progression order of today's flat list.
+- R9: A header shows the section name, the done and total counts, and the Active
+  count. They are the numbers of the Done, All and Active status chips, each
+  limited to the section, so the headers add up to the chips. They change in the
+  same refresh as the chips.
+- R10: A click on a header collapses or expands its section. All sections start
+  expanded. The collapsed set persists across restarts.
 - R11: A checkbox in the filter bar turns grouping on and off. It is on by
-  default, and its state persists. Off gives today's flat list in today's
-  order. Every control of the filter bar stays reachable at the window's minimum
-  width of 600.
+  default, and its state persists. Off gives today's flat list in today's order.
+  Every control of the filter bar stays reachable at the window's minimum width
+  of 600.
 - R12: Navigation from a prerequisite link, the Items tab, the Collector tab or
   the "Show in list" button selects a quest that passes the filters and scrolls
   to it. A collapsed section that holds the quest expands, and the expansion
@@ -307,16 +307,16 @@ objectives. The drawer names LL3, and one click adds it to the selection.
 - **D6** (the wiki is the source of the section, the JSON API is the check) is a
   technical decision and is recorded in Technical Design.
 
-- **D7: Quests without a section form one last group.** Hiding them was
-  rejected because the list must hold every quest that passes the filters.
-  Counting them as main was rejected because it gives them a label that the
-  game does not. The group holds three kinds of quest. The first is the quests
-  of traders without loyalty sections (BTR Driver, Lightkeeper, Ref). The second
-    is quests that the JSON API does not serve. Today these are the seasonal quests
-  and quests that the game removed, such as the Make Amends chain. The refresh of
-  D9 deletes the removed ones, so the seasonal quests remain. The third is any quest whose
-  wiki page lacks the field. Classifying by the wiki field alone was considered
-  for the second kind. It was rejected because nine quests that the API does not
+- **D7: Quests without a section form one last group.** Hiding them was rejected
+  because the list must hold every quest that passes the filters. Counting them
+  as main was rejected because it gives them a label that the game does not. The
+  group holds three kinds of quest. The first is the quests of traders without
+  loyalty sections (BTR Driver, Lightkeeper, Ref). The second is quests that the
+  JSON API does not serve. Today these are the seasonal quests and quests that
+  the game removed, such as the Make Amends chain. The refresh of D9 deletes the
+  removed ones, so the seasonal quests remain. The third is any quest whose wiki
+  page lacks the field. Classifying by the wiki field alone was considered for
+  the second kind. It was rejected because nine quests that the API does not
   serve have an empty field, and they would appear among the main tasks. Under
   R2 the bundled database has 291 quests in LL1 to LL4, 112 main and 85 in
   Other. Revisit if the game shows those traders' tasks under a section name of
