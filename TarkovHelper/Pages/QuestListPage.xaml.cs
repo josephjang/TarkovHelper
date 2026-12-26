@@ -1164,8 +1164,8 @@ namespace TarkovHelper.Pages
         /// load sits behind an await), or the quest graph is not built. Painting a count there
         /// would state a reading the page does not have: "0/0" reads as "nothing is flagged"
         /// (the case <see cref="QuestGraphService.IsInitialized"/> exists to keep
-        /// distinguishable) and counting an empty row list read as "none of the thirteen are
-        /// done" for a profile that had done them. Loaded's own ApplyFilters draws the real
+        /// distinguishable) and counting an empty row list read as "none of the flagged quests
+        /// are done" for a profile that had done them. Loaded's own ApplyFilters draws the real
         /// number a moment later.
         /// </para>
         /// </summary>
@@ -1684,9 +1684,9 @@ namespace TarkovHelper.Pages
 
             // The section's texts, from the localization service on every rebuild so a language
             // switch (which rebuilds the pane) repaints them. "Kappa quests", never
-            // "Prerequisites": the thirteen include Collector itself, and a player who had done
-            // its twelve prerequisites read "12/13" here and went looking for the one they had
-            // missed (feature-kappa-collector-1-1.md, R4).
+            // "Prerequisites": the flagged quests include Collector itself, and a player who had
+            // done all of its prerequisites saw one quest missing here and went looking for it
+            // (feature-kappa-collector-1-1.md, R4).
             TxtKappaProgressHeading.Text = _loc.KappaProgressHeading;
             TxtKappaProgress.Text = string.Format(_loc.KappaCountFormat, completed, total);
             TxtKappaProgressPercent.Text = $"{percentage}%";
