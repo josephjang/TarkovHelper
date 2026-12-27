@@ -272,7 +272,7 @@ public sealed class QuestListFitTests
 
     /// <summary>The styles that the markup of the map filter names.</summary>
     internal static IEnumerable<XElement> MapFilterStyles()
-        => new[] { "DetailFocusVisual", "MapFilterOptionItem", "MapFilterClearButton", "MapFilterStyle" }.Select(Named);
+        => new[] { "AccentFocusVisual", "MapFilterOptionItem", "MapFilterClearButton", "MapFilterStyle" }.Select(Named);
 
     /// <summary>The width that the text of a block asks for on one line.</summary>
     private static double UntrimmedWidth(TextBlock block)

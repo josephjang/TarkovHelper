@@ -93,7 +93,6 @@ internal sealed class QuestDetailPaneMarkup
     private static XElement[] PaneResources()
         => Page().Descendants(Presentation + "UserControl.Resources").Single().Elements()
             .Where(e => (string?)e.Attribute(Xaml2006 + "Key") is { } key
-                && (key.StartsWith("QuestLink", StringComparison.Ordinal)
-                    || key.StartsWith("Detail", StringComparison.Ordinal)))
+                && (key == "AccentFocusVisual" || key.StartsWith("QuestLink", StringComparison.Ordinal)))
             .ToArray();
 }
