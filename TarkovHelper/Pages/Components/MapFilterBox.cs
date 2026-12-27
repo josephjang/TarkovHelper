@@ -68,12 +68,13 @@ public sealed class MapFilterOption : INotifyPropertyChanged
 /// The map filter of the quest page. Closed, it looks like the combo box beside it. Its list has a
 /// checkbox and a count for each option, and stays open while the user selects several.
 /// <para>
-/// It is a ComboBox for the parts that a drop-down needs: the button, the mouse capture that closes
-/// it on a click outside, the return of the focus, and the expanded state for UI Automation. It
-/// also closes when the focus leaves the list, as it does when the page leaves the window. It has
-/// no items of its own, because a ComboBox selects only one. The options are in the ListBox of its
-/// template (MapFilterStyle in QuestListPage.xaml). The SelectionChanged event of that list bubbles,
-/// so a handler on this control hears every change of the selection.
+/// It is a ComboBox for the parts that a drop-down needs. A ComboBox gives the button, the return
+/// of the focus and the expanded state for UI Automation. Its mouse capture closes the list on a
+/// click outside. The list also closes when the focus leaves it, as it does when the page leaves
+/// the window. The control has no items of its own, because a ComboBox selects only one. The
+/// options are in the ListBox of its template (MapFilterStyle in QuestListPage.xaml). The
+/// SelectionChanged event of that list bubbles, so a handler on this control hears every change of
+/// the selection.
 /// </para>
 /// <para>
 /// The page decides when a filter pass runs, and hands over the maps, the texts and the counts.

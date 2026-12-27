@@ -283,7 +283,7 @@ namespace TarkovHelper.Pages
 
         /// <summary>
         /// For each option of the map filter, the number of quests that would be visible with it as
-        /// the only selected one while every other criterion stays as it is. The options that are
+        /// the only selected one. Every other criterion stays as it is. The options that are
         /// selected now play no part, so the numbers of two maps stay comparable after a click on
         /// one. A quest with several maps counts under each of them, so the numbers need not add up
         /// to the count of the All chip.
