@@ -247,6 +247,16 @@ public sealed class MapFilterBoxTests
             Assert.Equal(Any, filter.FocusedOption);
         });
 
+    /// <summary>A location such as "Any, Customs" gives a quest a map with the name of the option.</summary>
+    [Fact]
+    public void A_map_named_any_adds_no_second_any_location()
+        => Run(filter =>
+        {
+            filter.SetMaps(Any, "customs");
+
+            Assert.Equal(new[] { Any, "customs" }, filter.Box.OptionKeys);
+        });
+
     [Fact]
     public void More_options_than_the_screen_holds_scroll_above_clear_and_stay_in_place_on_a_refresh()
         => Run(filter =>
