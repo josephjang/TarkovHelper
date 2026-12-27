@@ -234,6 +234,29 @@ public class DataPublishService : IDisposable
         /// </summary>
         public bool DbWillPublish => DbChanged || ManifestNeedsRepair || IndexNeedsRepair;
 
+        /// <summary>
+        /// The files of the data channel that a publish of this comparison writes, by their path
+        /// in the repository. A publish writes the manifest and the version file every time, and
+        /// it copies the database again for a repair, so a file whose content stays the same is
+        /// in the list too.
+        /// </summary>
+        public IReadOnlyList<string> EndpointFiles
+        {
+            get
+            {
+                var endpoint = $"{DataChannelDirName}/v{LiveDataFormatVersion.ToString(CultureInfo.InvariantCulture)}";
+                var files = new List<string>();
+                if (DbWillPublish && DbExists) files.Add($"{endpoint}/{DatabaseFileName}");
+                if (HasAnyChanges)
+                {
+                    files.Add($"{endpoint}/{ManifestFileName}");
+                    files.Add($"{endpoint}/{VersionFileName}");
+                }
+                if (IndexNeedsRepair) files.Add($"{DataChannelDirName}/{IndexFileName}");
+                return files;
+            }
+        }
+
         public bool HasAnyChanges =>
             DbWillPublish || MapConfigsChanged || AssetGroups.Any(group => group.HasChanges);
 

@@ -412,13 +412,7 @@ public sealed class RefreshSteps
         yield return $"Published version: {comparison.PublishedVersion ?? "none"}";
         if (comparison.ManifestNeedsRepair) yield return $"The manifest needs a repair: {comparison.ManifestDriftReason}";
         if (comparison.IndexNeedsRepair) yield return $"The index needs a repair: {comparison.IndexDriftReason}";
-        if (comparison.DbChanged) yield return DescribeFile($"{channel}/tarkov_data.db");
-        if (comparison.DbChanged || comparison.ManifestNeedsRepair)
-        {
-            yield return DescribeFile($"{channel}/manifest.json");
-            yield return DescribeFile($"{channel}/db_version.txt");
-        }
-        if (comparison.IndexNeedsRepair) yield return DescribeFile("data/index.json");
+        foreach (var file in comparison.EndpointFiles) yield return DescribeFile(file);
 
         yield return $"Map configuration: {(comparison.MapConfigsChanged ? "changed" : "no change")}";
         if (comparison.MapConfigsChanged) yield return DescribeFile("TarkovHelper/Assets/DB/Data/map_configs.json");
