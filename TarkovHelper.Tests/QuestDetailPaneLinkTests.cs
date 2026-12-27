@@ -7,10 +7,14 @@ using System.Windows.Media;
 using System.Windows.Threading;
 using TarkovHelper.Models;
 using TarkovHelper.Pages;
+using TarkovHelper.Pages.Components;
 using TarkovHelper.Services;
 using static TarkovHelper.Tests.QuestDetailPaneMarkup;
 using static TarkovHelper.Tests.QuestListFitTests;
 // The test project also references WinForms (for TarkovDBEditor); disambiguate the colliding types.
+using Brushes = System.Windows.Media.Brushes;
+using Button = System.Windows.Controls.Button;
+using CheckBox = System.Windows.Controls.CheckBox;
 using Cursors = System.Windows.Input.Cursors;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using Rectangle = System.Windows.Shapes.Rectangle;
@@ -155,7 +159,7 @@ public sealed class QuestDetailPaneLinkTests
             SourceGuards.MemberBody(page, "void QuestLink_Click("));
     }
 
-    #region The focus after a link
+    #region The focus when the rows are replaced
 
     /// <summary>
     /// The link that opened a quest is gone with the rows of the quest before. The focus went to
@@ -183,8 +187,8 @@ public sealed class QuestDetailPaneLinkTests
         });
 
     /// <summary>
-    /// A selection in the list, a progress event and a navigation from another tab show a quest
-    /// without a link, and a screen reader opens a link without the focus on it.
+    /// A selection in the list and a navigation from another tab show a quest without a link, and
+    /// a screen reader opens a link without the focus on it.
     /// </summary>
     [Theory]
     [InlineData(false)]
@@ -201,15 +205,130 @@ public sealed class QuestDetailPaneLinkTests
             Assert.Same(elsewhere, FocusedElement());
         });
 
-    /// <summary>Only the click handler of the links may use the way in that moves the focus.</summary>
+    /// <summary>
+    /// A progress event or a profile setting gives the pane new rows for the same quest, and the
+    /// focused link is not among them. The focus went to the window then.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(QuestLists))]
+    public void A_refresh_that_replaces_the_focused_link_keeps_the_focus_in_the_pane(string list, string block)
+        => InWindow(list, block, (pane, blocks, link, _, _) =>
+        {
+            Assert.True(link.Focus());
+
+            Refresh(pane, blocks, list);
+
+            Assert.Same(pane.Find<ScrollViewer>("DetailScrollViewer"), FocusedElement());
+            Assert.DoesNotContain(link, LinksIn(pane.Root));
+        });
+
     [Fact]
-    public void The_page_moves_the_focus_to_the_pane_for_a_link_only()
+    public void A_refresh_that_replaces_the_focused_checkbox_keeps_the_focus_in_the_pane()
+        => InWindow("NextQuestsList", "NextQuestsSectionWrapper", (pane, blocks, _, _, _) =>
+        {
+            Refresh(pane, blocks, "NextQuestsList");
+            Assert.True(ObjectiveCheckBox(pane).Focus());
+
+            Refresh(pane, blocks, "NextQuestsList");
+
+            Assert.Same(pane.Find<ScrollViewer>("DetailScrollViewer"), FocusedElement());
+        });
+
+    /// <summary>The buttons are not built again, also not when the blocks change their order.</summary>
+    [Theory]
+    [InlineData("BtnWiki", QuestStatus.Locked)]
+    [InlineData("BtnShowKappaQuests", QuestStatus.Locked)]
+    [InlineData("BtnShowKappaQuests", QuestStatus.Active)]
+    public void A_refresh_leaves_the_focus_on_a_button_of_the_pane(string name, QuestStatus status)
+        => InWindow("NextQuestsList", "NextQuestsSectionWrapper", (pane, blocks, _, _, _) =>
+        {
+            pane.Show("KappaProgressSection");
+            pane.Root.UpdateLayout();
+            var button = pane.Find<Button>(name);
+            Assert.True(button.Focus());
+
+            Refresh(pane, blocks, "NextQuestsList", status);
+
+            Assert.Same(button, FocusedElement());
+        });
+
+    /// <summary>A refresh builds the rows of the quest list again too, and one can have the focus.</summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_refresh_takes_no_focus_from_outside_the_pane(bool isReplaced)
+        => InWindow("NextQuestsList", "NextQuestsSectionWrapper", (pane, blocks, _, elsewhere, _) =>
+        {
+            Assert.True(elsewhere.Focus());
+
+            Refresh(pane, blocks, "NextQuestsList");
+            if (isReplaced) ((StackPanel)elsewhere.Parent).Children.Remove(elsewhere);
+
+            var focused = FocusedElement();
+            if (!isReplaced) Assert.Same(elsewhere, focused);
+            Assert.NotSame(pane.Find<ScrollViewer>("DetailScrollViewer"), focused);
+        });
+
+    /// <summary>The player reads on where they were: the focus alone scrolls nothing (R4).</summary>
+    [Fact]
+    public void A_refresh_that_moves_the_focus_keeps_the_scroll_position()
+        => InWindow("NextQuestsList", "NextQuestsSectionWrapper", (pane, blocks, _, _, _) =>
+        {
+            var scroller = pane.Find<ScrollViewer>("DetailScrollViewer");
+            scroller.Height = 60;
+            pane.Find<FrameworkElement>("NextQuestsSectionWrapper").Height = 400;
+            Refresh(pane, blocks, "NextQuestsList");
+            Assert.True(ObjectiveCheckBox(pane).Focus());
+            FocusedElement();
+            scroller.ScrollToVerticalOffset(120);
+            pane.Root.UpdateLayout();
+            Assert.Equal(120, scroller.VerticalOffset);
+
+            Refresh(pane, blocks, "NextQuestsList");
+
+            Assert.Same(scroller, FocusedElement());
+            Assert.Equal(120, scroller.VerticalOffset);
+        });
+
+    /// <summary>
+    /// The class of the blocks moves the focus, and the page only calls it: for a link from the
+    /// click handler, and for every other refresh before the first row is replaced. After that,
+    /// the element with the focus can be gone.
+    /// </summary>
+    [Fact]
+    public void The_page_leaves_the_focus_to_the_blocks_and_calls_them_before_it_replaces_a_row()
     {
         var page = SourceGuards.Read("TarkovHelper", "Pages", "QuestListPage.xaml.cs");
 
         Assert.Single(System.Text.RegularExpressions.Regex.Matches(page, @"\bOpenFromLink\("));
         Assert.DoesNotContain("DetailScrollViewer.Focus", page, StringComparison.Ordinal);
+
+        var update = SourceGuards.MemberBody(page, "private void UpdateDetailPanel(");
+        var show = update.IndexOf("_detailBlocks.Show(", StringComparison.Ordinal);
+        Assert.True(show >= 0);
+        Assert.All(
+            new[] { ".ItemsSource =", "UpdateObjectivesSection(", "LoadRequiredItems(" },
+            rows => Assert.True(
+                update.IndexOf(rows, StringComparison.Ordinal) > show, $"'{rows}' comes before the blocks"));
     }
+
+    /// <summary>What the page does with its rows when it shows the same quest again.</summary>
+    private static void Refresh(
+        QuestDetailPaneMarkup pane, QuestDetailBlocks blocks, string list,
+        QuestStatus status = QuestStatus.Locked)
+    {
+        blocks.Show("shown", status);
+        pane.Find<ItemsControl>(list).ItemsSource = RowsOf(list, "Hidden Layer");
+
+        pane.Show("ObjectivesSection");
+        var objectives = pane.Find<StackPanel>("ObjectivesList");
+        objectives.Children.Clear();
+        objectives.Children.Add(new ObjectiveRow("Find it", false, "Optional", Brushes.White, Brushes.White));
+        pane.Root.UpdateLayout();
+    }
+
+    private static CheckBox ObjectiveCheckBox(QuestDetailPaneMarkup pane)
+        => Descendants<CheckBox>(pane.Find<StackPanel>("ObjectivesList")).Single();
 
     /// <summary>What the page does with its rows when it shows another quest.</summary>
     private static void ShowOtherQuest(QuestDetailPaneMarkup pane, QuestDetailBlocks blocks, string list)
@@ -231,8 +350,9 @@ public sealed class QuestDetailPaneLinkTests
 
     /// <summary>
     /// Runs a case with the pane in a window, which the keyboard focus needs, and with a control
-    /// before the pane, as the quest list is. It is a message-only window: Windows never shows or
-    /// activates one, so the case takes no focus from the desktop that the tests run on.
+    /// before the pane, as the quest list is. It is a message-only window, which Windows never
+    /// shows. It still takes the focus of the desktop while the case runs, so a case fails when
+    /// another program takes the focus in that time.
     /// </summary>
     private static void InWindow(
         string list, string block,
@@ -312,13 +432,16 @@ public sealed class QuestDetailPaneLinkTests
     {
         var pane = Create();
         pane.Show(block);
-        var row = Link("Hidden Layer");
-        pane.Find<ItemsControl>(list).ItemsSource = list == "PrerequisitesList"
-            ? new object[] { new PrerequisiteGroupViewModel { Items = { row } } }
-            : new object[] { row };
+        pane.Find<ItemsControl>(list).ItemsSource = RowsOf(list, "Hidden Layer");
         Arrange(pane.Root, MinWidth);
         return pane;
     }
+
+    /// <summary>One row for a quest with this name, in the form that the list takes.</summary>
+    private static object[] RowsOf(string list, string quest)
+        => list == "PrerequisitesList"
+            ? new object[] { new PrerequisiteGroupViewModel { Items = { Link(quest) } } }
+            : new object[] { Link(quest) };
 
     /// <summary>
     /// A key event must name the source of the input. This one has no window, so the case takes
