@@ -1284,7 +1284,7 @@ namespace TarkovDBEditor.Services
                     $"{withoutIcon.Count} item(s) with a game record have no icon: "
                     + string.Join("; ", withoutIcon.Take(10).Select(i => $"{i.Name} ({i.Reason}) as {i.Id}.png"))
                     + (withoutIcon.Count > 10 ? "; ... The run log lists all of them" : "")
-                    + ". Nothing was written to the database. Run the refresh again to download the missing icons. "
+                    + ". Nothing was written to the database. Run the step 'refresh' again to download the missing icons. "
                     + "When the link itself is dead, put a picture under the name given here into wiki_data/icons first.");
             }
 

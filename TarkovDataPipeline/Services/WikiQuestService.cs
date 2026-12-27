@@ -227,7 +227,7 @@ namespace TarkovDBEditor.Services
                         throw new InvalidOperationException(
                             $"Could not read Category:{category}, which lists the pages the crawl excludes. "
                             + "Continuing would publish every page of that category as a live quest. "
-                            + $"Run the crawl again when the wiki answers: {ex.Message}", ex);
+                            + $"Run the step 'fetch' again when the wiki answers: {ex.Message}", ex);
                     }
 
                     using (doc)
@@ -522,7 +522,7 @@ namespace TarkovDBEditor.Services
                 throw new InvalidOperationException(
                     $"{batchFailures.Count} of {totalBatches} export batches failed "
                     + $"({result.Failed} pages). The quest cache is incomplete, so refreshing from it would "
-                    + "drop every quest whose page did not arrive. Re-run the export.\n  "
+                    + "drop every quest whose page did not arrive. Run the step 'fetch' again.\n  "
                     + string.Join("\n  ", batchFailures.Take(10))
                     + (batchFailures.Count > 10 ? $"\n  ... and {batchFailures.Count - 10} more" : ""));
             }

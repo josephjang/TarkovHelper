@@ -461,6 +461,7 @@ public sealed class RefreshGuardTests
             RefreshDataService.RefreshGuards.AssertGameItemsHaveIcons(new[] { ("row-key", "Tarkolas figurine", "403 (Forbidden)") }));
 
         Assert.Contains("Tarkolas figurine (403 (Forbidden)) as row-key.png", error.Message);
+        Assert.Contains("Run the step 'refresh' again", error.Message);
     }
 
     [Fact]
@@ -2894,6 +2895,27 @@ public sealed class RefreshGuardTests
 
             Assert.Contains("Category:Historical content", error.Message);
             Assert.Contains("live quest", error.Message);
+            Assert.Contains("Run the step 'fetch' again when the wiki answers", error.Message);
+        }
+        finally
+        {
+            DeleteDirectory(basePath);
+        }
+    }
+
+    [Fact]
+    public async Task A_crawl_that_gets_no_page_bodies_fails_and_names_the_step_to_run_again()
+    {
+        using var wiki = new StubWiki();
+        using var crawl = wiki.NewService(out var basePath);
+        try
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => crawl.UpdateQuestCacheAsync(new[] { "Stirrup" }));
+
+            Assert.Contains("The quest cache is incomplete", error.Message);
+            Assert.Contains("403", error.Message);
+            Assert.Contains("Run the step 'fetch' again.", error.Message);
         }
         finally
         {
@@ -2916,7 +2938,7 @@ public sealed class RefreshGuardTests
 
     /// <summary>
     /// A MediaWiki categorymembers endpoint that answers from a dictionary, so the real crawl
-    /// runs with no network. Stubbing at the transport is deliberate: the decision under test
+    /// runs with no network. It refuses every export of page bodies. Stubbing at the transport is deliberate: the decision under test
     /// lives in <see cref="WikiQuestService.GetAllQuestPagesAsync"/> itself, and any fake that
     /// replaced the method would assert nothing about it.
     /// </summary>
@@ -2949,6 +2971,8 @@ public sealed class RefreshGuardTests
             var client = new HttpClient(new Handler(this));
             _clients.Add(client);
             field.SetValue(service, client);
+            // The export client holds the HttpClient it was made with, so it needs the stub too.
+            TestReflection.SetPrivateField(service, "_exportClient", new MediaWikiExportClient(client));
             return service;
         }
 
@@ -2967,6 +2991,10 @@ public sealed class RefreshGuardTests
             protected override Task<HttpResponseMessage> SendAsync(
                 HttpRequestMessage request, System.Threading.CancellationToken cancellationToken)
             {
+                // Only the export of page bodies is a POST.
+                if (request.Method == HttpMethod.Post)
+                    return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.Forbidden));
+
                 var query = System.Web.HttpUtility.ParseQueryString(request.RequestUri!.Query);
                 var category = (query["cmtitle"] ?? "").Replace("Category:", "");
 

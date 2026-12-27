@@ -729,6 +729,20 @@ public sealed class TarkovDevJsonClientTests
     }
 
     [Fact]
+    public async Task A_hideout_part_without_items_and_traders_names_the_step_to_run_again()
+    {
+        // This server has the tasks only, so the two parts that the hideout part needs fail.
+        using var server = FakeServer.WithTasks();
+        using var client = server.CreateClient();
+        using var service = new TarkovDevDataService(NewCacheDir(), client);
+
+        var result = await service.CacheAllDataAsync();
+
+        Assert.False(result.Hideout.Success);
+        Assert.Contains("Fix those parts and run the step 'fetch' again.", result.Hideout.Error);
+    }
+
+    [Fact]
     public async Task A_cache_file_that_was_written_records_its_etag_for_the_next_run()
     {
         using var server = FakeServer.WithTasks();

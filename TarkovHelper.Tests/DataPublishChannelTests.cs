@@ -1038,6 +1038,7 @@ public sealed class DataPublishChannelTests : IDisposable
 
         Assert.False(published.Success);
         Assert.Contains("in use by another connection", published.ErrorMessage);
+        Assert.Contains("run the step 'compare' or 'publish' again", published.ErrorMessage);
         Assert.DoesNotContain("Rebuild the database", published.ErrorMessage);
         // Refused before it wrote anything, so the endpoint still serves what it did.
         Assert.Equal(OldDb, await File.ReadAllBytesAsync(Path.Combine(ChannelDir(repo, 1), DatabaseFile)));
@@ -1169,6 +1170,17 @@ public sealed class DataPublishChannelTests : IDisposable
         Assert.Equal(PublishedNewDb, await File.ReadAllBytesAsync(Path.Combine(ChannelDir(repo, 1), DatabaseFile)));
         // The publish lets the database go when it is done.
         Assert.Equal(0, await CommitAsync());
+    }
+
+    [Fact]
+    public async Task A_publish_of_a_comparison_without_a_channel_names_the_step_to_run_again()
+    {
+        using var service = new DataPublishService(NewSource(NewDb), NewRepo());
+
+        var published = await service.PublishAsync(new DataPublishService.ComparisonResult(), "1.0.11");
+
+        Assert.False(published.Success);
+        Assert.Contains("run the step 'compare' again", published.ErrorMessage);
     }
 
     #endregion

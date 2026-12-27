@@ -528,8 +528,8 @@ public class DataPublishService : IDisposable
                 $"{databasePath} holds data the builds in the field cannot read correctly",
                 problems)
             + "\n\nEvery install downloads what this publishes and applies it without checking it, "
-            + "so this stops here. Correct the rows named above in TarkovDBEditor, or re-run the "
-            + "refresh, and compare again.";
+            + "so this stops here. Correct the rows named above in TarkovDBEditor, or run the "
+            + "step 'refresh' again. Then run the step 'compare' again.";
     }
 
     /// <summary>
@@ -619,12 +619,14 @@ public class DataPublishService : IDisposable
             // is one, when it is open on this very database.
             5 or 6 =>
                 $"{databasePath} is in use by another connection ({ex.Message}).\n\n" +
-                "Close TarkovDBEditor and any other SQLite tool that has it open, then retry.",
+                "Close TarkovDBEditor and any other SQLite tool that has it open, then run the step " +
+                "'compare' or 'publish' again.",
             // SQLITE_PERM / SQLITE_READONLY / SQLITE_CANTOPEN: the file is there but this
             // process may not open it the way it needs to.
             3 or 8 or 14 =>
                 $"{databasePath} cannot be opened ({ex.Message}).\n\n" +
-                "Clear the file's read-only attribute, check the folder's permissions, and retry.",
+                "Clear the file's read-only attribute, check the folder's permissions, and run the step " +
+                "'compare' or 'publish' again.",
             // SQLITE_CORRUPT / SQLITE_NOTADB: the file is not a database. Publishing it
             // anyway would ship whatever it actually is to every install.
             11 or 26 =>
@@ -1196,7 +1198,7 @@ public class DataPublishService : IDisposable
         {
             if (comparison.ChannelDirPath == null)
             {
-                Fail(result, "Comparison did not resolve a data channel; re-run the comparison.");
+                Fail(result, "Comparison did not resolve a data channel; run the step 'compare' again.");
                 return result;
             }
 
