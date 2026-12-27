@@ -330,10 +330,14 @@ Persistence, wording and tests:
   the user selects "Any location". Accepted: the list of that user must not
   change without an action (D3), and the option with its count is now on the
   screen.
-- The drop-down list is a new control. The combo box gave keyboard handling and
-  screen reader support. A WPF list box with multiple selection gives most of
-  this for the options. The button, "Clear" and the movement of the focus are
-  new. R11 and R15 cover them.
+- The drop-down list is a new control, `MapFilterBox`. It is a combo box without
+  items of its own, because a combo box selects only one. WPF still gives the
+  button, the closing on a click outside, the return of the focus and the
+  expanded state. A list box with multiple selection holds the options. It gives
+  most of their keyboard and screen reader support. Three parts are new: the
+  "Clear" command, the Enter and Space keys that open the list, and some moves
+  of the focus. The focus goes to the first option when the list opens, when the
+  focused option goes and after "Clear". R11 and R15 cover the new parts.
 - The wider control moves the point where the filter bar wraps. In a layout run
   the bar kept its height at the minimum and at the default window width. At a
   bar width of 852 it got one more line in English and Korean. Accepted: the bar
