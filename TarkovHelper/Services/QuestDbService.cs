@@ -405,10 +405,10 @@ public sealed class QuestDbService
     /// as do the comma, question mark, colon and quote this used to strip.
     /// </para>
     /// <para>
-    /// TarkovDBEditor writes the stored column from its own copy of this rule
-    /// (<c>QuestNormalizedName.SqlForm</c>); the two cannot share code because the editor
-    /// depends on nothing in this project. TarkovHelper.Tests pins all three spellings - this
-    /// one, the editor's, and the SQL itself evaluated by SQLite - against each other.
+    /// TarkovDataPipeline writes the stored column from its own copy of this rule
+    /// (<c>QuestNormalizedName.SqlForm</c>); the two cannot share code because the pipeline
+    /// refers to nothing in this project. TarkovHelper.Tests pins all three spellings - this
+    /// one, the pipeline's, and the SQL itself evaluated by SQLite - against each other.
     /// </para>
     /// </summary>
     public static string GenerateNormalizedName(string? name)
