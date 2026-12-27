@@ -115,15 +115,18 @@ for "on this map". That rule knows a map's aliases and display name. Today the
 drawer compares the map key only (`MatchesMapKey`), so it hides objectives on
 The Lab and The Labyrinth that the map draws. One `MapPage` method refreshes the
 markers first and then the drawer if it is open. Progress events, a map change,
-a chip click, the marker switch and a data update all call it. The profile
-setting events that `QuestListPage` listens to call it through a
-`RefreshCoalescer`, as on that page, because one profile change raises many of
-them. The drawer keeps its scroll position in a refresh that the user did not
-start. Today each refresh scrolls to the selected objective. In the drawer list,
-a quest's section is a label before its name. The section is also the first sort
-key, with the "Group" checkbox on or off (R17). `MapPage` also listens to
-`QuestDbService.DataRefreshed`, so the sections are right whichever service
-finishes first.
+a chip click and the marker switch call it directly. The profile setting events
+that `QuestListPage` listens to call it through a `RefreshCoalescer`, as on that
+page, because one profile change raises many of them. A data update uses the same
+`RefreshCoalescer`. `MapPage` also listens to `QuestDbService.DataRefreshed`, so
+the sections are right whichever service finishes first. That event and each
+reload of the map data only book the refresh. One data update therefore causes
+one refresh, or a few when the loads finish at different times. The drawer keeps
+its scroll position in a refresh that the user did not start. A language change
+and a return to the tab count as started by the user. Today each refresh scrolls
+to the selected objective. In the drawer list, a quest's section is a label
+before its name. The section is also the first sort key, with the "Group"
+checkbox on or off (R17).
 
 ### Files touched
 
@@ -138,14 +141,17 @@ finishes first.
 - `TarkovHelper/Services/Settings/`: `QuestListSettings`, `MapSettings`
 - `TarkovHelper/Services/Map/`: `QuestObjectiveService`, and the new
   `MapObjectives` (which objectives count, and the order of the drawer)
-- `TarkovHelper/Pages/`: `QuestListPage`, the new row builder `QuestListRows`, and
-  the new `QuestRowStyleSelector`
+- `TarkovHelper/Pages/`: `QuestListPage`, the new row builder `QuestListRows`, the
+  new `QuestRowStyleSelector`, and `RenderPass` (its comment only)
 - `TarkovHelper/Pages/Components/`: the new `SectionHeaderButton` and
   `FillFirstWrapPanel`
 - `TarkovHelper/Pages/Map/`: `MapPage`, `MapQuestMarkerManager`, and the new
-  `MapSectionFilter` (the state of the chips and the hint)
+  `MapSectionFilter` (the state of the chips and the hint). The unused copies
+  `QuestObjectiveViewModel`, `QuestGroupHeader` and `QuestDrawerTemplateSelector`
+  in `ViewModels/` are deleted. The classes in use stay in `MapPage.xaml.cs`.
 - `TarkovHelper.Tests/`: the tests in Test Strategy, `E2ETestHarness`,
-  `E2EQuestData`, `DataFormatBaseline.v1.json`
+  `E2EQuestData`, `DataFormatBaseline.v1.json`, `RenderPassStatusGuardTests` (no
+  exemption for `MapPage`)
 - `data/v1/`, `docs/database-schema.md`, `docs/database-update-mechanism.md`
 - `feature-quest-unlock-sort.md` and `feature-quest-unlock-sort.ko.md`
 
@@ -256,13 +262,15 @@ off. A header row would stand before it.
 
 ## Verification
 
-The checks ran on 2026-12-27 on the finished code with db_version 1.3.1. Only
-documents changed after them.
+The checks ran on 2026-12-27 with db_version 1.3.1. The deep review of this change
+then changed the code, mostly in `MapPage`. The build and the tests outside the
+E2E category ran again after that. The other results below are from before it,
+unless they say otherwise.
 
 **Checked**
 
-- **Build and tests.** `dotnet build TarkovHelper.sln` gives no warning. All 2238
-  tests outside the E2E category pass, and 140 of them are new.
+- **Build and tests.** `dotnet build TarkovHelper.sln` gives no warning. All 2255
+  tests outside the E2E category pass, and 157 of them are new.
 - **E2E.** One run of the whole category passes: 56 passed, none failed, 7 of them
   new. The run skips the two tests of `LegacySmokeE2ETests`, which need a released
   build. R3 below has their result.
