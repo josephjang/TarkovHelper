@@ -1,0 +1,217 @@
+using System.Windows;
+using System.Windows.Controls;
+using System.Windows.Documents;
+using System.Windows.Input;
+using System.Windows.Media;
+using TarkovHelper.Models;
+using TarkovHelper.Pages;
+using TarkovHelper.Services;
+using static TarkovHelper.Tests.QuestDetailPaneMarkup;
+using static TarkovHelper.Tests.QuestListFitTests;
+// The test project also references WinForms (for TarkovDBEditor); disambiguate the colliding types.
+using Cursors = System.Windows.Input.Cursors;
+using KeyEventArgs = System.Windows.Input.KeyEventArgs;
+using Rectangle = System.Windows.Shapes.Rectangle;
+
+namespace TarkovHelper.Tests;
+
+/// <summary>
+/// The quest names of the detail pane as links (2026-12-27-quest-detail-pane.md, R12). A
+/// prerequisite used to look like a link under the mouse only and could not take the keyboard
+/// focus, and an other choice was plain text.
+/// </summary>
+// Each case joins an STA thread to build the markup.
+[Collection(SchedulingSensitiveCollection.Name)]
+public sealed class QuestDetailPaneLinkTests
+{
+    /// <summary>The lists of the pane that name quests, with the block that each one is in.</summary>
+    public static TheoryData<string, string> QuestLists() => new()
+    {
+        { "PrerequisitesList", "PrerequisitesSectionWrapper" },
+        { "AlternativeQuestsList", "AlternativeQuestsSectionWrapper" },
+    };
+
+    [Theory]
+    [MemberData(nameof(QuestLists))]
+    public void Every_quest_name_is_a_link_that_shows_it_and_takes_the_focus(string list, string block)
+    {
+        var link = StaThread.Run(() =>
+        {
+            var pane = PaneWithOneQuest(list, block);
+            var name = LinksIn(pane.Find<ItemsControl>(list)).Single();
+            return (
+                Text: QuestDetailPaneMarkup.TextOf(name),
+                Underlined: name.TextDecorations.SequenceEqual(TextDecorations.Underline),
+                TextColor: name.Foreground == pane.Root.FindResource("TextPrimaryBrush"),
+                name.Cursor,
+                name.Focusable,
+                IsTabStop: KeyboardNavigation.GetIsTabStop(name));
+        });
+
+        Assert.Equal("Hidden Layer", link.Text);
+        Assert.True(link.Underlined, "the name has no underline while the mouse is elsewhere");
+        Assert.True(link.TextColor);
+        Assert.Equal(Cursors.Hand, link.Cursor);
+        Assert.True(link.Focusable && link.IsTabStop, "Tab does not reach the name");
+    }
+
+    /// <summary>
+    /// An ItemsControl is a stop of the Tab key by default. The player would press Tab and see
+    /// nothing move before each block that lists quests.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(QuestLists))]
+    public void Tab_stops_at_the_links_and_not_at_the_lists_around_them(string list, string block)
+    {
+        var focusableLists = StaThread.Run(() =>
+        {
+            var pane = PaneWithOneQuest(list, block);
+            return Descendants<ItemsControl>(pane.Find<FrameworkElement>(block))
+                .Count(items => items.Focusable);
+        });
+
+        Assert.Equal(0, focusableLists);
+    }
+
+    [Theory]
+    [MemberData(nameof(QuestLists))]
+    public void Enter_on_a_link_does_what_a_click_does(string list, string block)
+    {
+        var clicks = StaThread.Run(() =>
+        {
+            var pane = PaneWithOneQuest(list, block);
+            var name = LinksIn(pane.Find<ItemsControl>(list)).Single();
+            var opened = new List<string?>();
+            name.Click += (sender, _) => opened.Add(
+                ((sender as FrameworkContentElement)?.DataContext as QuestLinkViewModel)?.Task.NormalizedName);
+
+            name.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, new NoWindow(name), 0, Key.Enter)
+            {
+                RoutedEvent = Keyboard.KeyDownEvent,
+            });
+            return opened;
+        });
+
+        Assert.Equal(new[] { "Hidden Layer" }, clicks);
+    }
+
+    /// <summary>
+    /// The mouse and the keyboard mark a link in the same way, and the frame around the focused
+    /// one has a color that shows on the dark pane. WPF draws a black frame by default.
+    /// </summary>
+    [Fact]
+    public void A_link_answers_the_mouse_and_the_focus_with_the_accent_color()
+    {
+        var (marks, frame) = StaThread.Run(() =>
+        {
+            var pane = Create();
+            var accent = pane.Root.FindResource("AccentBrush");
+            var style = (Style)pane.Root.FindResource("QuestLink");
+            var triggers = style.Triggers.OfType<Trigger>()
+                .Where(t => t.Setters.OfType<Setter>().Any(
+                    s => s.Property == TextElement.ForegroundProperty && s.Value == accent))
+                .Select(t => t.Property.Name)
+                .ToArray();
+
+            var focus = (Style)style.Setters.OfType<Setter>()
+                .Single(s => s.Property == FrameworkContentElement.FocusVisualStyleProperty).Value;
+            var template = (ControlTemplate)focus.Setters.OfType<Setter>().Single().Value;
+            return (triggers, ((Rectangle)template.LoadContent()).Stroke == accent);
+        });
+
+        Assert.Equal(new[] { "IsMouseOver", "IsKeyboardFocused" }, marks);
+        Assert.True(frame, "the frame of the focused link is not in the accent color");
+    }
+
+    /// <summary>
+    /// The handler is stripped from the markup that the cases above parse, so its name is pinned
+    /// here: one template, one handler, and the same way in as every other navigation, which is
+    /// what keeps the filters and opens a collapsed section.
+    /// </summary>
+    [Fact]
+    public void Every_link_opens_its_quest_through_the_shared_navigation()
+    {
+        var link = Assert.Single(
+            Named("QuestLinkRow").Descendants(), e => e.Name.LocalName == "Hyperlink");
+        Assert.Equal("QuestLink_Click", (string?)link.Attribute("Click"));
+
+        var page = SourceGuards.Read("TarkovHelper", "Pages", "QuestListPage.xaml.cs");
+        Assert.Matches(
+            @"SelectQuestInternal\(\w+\);", SourceGuards.MemberBody(page, "void QuestLink_Click("));
+    }
+
+    #region The groups of the Prerequisites block
+
+    private static TaskRequirement Row(string quest, int group = 0, string type = "complete") => new()
+    {
+        TaskNormalizedName = quest, GroupId = group, Status = new List<string> { type },
+    };
+
+    private static List<PrerequisiteGroupViewModel> GroupsOf(params TaskRequirement[] rows)
+        => PrerequisiteGroupViewModel.BuildFor(
+            new TarkovTask { Name = "shown", TaskRequirements = rows.ToList() },
+            // "gone" stands for a quest that the loaded data does not have.
+            row => row.TaskNormalizedName == "gone"
+                ? null
+                : new TarkovTask { Name = row.TaskNormalizedName, NormalizedName = row.TaskNormalizedName },
+            quest => Link(quest.Name),
+            TestLocalization.WithLanguage(AppLanguage.EN));
+
+    private static string[] Describe(IEnumerable<PrerequisiteGroupViewModel> groups)
+        => groups.Select(g => (g.IsOrGroup ? "or: " : "") + string.Join(
+            " ", g.Items.Select(i => (i.IsOrItem ? "OR " : i.HasBullet ? "* " : "") + i.DisplayName))).ToArray();
+
+    [Fact]
+    public void A_quest_without_requirements_has_no_groups()
+        => Assert.Empty(GroupsOf());
+
+    [Fact]
+    public void Plain_requirements_come_first_and_each_OR_group_is_one_group()
+        => Assert.Equal(
+            new[] { "* a", "* b", "or: * x OR y" },
+            Describe(GroupsOf(Row("x", 1), Row("a"), Row("y", 1), Row("b"))));
+
+    [Fact]
+    public void An_OR_group_of_one_row_shows_as_a_plain_requirement()
+        => Assert.Equal(new[] { "* x" }, Describe(GroupsOf(Row("x", 1))));
+
+    [Fact]
+    public void A_requirement_on_a_quest_that_is_not_loaded_has_no_row()
+    {
+        Assert.Empty(GroupsOf(Row("gone")));
+        // The first row that shows is the one without the OR before it.
+        Assert.Equal(new[] { "or: * y" }, Describe(GroupsOf(Row("gone", 1), Row("y", 1))));
+    }
+
+    [Fact]
+    public void An_OR_group_has_its_label_in_the_language_of_the_app()
+        => Assert.Equal("OR Group", GroupsOf(Row("x", 1), Row("y", 1)).Single().OrGroupLabel);
+
+    #endregion
+
+    private static QuestDetailPaneMarkup PaneWithOneQuest(string list, string block)
+    {
+        var pane = Create();
+        pane.Show(block);
+        var row = Link("Hidden Layer");
+        pane.Find<ItemsControl>(list).ItemsSource = list == "PrerequisitesList"
+            ? new object[] { new PrerequisiteGroupViewModel { Items = { row } } }
+            : new object[] { row };
+        Arrange(pane.Root, NarrowestContent);
+        return pane;
+    }
+
+    /// <summary>
+    /// A key event must name the source of the input. This one has no window, so the case takes
+    /// no focus and no key from the desktop that the tests run on.
+    /// </summary>
+    private sealed class NoWindow : PresentationSource
+    {
+        internal NoWindow(DependencyObject link)
+            => RootVisual = (Visual)LogicalTreeHelper.GetParent(link);
+
+        public override Visual RootVisual { get; set; }
+        public override bool IsDisposed => false;
+        protected override CompositionTarget GetCompositionTargetCore() => null!;
+    }
+}

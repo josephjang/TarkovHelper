@@ -188,6 +188,37 @@ namespace TarkovHelper.Pages
     }
 
     /// <summary>
+    /// One quest that the detail pane names: a prerequisite or an other choice. One shape and one
+    /// row template (QuestLinkRow in QuestListPage.xaml) for all of them, so every quest name of
+    /// the pane is the same link (2026-12-27-quest-detail-pane.md, R12).
+    /// </summary>
+    public class QuestLinkViewModel
+    {
+        public TarkovTask Task { get; set; } = null!;
+        public string DisplayName { get; set; } = string.Empty;
+
+        /// <summary>The quest's trader, or empty in a block that does not name one.</summary>
+        public string TraderName { get; set; } = string.Empty;
+
+        /// <summary>
+        /// The trader as it follows the name, with the space before it: the two are one text, so
+        /// they wrap as one.
+        /// </summary>
+        public string TraderSuffix => TraderName.Length > 0 ? $" ({TraderName})" : string.Empty;
+
+        public string StatusText { get; set; } = string.Empty;
+        public Brush StatusBackground { get; set; } = Brushes.Gray;
+
+        /// <summary>Whether the row starts with a bullet, as the rows of a list block do.</summary>
+        public bool HasBullet { get; set; }
+        public Visibility BulletVisibility => HasBullet ? Visibility.Visible : Visibility.Collapsed;
+
+        /// <summary>Whether the row is the second or a later one of an OR group.</summary>
+        public bool IsOrItem { get; set; }
+        public Visibility OrSeparatorVisibility => IsOrItem ? Visibility.Visible : Visibility.Collapsed;
+    }
+
+    /// <summary>
     /// Prerequisite group view model for displaying OR/AND grouped prerequisites
     /// </summary>
     public class PrerequisiteGroupViewModel
@@ -198,21 +229,55 @@ namespace TarkovHelper.Pages
         public string OrGroupLabel { get; set; } = string.Empty;
         public Visibility OrLabelVisibility => IsOrGroup ? Visibility.Visible : Visibility.Collapsed;
         public Brush OrGroupBackground => IsOrGroup ? new SolidColorBrush(Color.FromArgb(30, 33, 150, 243)) : Brushes.Transparent;
-        public List<PrerequisiteItemViewModel> Items { get; set; } = new();
-    }
+        public List<QuestLinkViewModel> Items { get; set; } = new();
 
-    /// <summary>
-    /// Single prerequisite item view model
-    /// </summary>
-    public class PrerequisiteItemViewModel
-    {
-        public TarkovTask? Task { get; set; }
-        public string DisplayName { get; set; } = string.Empty;
-        public string StatusText { get; set; } = string.Empty;
-        public Brush StatusBackground { get; set; } = Brushes.Gray;
-        public bool IsOrItem { get; set; }
-        public string OrSeparator => IsOrItem ? " OR " : "";
-        public Visibility OrSeparatorVisibility => IsOrItem ? Visibility.Visible : Visibility.Collapsed;
-        public string BulletText => IsOrItem ? "" : "• ";
+        /// <summary>
+        /// The groups of the Prerequisites block for one quest, in the order the pane has always
+        /// had: each requirement that must be met on its own first, then the OR groups. A row
+        /// whose quest is not in the loaded data has nothing to open and is left out.
+        /// </summary>
+        /// <param name="resolve">The quest that a requirement row names, or null.</param>
+        /// <param name="link">The row for one quest, with its name and badge of this pass.</param>
+        internal static List<PrerequisiteGroupViewModel> BuildFor(
+            TarkovTask task,
+            Func<TaskRequirement, TarkovTask?> resolve,
+            Func<TarkovTask, QuestLinkViewModel> link,
+            LocalizationService loc)
+        {
+            var requirements = task.TaskRequirements ?? new List<TaskRequirement>();
+            var groups = new List<PrerequisiteGroupViewModel>();
+
+            void Add(int groupId, IEnumerable<TaskRequirement> rows)
+            {
+                var items = new List<QuestLinkViewModel>();
+                foreach (var row in rows)
+                {
+                    if (resolve(row) is not { } quest) continue;
+
+                    var item = link(quest);
+                    item.IsOrItem = items.Count > 0;
+                    item.HasBullet = !item.IsOrItem;
+                    items.Add(item);
+                }
+
+                if (items.Count == 0) return;
+                groups.Add(new PrerequisiteGroupViewModel
+                {
+                    GroupId = groupId,
+                    OrGroupLabel = loc.QuestDetailOrGroup,
+                    Items = items,
+                });
+            }
+
+            // GroupId 0 is AND, so each of these is a group of its own.
+            foreach (var requirement in requirements.Where(r => r.GroupId == 0))
+                Add(0, new[] { requirement });
+
+            // An OR group of one row offers no choice, so it shows as a plain requirement.
+            foreach (var group in requirements.Where(r => r.GroupId > 0).GroupBy(r => r.GroupId))
+                Add(group.Count() == 1 ? 0 : group.Key, group);
+
+            return groups;
+        }
     }
 }
