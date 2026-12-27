@@ -1,4 +1,5 @@
 using TarkovHelper.Pages;
+using TarkovHelper.Services;
 
 namespace TarkovHelper.Tests;
 
@@ -85,5 +86,32 @@ internal static class QuestTabDriver
         app.SelectListItemAt("LstQuests", 0);
         AppDriver.PollUntil(() => app.GetElementText("TxtDetailName") == questName,
             $"detail panel to show '{questName}'");
+    }
+
+    /// <summary>
+    /// Opens a quest through its link in one of the detail pane's lists, and waits for the pane to
+    /// show it. The keyboard way starts at the Wiki button, the first control that every quest has.
+    /// </summary>
+    internal static void OpenQuestLink(
+        AppDriver app, string questName, string listAutomationId, bool withKeyboard = false)
+    {
+        var link = app.WaitForLink(questName, listAutomationId);
+        if (withKeyboard) app.OpenWithKeyboard("BtnWiki", link);
+        else app.ClickWithScroll(link, "DetailScrollViewer");
+        AppDriver.PollUntil(() => app.GetElementText("TxtDetailName") == questName,
+            $"detail panel to show '{questName}' after its link in '{listAutomationId}' was opened");
+    }
+
+    /// <summary>
+    /// Completes the shown quest, whose completion changes other quests too, and confirms that in
+    /// the dialog.
+    /// </summary>
+    internal static void CompleteAndConfirm(AppDriver app)
+    {
+        var title = TestLocalization.WithLanguage(AppLanguage.EN).CascadeConfirmTitle;
+        app.InvokeElement("BtnComplete");
+        AppDriver.Invoke(AppDriver.WaitForElementUnder(app.WaitForAppWindow(title), "BtnCascadeConfirm"));
+        app.WaitForAppWindowClosed(title);
+        app.WaitForElementVisibility("BtnReset", visible: true);
     }
 }

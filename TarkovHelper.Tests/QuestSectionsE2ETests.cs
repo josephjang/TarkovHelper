@@ -119,8 +119,7 @@ public sealed class QuestSectionsE2ETests : E2ETestBase
         app.SetTextBoxValue("TxtSearch", "");
         WaitUntil(() => app.GetListItemCount("LstQuests") > 2, "the cleared search to widen the list");
 
-        app.ClickTextElementWithScroll(prereqName, "PrerequisitesList", "DetailScrollViewer");
-        WaitForDetail(app, prereqName);
+        QuestTabDriver.OpenQuestLink(app, prereqName, "PrerequisitesList");
         app.WaitForListSelection("LstQuests", hasSelection: true);
         Assert.False(app.IsElementVisible("BtnShowInList"), "a collapsed section is not a filter");
         WaitUntil(() => StoredCollapsed(configDir).Count == 0, "the expansion to persist like a click");
@@ -158,8 +157,7 @@ public sealed class QuestSectionsE2ETests : E2ETestBase
         using var app = LaunchMaximized(configDir);
 
         OpenQuest(app, questName, "Locked");
-        app.ClickTextElementWithScroll(prereqName, "PrerequisitesList", "DetailScrollViewer");
-        WaitForDetail(app, prereqName);
+        QuestTabDriver.OpenQuestLink(app, prereqName, "PrerequisitesList");
         app.WaitForElementVisibility("BtnShowInList", visible: true);
         Assert.Equal(new[] { prereqSection }, StoredCollapsed(configDir));
 

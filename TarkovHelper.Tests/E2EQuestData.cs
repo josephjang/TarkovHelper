@@ -101,6 +101,21 @@ internal static class E2EQuestData
         => FindLockedQuestWithActivePrereq(
             where: "q.LoyaltySection IS NOT NULL AND p.LoyaltySection IS NOT NULL AND q.LoyaltySection <> p.LoyaltySection");
 
+    /// <summary>
+    /// The same pair with five objectives or more on both quests, so that the detail pane of
+    /// either one is longer than a low window. The quest is Active once its prerequisite is Done,
+    /// and both names are unique search substrings.
+    /// </summary>
+    public static (string QuestName, string PrereqName) FindLockedQuestWithActivePrereqAndLongPanes()
+    {
+        var pair = FindLockedQuestWithActivePrereq(where: $@"
+              (SELECT COUNT(*) FROM QuestObjectives o WHERE o.QuestId = q.Id) >= 5
+              AND (SELECT COUNT(*) FROM QuestObjectives o WHERE o.QuestId = p.Id) >= 5
+              AND {ReachableAtDefaultLevel("q")}
+              AND {UniqueSearchName("p")}");
+        return (pair.QuestName, pair.PrereqName);
+    }
+
     private static (string QuestName, LoyaltySection QuestSection, string PrereqName, LoyaltySection PrereqSection)
         FindLockedQuestWithActivePrereq(string where)
     {
