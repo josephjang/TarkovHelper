@@ -116,6 +116,9 @@ internal sealed class RenderPass
     internal (IReadOnlyList<TarkovTask> ToFail, IReadOnlyList<TarkovTask> Others) OtherChoicesOf(
         TarkovTask task)
     {
+        // Most quests have none, and the plan below walks every prerequisite of the quest.
+        if (!task.HasAlternatives) return (Array.Empty<TarkovTask>(), Array.Empty<TarkovTask>());
+
         var toFail = IsDone(task)
             ? Array.Empty<TarkovTask>()
             : Service.GetCompletionCascade(task, Progress).AlternativesToFail;
