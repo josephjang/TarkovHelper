@@ -14,6 +14,7 @@ using TarkovHelper.Services;
 using Point = System.Windows.Point;
 using Size = System.Windows.Size;
 using ComboBox = System.Windows.Controls.ComboBox;
+using ListBox = System.Windows.Controls.ListBox;
 using TextBox = System.Windows.Controls.TextBox;
 
 namespace TarkovHelper.Tests;
@@ -160,6 +161,52 @@ public sealed class QuestListFitTests
         foreach (var a in texts)
             foreach (var b in texts.Where(b => b != a))
                 Assert.False(a.Bounds.IntersectsWith(Rect.Inflate(b.Bounds, -1, -1)), $"'{a.Text}' covers '{b.Text}'");
+    }
+
+    /// <summary>
+    /// Both kinds of row set their Width to the viewport's, also after the list got narrower. The
+    /// test reads Width because a stretched row has the right ActualWidth too, until the virtualizing
+    /// panel remembers an old one. A header still cannot take the focus.
+    /// </summary>
+    [Fact]
+    public void Quest_rows_and_section_headers_are_as_wide_as_the_list()
+    {
+        const double wide = 600;
+
+        var (rows, isHeaderFocusable, headerName) = StaThread.Run(() =>
+        {
+            var root = Parse(Named("QuestListBoxItem"), Named("SectionHeaderListBoxItem"));
+            Dress(root, AppLanguage.EN, SettingsService.DefaultBaseFontSize);
+            var header = new QuestSectionHeader(
+                LoyaltySection.LL1, new QuestSectionCounts(Done: 1, Total: 2, Active: 1),
+                isExpanded: true, AppLanguage.EN);
+            var quest = new ListBoxItem { Content = "quest", Style = (Style)root.FindResource("QuestListBoxItem") };
+            var section = new ListBoxItem
+            {
+                Content = "section", DataContext = header, Style = (Style)root.FindResource("SectionHeaderListBoxItem"),
+            };
+            var list = new ListBox { Items = { section, quest } };
+            root.Children.Add(list);
+
+            var measured = new List<(double Viewport, double Quest, double Section)>();
+            foreach (var width in new[] { wide, ListMinWidth })
+            {
+                Arrange(root, width);
+                measured.Add((Descendants<ScrollViewer>(list).Single().ViewportWidth, quest.Width, section.Width));
+            }
+            return (measured, section.Focusable,
+                (Name: System.Windows.Automation.AutomationProperties.GetName(section), Expected: header.AccessibleName));
+        });
+
+        Assert.True(rows[1].Viewport < rows[0].Viewport, "the list did not get narrower");
+        Assert.All(rows, r =>
+        {
+            Assert.InRange(r.Viewport, 1, wide);
+            Assert.Equal(r.Viewport, r.Quest, 0.5);
+            Assert.Equal(r.Viewport, r.Section, 0.5);
+        });
+        Assert.False(isHeaderFocusable);
+        Assert.Equal(headerName.Expected, headerName.Name);
     }
 
     // ---- Arranging the real markup -------------------------------------------------------

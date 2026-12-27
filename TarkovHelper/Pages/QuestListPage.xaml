@@ -261,13 +261,9 @@
 
         <!-- Container of a section header row. Focusable is False so that neither a click nor an
              arrow key can select it: the button inside takes the focus instead. -->
-        <Style x:Key="SectionHeaderListBoxItem" TargetType="ListBoxItem">
+        <Style x:Key="SectionHeaderListBoxItem" TargetType="ListBoxItem"
+               BasedOn="{StaticResource QuestListBoxItem}">
             <Setter Property="Focusable" Value="False"/>
-            <Setter Property="HorizontalContentAlignment" Value="Stretch"/>
-            <!-- The viewport's width, for the reason given at QuestListBoxItem. -->
-            <Setter Property="HorizontalAlignment" Value="Left"/>
-            <Setter Property="Width" Value="{Binding ViewportWidth, RelativeSource={RelativeSource AncestorType=ScrollViewer}}"/>
-            <Setter Property="Padding" Value="0"/>
             <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
             <Setter Property="Template">
                 <Setter.Value>
