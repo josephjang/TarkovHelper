@@ -1,5 +1,6 @@
 using System.IO;
 using System.Runtime.ExceptionServices;
+using System.Windows.Interop;
 
 namespace TarkovHelper.Tests;
 
@@ -116,4 +117,23 @@ internal static class StaThread
         failure?.Throw();
         return result!;
     }
+}
+
+/// <summary>
+/// A window for a test that needs one, for example for the keyboard focus. It is a message-only
+/// window, which Windows never shows or activates. The test takes no focus from the desktop that
+/// it runs on.
+/// </summary>
+internal static class MessageOnlyWindow
+{
+    /// <summary>HWND_MESSAGE of the Windows API: the parent that makes a window message-only.</summary>
+    private static readonly IntPtr MessageOnlyParent = new(-3);
+
+    /// <summary>The window without content. The caller sets its root visual and disposes it.</summary>
+    internal static HwndSource Create(string name, int width, int height)
+        => new(new HwndSourceParameters(name, width, height)
+        {
+            ParentWindow = MessageOnlyParent,
+            WindowStyle = 0,
+        });
 }

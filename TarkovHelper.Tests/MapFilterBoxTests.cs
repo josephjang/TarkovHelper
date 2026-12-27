@@ -359,15 +359,8 @@ public sealed class MapFilterBoxTests
             });
             Box.SelectionChanged += (_, _) => SelectionChanges++;
 
-            // HWND_MESSAGE as the parent: the window itself never shows, on any desktop.
-            _window = new HwndSource(new HwndSourceParameters(nameof(MapFilterBoxTests), 600, 400)
-            {
-                ParentWindow = new IntPtr(-3),
-                WindowStyle = 0,
-            })
-            {
-                RootVisual = new StackPanel { Orientation = Orientation.Vertical, Children = { Before, root } },
-            };
+            _window = MessageOnlyWindow.Create(nameof(MapFilterBoxTests), 600, 400);
+            _window.RootVisual = new StackPanel { Orientation = Orientation.Vertical, Children = { Before, root } };
             Pump();
         }
 

@@ -392,9 +392,8 @@ public sealed class QuestDetailPaneLinkTests
     }
 
     /// <summary>
-    /// Runs a case with the pane in a window, which the keyboard focus needs. A control stands
-    /// before the pane, as the quest list does. It is a message-only window, which Windows never
-    /// shows or activates. The case takes no focus from the desktop that the tests run on.
+    /// Runs a case with the pane in a <see cref="MessageOnlyWindow"/>, which the keyboard focus
+    /// needs. A control stands before the pane, as the quest list does.
     /// </summary>
     private static void InWindow(
         string list, string block,
@@ -406,11 +405,7 @@ public sealed class QuestDetailPaneLinkTests
             blocks.Show("shown", QuestStatus.Locked);
             var elsewhere = new TextBox();
 
-            var messageOnly = new IntPtr(-3);
-            using var source = new HwndSource(new HwndSourceParameters("pane", 400, 600)
-            {
-                ParentWindow = messageOnly, WindowStyle = 0,
-            });
+            using var source = MessageOnlyWindow.Create("pane", 400, 600);
             var window = new StackPanel { Children = { elsewhere, pane.Root } };
             source.RootVisual = window;
             window.UpdateLayout();
