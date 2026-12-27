@@ -5,16 +5,17 @@ namespace TarkovHelper.Pages
 {
     /// <summary>
     /// The quest-list filter inputs as read from the filter bar controls, using the
-    /// control conventions: an empty string means "no filter" for SearchText, Trader,
-    /// and Map; StatusTag is a status-chip Tag ("All", "Active", "Locked", "Done",
-    /// "Failed", "Unavailable"); Faction is "bear", "usec", or null for no selection.
+    /// control conventions: an empty string means "no filter" for SearchText and Trader;
+    /// MapOptions holds the selected options of the map filter (<see cref="QuestMapOptions"/>),
+    /// and none means "no filter"; StatusTag is a status-chip Tag ("All", "Active", "Locked",
+    /// "Done", "Failed", "Unavailable"); Faction is "bear", "usec", or null for no selection.
     /// </summary>
     public sealed record QuestFilterCriteria(
         string SearchText,
         bool KappaOnly,
         bool ItemRequired,
         string Trader,
-        string Map,
+        IReadOnlyCollection<string> MapOptions,
         string StatusTag,
         string? Faction)
     {
@@ -25,6 +26,19 @@ namespace TarkovHelper.Pages
         /// recompute it, so treat the record as the one-shot filter-bar snapshot it is.
         /// </summary>
         public string NormalizedSearchText { get; } = SearchText?.Trim().ToLowerInvariant() ?? string.Empty;
+    }
+
+    /// <summary>
+    /// The options of the map filter. An option is the name of a map, as
+    /// <see cref="TarkovTask.Maps"/> has it, or <see cref="AnyLocation"/>.
+    /// </summary>
+    public static class QuestMapOptions
+    {
+        /// <summary>
+        /// The option that stands for the quests without a map. It is the word that the database
+        /// has as their location, so no map can have this name.
+        /// </summary>
+        public const string AnyLocation = "any";
     }
 
     /// <summary>
@@ -117,16 +131,17 @@ namespace TarkovHelper.Pages
     public static class QuestListFilter
     {
         public static bool Matches(QuestViewModel vm, QuestFilterCriteria criteria)
-            => MatchesNonStatusCriteria(vm, criteria)
+            => MatchesBaseCriteria(vm, criteria)
+               && MatchesMapOptions(vm, criteria.MapOptions)
                && MatchesStatusTag(vm, criteria.StatusTag)
                && MatchesFaction(vm, criteria.Faction, criteria.StatusTag);
 
         /// <summary>
-        /// Every criterion except status and faction — the expensive half (it lowercases
+        /// Every criterion except map, status and faction: the expensive part (it lowercases
         /// the three name fields per quest). Split out so <see cref="CountByStatusTag"/>
         /// can evaluate it once per quest instead of once per quest per status tag.
         /// </summary>
-        private static bool MatchesNonStatusCriteria(QuestViewModel vm, QuestFilterCriteria criteria)
+        private static bool MatchesBaseCriteria(QuestViewModel vm, QuestFilterCriteria criteria)
         {
             // Search filter (multi-language)
             var searchText = criteria.NormalizedSearchText;
@@ -152,16 +167,20 @@ namespace TarkovHelper.Pages
             if (!string.IsNullOrEmpty(criteria.Trader) && vm.Task.Trader != criteria.Trader)
                 return false;
 
-            // Map filter
-            if (!string.IsNullOrEmpty(criteria.Map))
-            {
-                if (vm.Task.Maps == null || !vm.Task.Maps.Any(m =>
-                    string.Equals(m, criteria.Map, StringComparison.OrdinalIgnoreCase)))
-                    return false;
-            }
-
             return true;
         }
+
+        /// <summary>
+        /// The map part of the predicate: a quest passes with any one of the selected options, and
+        /// with none selected every quest passes.
+        /// </summary>
+        private static bool MatchesMapOptions(QuestViewModel vm, IReadOnlyCollection<string> selected)
+            => selected.Count == 0 || selected.Any(option => MatchesMapOption(vm, option));
+
+        private static bool MatchesMapOption(QuestViewModel vm, string option)
+            => vm.Task.Maps is { Count: > 0 } maps
+                ? maps.Contains(option, StringComparer.OrdinalIgnoreCase)
+                : option == QuestMapOptions.AnyLocation;
 
         /// <summary>The status half of the predicate, for one status tag.</summary>
         private static bool MatchesStatusTag(QuestViewModel vm, string statusTag)
@@ -219,7 +238,7 @@ namespace TarkovHelper.Pages
         /// One pass: the status-independent criteria are evaluated once per quest and
         /// only the two cheap status/faction checks run per tag, so the shared work
         /// (three ToLowerInvariant calls per quest under a search) is not repeated once
-        /// per chip. <see cref="Matches"/> composes the same three parts, so the counts
+        /// per chip. <see cref="Matches"/> composes the same parts, so the counts
         /// are by construction what the list would show.
         /// </summary>
         public static Dictionary<string, int> CountByStatusTag(
@@ -233,7 +252,7 @@ namespace TarkovHelper.Pages
 
             foreach (var vm in viewModels)
             {
-                if (!MatchesNonStatusCriteria(vm, criteria))
+                if (!MatchesBaseCriteria(vm, criteria) || !MatchesMapOptions(vm, criteria.MapOptions))
                     continue;
 
                 foreach (var tag in statusTags)

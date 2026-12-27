@@ -959,7 +959,7 @@ namespace TarkovHelper.Pages
                 KappaOnly: ChkKappaOnly.IsChecked == true,
                 ItemRequired: ChkItemRequired.IsChecked == true,
                 Trader: SelectedTag(CmbTrader),
-                Map: SelectedTag(CmbMap),
+                MapOptions: SelectedTag(CmbMap) is { Length: > 0 } map ? new[] { map } : Array.Empty<string>(),
                 StatusTag: _statusTag,
                 Faction: RbBear.IsChecked == true ? "bear" : (RbUsec.IsChecked == true ? "usec" : null));
 
@@ -1159,7 +1159,7 @@ namespace TarkovHelper.Pages
         private static void SaveFilterSettings(QuestFilterCriteria criteria)
             => QuestListSettings.Instance.SaveFilterSnapshot(
                 criteria.KappaOnly, criteria.ItemRequired,
-                criteria.Trader, criteria.Map, criteria.StatusTag);
+                criteria.Trader, criteria.MapOptions.FirstOrDefault() ?? "", criteria.StatusTag);
 
         /// <summary>
         /// Selects the ComboBoxItem whose Tag equals <paramref name="tag"/>. When no item

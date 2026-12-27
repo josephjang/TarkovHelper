@@ -35,7 +35,7 @@ public sealed class QuestListRowsTests
         };
 
     private static QuestFilterCriteria Criteria(string statusTag = QuestStatusTags.All, string? faction = null)
-        => new("", KappaOnly: false, ItemRequired: false, Trader: "", Map: "", statusTag, faction);
+        => new("", KappaOnly: false, ItemRequired: false, Trader: "", MapOptions: Array.Empty<string>(), statusTag, faction);
 
     /// <summary>Ranks in the order the names are given, as the progression order would.</summary>
     private static Dictionary<string, int> Ranks(params string[] names)
