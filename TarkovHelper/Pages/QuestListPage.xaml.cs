@@ -1442,7 +1442,7 @@ namespace TarkovHelper.Pages
             ApplyFilters();
 
             // The faction toggle is not part of the reset, so an other-faction quest can
-            // legitimately stay hidden — then the notice stays up, truthfully, and its
+            // legitimately stay hidden. Then the notice stays up, truthfully, and its
             // section stays as it was. Otherwise ReconcileDetailSelection re-selected the
             // shown quest, once its section is open.
             var shownVm = FindQuestViewModel(_currentDetailTask?.NormalizedName);
@@ -1455,7 +1455,7 @@ namespace TarkovHelper.Pages
         /// <summary>
         /// The quest the detail panel is showing/acting on: the list selection when
         /// present, otherwise the quest the panel keeps showing while the filters hide
-        /// it or its section is collapsed (SelectedItem is null in those states — see
+        /// it or its section is collapsed (SelectedItem is null in those states, see
         /// SelectQuestInternal and ReconcileDetailSelection).
         /// </summary>
         private QuestViewModel? ShownQuestViewModel()
