@@ -236,8 +236,8 @@ public sealed class RefreshSteps
         var result = await service.RefreshDataAsync(DatabasePath, log);
         if (!result.Success) throw new StepFailedException($"{result.ErrorMessage}\nLog: {result.LogPath}");
 
-        log(result.ItemsUpdated ? $"Items: {result.ItemsCount} updated" : "Items: no change");
-        log(result.QuestsUpdated ? $"Quests: {result.QuestsCount} updated" : "Quests: no change");
+        log($"Items: {result.ItemsCount} updated");
+        log($"Quests: {result.QuestsCount} updated");
         log($"Log: {result.LogPath}");
     }
 
