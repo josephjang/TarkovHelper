@@ -103,6 +103,8 @@ public sealed class RefreshSteps
                 + "Use another work directory, or delete the file to start again.");
         }
 
+        DeleteSideFilesOfDeletedDatabase(log);
+
         int format;
         string channelDirectory;
         using (var publish = new DataPublishService(_workDirectory, RepositoryRoot))
@@ -126,6 +128,22 @@ public sealed class RefreshSteps
         File.Move(unfinished, DatabasePath);
         log($"Copied {published} to {DatabasePath}");
         return Task.CompletedTask;
+    }
+
+    /// <summary>
+    /// A run that was killed leaves the journal of its transaction beside the database. SQLite
+    /// would apply the journal of a deleted database to the new copy of the same name.
+    /// </summary>
+    private void DeleteSideFilesOfDeletedDatabase(Action<string> log)
+    {
+        foreach (var suffix in new[] { "-journal", "-wal", "-shm" })
+        {
+            var sideFile = DatabasePath + suffix;
+            if (!File.Exists(sideFile)) continue;
+
+            File.Delete(sideFile);
+            log($"Deleted {sideFile}, which a deleted database left");
+        }
     }
 
     private static void CopyIcons(string source, string target, string label, Action<string> log)
