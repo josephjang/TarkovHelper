@@ -576,11 +576,7 @@ public partial class MapPage : UserControl
         BtnResetView.Content = _loc.ResetView;
 
         // 퀘스트 드로어가 열려있으면 새로고침
-        if (QuestDrawerPanel?.Visibility == Visibility.Visible)
-        {
-            RefreshQuestDrawer();
-            ScrollDrawerToSelectedObjective();
-        }
+        RefreshDrawerForUser();
     }
 
     private void LoadSettings()
@@ -2273,7 +2269,8 @@ public partial class MapPage : UserControl
     /// markers collected.
     /// <para>
     /// The drawer keeps its scroll position. A caller that acts for the user, on a click or on the
-    /// return to the tab, also calls <see cref="ScrollDrawerToSelectedObjective"/>.
+    /// return to the tab, also calls <see cref="ScrollDrawerToSelectedObjective"/>. If the markers
+    /// stay as they are, it calls <see cref="RefreshDrawerForUser"/> instead.
     /// </para>
     /// </summary>
     private void RefreshMapQuests()
@@ -2283,6 +2280,20 @@ public partial class MapPage : UserControl
         if (QuestDrawerPanel?.Visibility == Visibility.Visible)
         {
             RefreshQuestDrawer();
+        }
+    }
+
+    /// <summary>
+    /// Refreshes the drawer, if it is open, for an action of the user, and scrolls to the selected
+    /// objective. A background refresh uses <see cref="RefreshMapQuests"/>, which keeps the scroll
+    /// position.
+    /// </summary>
+    private void RefreshDrawerForUser()
+    {
+        if (QuestDrawerPanel?.Visibility == Visibility.Visible)
+        {
+            RefreshQuestDrawer();
+            ScrollDrawerToSelectedObjective();
         }
     }
 
@@ -2495,9 +2506,8 @@ public partial class MapPage : UserControl
         QuestDrawerPanel.Visibility = Visibility.Visible;
         DrawerSplitter.Visibility = Visibility.Visible;
 
-        // RefreshQuestDrawer()의 로직을 사용하여 다중 위치 지원
-        RefreshQuestDrawer();
-        ScrollDrawerToSelectedObjective();
+        // 다른 맵의 위치까지 포함하는 목록으로 새로고침
+        RefreshDrawerForUser();
 
         // 선택된 목표가 있으면 해당 위치로 맵 이동
         if (_selectedObjective != null)
@@ -2532,8 +2542,7 @@ public partial class MapPage : UserControl
         TxtDrawerToggleIcon.Text = "<<";
 
         // Drawer 내용 새로고침
-        RefreshQuestDrawer();
-        ScrollDrawerToSelectedObjective();
+        RefreshDrawerForUser();
     }
 
     private void CloseQuestDrawer()
@@ -2563,9 +2572,8 @@ public partial class MapPage : UserControl
             // 마커 하이라이트 업데이트 (컴포넌트에 위임)
             _questMarkerManager?.SetSelectedObjective(_selectedObjective);
 
-            // 사이드바 리스트 업데이트 (선택 상태 반영) - RefreshQuestDrawer()를 호출하여 그룹화 상태 유지
-            RefreshQuestDrawer();
-            ScrollDrawerToSelectedObjective();
+            // 사이드바 리스트 업데이트 (선택 상태 반영, 그룹화 상태 유지)
+            RefreshDrawerForUser();
 
             // 해당 마커 위치로 맵 이동
             CenterOnObjective(_selectedObjective);
@@ -3429,11 +3437,7 @@ public partial class MapPage : UserControl
         if (CmbStatusFilter?.SelectedItem is ComboBoxItem item && item.Tag is string filter)
         {
             _drawerStatusFilter = filter;
-            if (QuestDrawerPanel?.Visibility == Visibility.Visible)
-            {
-                RefreshQuestDrawer();
-                ScrollDrawerToSelectedObjective();
-            }
+            RefreshDrawerForUser();
         }
     }
 
@@ -3445,11 +3449,7 @@ public partial class MapPage : UserControl
         if (CmbTypeFilter?.SelectedItem is ComboBoxItem item && item.Tag is string filter)
         {
             _drawerTypeFilter = filter;
-            if (QuestDrawerPanel?.Visibility == Visibility.Visible)
-            {
-                RefreshQuestDrawer();
-                ScrollDrawerToSelectedObjective();
-            }
+            RefreshDrawerForUser();
         }
     }
 
@@ -3459,11 +3459,7 @@ public partial class MapPage : UserControl
         if (!IsLoaded) return;
 
         _drawerCurrentMapOnly = ChkCurrentMapOnly?.IsChecked ?? false;
-        if (QuestDrawerPanel?.Visibility == Visibility.Visible)
-        {
-            RefreshQuestDrawer();
-            ScrollDrawerToSelectedObjective();
-        }
+        RefreshDrawerForUser();
     }
 
     private void ChkGroupByQuest_Changed(object sender, RoutedEventArgs e)
@@ -3472,11 +3468,7 @@ public partial class MapPage : UserControl
         if (!IsLoaded) return;
 
         _drawerGroupByQuest = ChkGroupByQuest?.IsChecked ?? false;
-        if (QuestDrawerPanel?.Visibility == Visibility.Visible)
-        {
-            RefreshQuestDrawer();
-            ScrollDrawerToSelectedObjective();
-        }
+        RefreshDrawerForUser();
     }
 
     /// <summary>

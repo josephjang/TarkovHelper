@@ -637,12 +637,28 @@ public sealed class MapSectionsTests
     {
         var map = SourceGuards.Read("TarkovHelper", "Pages", "Map", "MapPage.xaml.cs");
 
-        Assert.Matches(
-            @"RefreshQuestDrawer\(\);\s+ScrollDrawerToSelectedObjective\(\);", BodyOf(map, "UpdateLocalizedText"));
+        Assert.Contains("RefreshDrawerForUser();", BodyOf(map, "UpdateLocalizedText"));
         // The last statement, after both branches: the reload has only booked its refresh.
         Assert.Matches(@"\n        ScrollDrawerAfterBookedRefresh\(\);\s*$", BodyOf(map, "CatchUpAfterTabAwayAsync"));
         Assert.DoesNotContain("ScrollDrawer", BodyOf(map, "ReloadMarkerDataAsync"));
         Assert.DoesNotContain("ScrollDrawer", BodyOf(map, "RefreshMapQuests"));
+    }
+
+    /// <summary>
+    /// A handler that refreshes the drawer by itself can forget the scroll or the check that the
+    /// drawer is open. The two shared methods are the only callers, and the one for the user's
+    /// actions scrolls.
+    /// </summary>
+    [Fact]
+    public void Only_the_two_shared_methods_refresh_the_drawer()
+    {
+        var map = SourceGuards.Read("TarkovHelper", "Pages", "Map", "MapPage.xaml.cs");
+
+        Assert.Matches(
+            @"Visibility == Visibility\.Visible\)\s+\{\s+RefreshQuestDrawer\(\);\s+ScrollDrawerToSelectedObjective\(\);",
+            BodyOf(map, "RefreshDrawerForUser"));
+        Assert.Contains("RefreshQuestDrawer();", BodyOf(map, "RefreshMapQuests"));
+        Assert.Equal(2, Regex.Matches(map, @"\bRefreshQuestDrawer\(\);").Count);
     }
 
     /// <summary>The body of a method of the page that takes no parameters.</summary>
