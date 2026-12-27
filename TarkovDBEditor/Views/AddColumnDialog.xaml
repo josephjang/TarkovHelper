@@ -9,7 +9,7 @@
     <Window.Resources>
         <ObjectDataProvider x:Key="ColumnTypes" MethodName="GetValues" ObjectType="{x:Type sys:Enum}"
                             xmlns:sys="clr-namespace:System;assembly=mscorlib"
-                            xmlns:m="clr-namespace:TarkovDBEditor.Models">
+                            xmlns:m="clr-namespace:TarkovDBEditor.Models;assembly=TarkovDataPipeline">
             <ObjectDataProvider.MethodParameters>
                 <x:Type TypeName="m:ColumnType"/>
             </ObjectDataProvider.MethodParameters>
