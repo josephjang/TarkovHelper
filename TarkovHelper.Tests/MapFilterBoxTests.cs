@@ -320,6 +320,20 @@ public sealed class MapFilterBoxTests
         });
 
     [Fact]
+    public void Ui_automation_gets_the_selection_of_the_closed_control()
+        => Run(filter =>
+        {
+            var selection = (ISelectionProvider)UIElementAutomationPeer.CreatePeerForElement(filter.Box)
+                .GetPattern(PatternInterface.Selection);
+            Assert.True(selection.CanSelectMultiple);
+            Assert.False(selection.IsSelectionRequired);
+
+            filter.Box.Select(new[] { "customs", "woods" });
+            Assert.Equal(2, selection.GetSelection().Length);
+            Assert.False(filter.Box.IsDropDownOpen);
+        });
+
+    [Fact]
     public void A_language_change_translates_the_control_and_keeps_the_selection()
         => Run(filter =>
         {
