@@ -3,9 +3,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Markup;
 using System.Windows.Media;
+using System.Xaml.Schema;
 using System.Xml.Linq;
 using Microsoft.Data.Sqlite;
-using TarkovHelper.Pages.Components;
 using TarkovHelper.Services;
 // The test project also references WinForms (for TarkovDBEditor); disambiguate the colliding
 // System.Drawing types this file measures geometry in, as FontAssetsTests does.
@@ -193,6 +193,28 @@ public sealed class ProfileDrawerFitTests
         }
     }
 
+    /// <summary>
+    /// The handlers go by the type that the whole element name stands for: a control of the app
+    /// loses them whatever namespace it is in, and a property element has no type and stays as it is.
+    /// </summary>
+    [Fact]
+    public void Event_handlers_are_stripped_from_an_app_control_of_any_namespace()
+    {
+        XNamespace pages = "clr-namespace:TarkovHelper.Pages;assembly=TarkovHelper";
+        var page = new XElement(pages + "HideoutPage",
+            new XAttribute("Loaded", "Page_Loaded"), new XAttribute("Width", "100"));
+        var button = new XElement(Presentation + "Button",
+            new XAttribute("Click", "Button_Click"), new XAttribute("Width", "50"));
+        var resources = new XElement(Presentation + "Grid.Resources", button);
+        var grid = new XElement(Presentation + "Grid", resources, page);
+
+        StripEventHandlers(grid);
+
+        Assert.Equal(new[] { "Width" }, page.Attributes().Select(a => a.Name.LocalName));
+        Assert.Equal(new[] { "Width" }, button.Attributes().Select(a => a.Name.LocalName));
+        Assert.Equal(new[] { resources, page }, grid.Elements());
+    }
+
     /// <summary>Every base font size the settings slider offers, from 10 to 28.</summary>
     public static TheoryData<double> SupportedBaseFontSizes()
     {
@@ -342,7 +364,7 @@ public sealed class ProfileDrawerFitTests
     {
         foreach (var node in element.DescendantsAndSelf())
         {
-            var type = ResolveWpfType(node.Name.LocalName);
+            var type = ResolveType(node.Name);
             if (type == null) continue;
 
             node.Attributes()
@@ -355,29 +377,13 @@ public sealed class ProfileDrawerFitTests
     }
 
     /// <summary>
-    /// The type a XAML element name stands for, one of WPF or one of the app's own components, or
-    /// null for a property element.
+    /// The type that an element name stands for, or null for a property element. It resolves every
+    /// element whose XML namespace names its assembly, as those of WPF do. The app's own
+    /// clr namespaces do so only with an assembly part.
     /// </summary>
-    private static Type? ResolveWpfType(string elementName)
-    {
-        foreach (var assembly in new[] { typeof(FrameworkElement).Assembly, typeof(UIElement).Assembly })
-        {
-            foreach (var ns in new[]
-                     {
-                         "System.Windows.Controls",
-                         "System.Windows.Controls.Primitives",
-                         "System.Windows.Shapes",
-                         "System.Windows.Documents",
-                         "System.Windows.Media.Effects",
-                         "System.Windows.Media",
-                         "System.Windows",
-                     })
-            {
-                if (assembly.GetType($"{ns}.{elementName}") is { } type) return type;
-            }
-        }
-        return typeof(MapFilterBox).Assembly.GetType($"{typeof(MapFilterBox).Namespace}.{elementName}");
-    }
+    private static Type? ResolveType(XName name)
+        => XamlReader.GetWpfSchemaContext()
+            .GetXamlType(new XamlTypeName(name.NamespaceName, name.LocalName))?.UnderlyingType;
 
     /// <summary>
     /// Mirrors App.ApplyBaseFontSize, which derives every size resource from the one base size the
