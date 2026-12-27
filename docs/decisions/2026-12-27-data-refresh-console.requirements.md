@@ -121,7 +121,9 @@ work directory does not have yet.
 - R9: The editor no longer has the eight menu commands that the table below
   R16 marks as removed. The window of `Publish DB Update` goes with its
   command.
-- R10: Each other menu command and window of the editor works as before.
+- R10: Each other menu command and window of the editor works as before. One
+  exception is the dialog of `Table > Add Column`. It fails to open today, and
+  it opens after this change.
 - R11: The editor opens the database that its command line names. Without that
   argument it opens the database in its build output, as it does today. It
   stops with a message when the named file does not exist.
