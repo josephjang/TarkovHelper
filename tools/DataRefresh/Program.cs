@@ -1,3 +1,5 @@
+using TarkovDBEditor.Services;
+
 namespace DataRefresh;
 
 /// <summary>
@@ -77,6 +79,14 @@ public static class Program
 
         var unknown = steps.Where(step => !RefreshSteps.Names.Contains(step)).ToList();
         if (unknown.Count > 0) return Fail($"Unknown step: {string.Join(", ", unknown)}");
+
+        // The publish refuses such a token too, but only after the long steps before it.
+        if (version != null && !DataPublishService.IsPublishableVersionToken(version))
+        {
+            return Fail(
+                $"\"{version}\" is not a version token that the channel can publish. "
+                + "Use letters, digits and . - _ + only, for example 1.0.11.");
+        }
 
         string? repositoryRoot = null;
         if (steps.Any(RefreshSteps.NeedsRepository))

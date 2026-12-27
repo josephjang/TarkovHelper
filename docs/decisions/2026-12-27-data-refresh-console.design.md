@@ -211,7 +211,8 @@ holds `TarkovHelper.sln`. `--repo` names another root (TD9).
 
 **Arguments and failure (R4).** The program checks the whole command line
 before the first step. An unknown step, a missing work directory or a missing
-value of an option ends the program with code 2 and a usage text. A step that
+value of an option ends the program with code 2 and a usage text. So does a
+version token with a character that the channel cannot publish. A step that
 fails ends the program with code 1, and the later steps do not run. Each
 progress message is one line with the time and the step. A result that reports
 a failure prints its whole error text.
@@ -564,8 +565,8 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
 
 - R1, R4: Unit, in `DataRefreshConsoleTests`. A command line with an unknown
   step, without a work directory or with `--version` and no value gives code 2
-  and runs no step. A step that fails gives code 1, and the next step does not
-  run. Each of `refresh`, `hideout`, `compare` and `publish` fails in a work
+  and runs no step. So does a token that the channel cannot publish. A step that
+  fails gives code 1, and the next step does not run. Each of `refresh`, `hideout`, `compare` and `publish` fails in a work
   directory without a database, names `prepare`, and writes nothing.
 - R2: Review of the step class against the table in Design. The existing tests
   of the pipeline cover the operations themselves. A manual run covers the

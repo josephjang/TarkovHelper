@@ -697,7 +697,7 @@ public class DataPublishService : IDisposable
     /// walk around it.
     /// </para>
     /// </summary>
-    private static bool IsPublishableVersionToken(string? version)
+    public static bool IsPublishableVersionToken(string? version)
     {
         if (string.IsNullOrWhiteSpace(version)) return false;
 

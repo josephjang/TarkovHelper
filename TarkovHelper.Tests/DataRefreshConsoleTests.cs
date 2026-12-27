@@ -38,6 +38,8 @@ public sealed class DataRefreshConsoleTests : IDisposable
     [InlineData("No step is given", "{work}")]
     [InlineData("--version needs a token", "{work}", "prepare", "publish", "--version")]
     [InlineData("--version needs a token", "{work}", "prepare", "--version", "--repo", "{repo}")]
+    [InlineData("\"1.3.2 beta\" is not a version token", "{work}", "prepare", "publish", "--version", "1.3.2 beta")]
+    [InlineData("\"1.3/2\" is not a version token", "{work}", "prepare", "publish", "--version", "1.3/2")]
     [InlineData("--repo needs a path", "{work}", "prepare", "--repo")]
     [InlineData("Unknown option: --verison", "{work}", "prepare", "--verison", "1.0.11")]
     [InlineData("is not the root of the repository", "{work}", "prepare", "--repo", "{repo}/data")]
