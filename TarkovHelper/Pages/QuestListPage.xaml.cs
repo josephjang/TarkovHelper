@@ -1558,17 +1558,9 @@ namespace TarkovHelper.Pages
             _detailBlocks.Show(task.NormalizedName, status);
 
             // Maps
-            if (task.Maps != null && task.Maps.Count > 0)
-            {
-                var mapNames = task.Maps.Select(GetLocalizedMapName);
-                TxtDetailMap.Text = string.Join(", ", mapNames);
-                MapInfoPanel.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                TxtDetailMap.Text = "-";
-                MapInfoPanel.Visibility = Visibility.Visible;
-            }
+            TxtDetailMap.Text = task.Maps is { Count: > 0 }
+                ? string.Join(", ", task.Maps.Select(GetLocalizedMapName))
+                : "-";
 
             // Kappa Progress Section (for Collector quest), counted within this same pass
             UpdateKappaProgressSection(task, pass);
