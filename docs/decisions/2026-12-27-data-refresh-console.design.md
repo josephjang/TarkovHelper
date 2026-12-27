@@ -231,8 +231,9 @@ needs no database.
 `fetch` fails when one part of the game data did not arrive, although the
 service kept the previous file. The menu handler showed a warning for this
 case. A refresh after such a `fetch` would mix data of two days, so the console
-program stops. `fetch` also fails when the wiki lists no quest page, because the
-wiki sends an API error with the same status as an answer.
+program stops. `fetch` also fails when the wiki lists no quest page, or when one
+answer about a category has no list. The wiki sends an API error with the same status
+as an answer.
 
 `hideout` does not fail when the picture of a station does not arrive. It names the
 station and the reason on the console and in the run log.
@@ -278,7 +279,7 @@ older than the publish. It then applies these rules (R6).
 
 - A failed comparison ends the step. A comparison without a change ends it
   with success and without a write.
-- The start rule: the published database must have the digest in
+- The start rule: the digest of the published database must be one of those in
   `start_database.sha256`. Otherwise the step fails before `PublishAsync`, and so
   does a work directory without that file. The message names `prepare` and a new
   work directory (TD16). Two states pass without an equal digest: the published
@@ -289,9 +290,12 @@ older than the publish. It then applies these rules (R6).
   published token. `PublishAsync` handles that case today. Before the write, the
   step says that the version stays. It also says that installs with this version do
   not download the new database.
-- After a successful `PublishAsync`, the step writes the digest of the published
+- After a successful `PublishAsync`, the step adds the digest of the published
   database to `start_database.sha256`. A second publish from the same work
-  directory then passes the start rule.
+  directory then passes the start rule. The older digests stay. The maintainer can
+  thus put the files from before a publish back with git, and publish again. When the
+  published database already equals the one of the work directory, the step adds the
+  digest too. A publish that was killed after its last file leaves that state.
 
 | State that the comparison finds | `--version` |
 |---|---|
@@ -327,6 +331,10 @@ steps is the order of `PublishAsync` today.
 No other program can commit to the database of the work directory while
 `PublishAsync` checks and copies it. The published file therefore holds one
 transaction. An editor that is only open on the file does not stop the publish.
+This needs the rollback journal of SQLite, which is the mode of the published
+database. In the other mode, WAL, the newest rows can be in a second file, and a
+reader does not keep a writer out. `CompareAsync` and `PublishAsync` therefore refuse
+a database in WAL mode, and the message names the way out.
 
 **Map files.** The source of the map drawings, the marker icons and the map
 configuration becomes `TarkovDBEditor/Resources` below the root of the repository.
@@ -378,7 +386,8 @@ alone (TD7).
   - The named file does not exist. A connect would create an empty database there.
   - The path has a semicolon. The connection string reads the rest of the path as
     another option, so the check comes before the connect.
-  - SQLite cannot open the file, for example because it is not a database.
+  - SQLite cannot open the file or read its list of tables, for example because it is
+    not a database.
 - The title of the main window shows the path of the open database, as it does after
   `File > Open Database`.
 - The Quest Requirements Validator reads the item icons from `wiki_data/icons`
@@ -600,15 +609,16 @@ pipeline tests runs it.
   - The runbook runs the full tests after `publish`, because the tests of the
     published data read `data/v<N>/`. The smoke test of the released builds stays
     before `publish`.
-- **TD16: The record of the start database is a digest in the work directory
+- **TD16: The record of the start database is a list of digests in the work directory
   (PD9).** The version token was rejected as the record. A maintainer can keep the
   token of a changed database, so two databases can have the same token. A check in
   `DataPublishService` was rejected too. The service accepts any source folder, and
-  its tests publish from folders that `prepare` did not make. A publish that
-  stopped halfway leaves the record alone. The maintainer restores the files with
-  git, and the same command then passes the start rule again. After a complete
-  publish the record names the new database. A maintainer who then restores the old
-  files with git must start from a new work directory.
+  its tests publish from folders that `prepare` did not make. The
+  list has the database that `prepare` copied and each one that a publish from this
+  work directory wrote. A record of only the last one was rejected. The tests of the
+  runbook run after the publish. When they fail, the maintainer restores the old files
+  with git and corrects the database. That record would then refuse the next publish,
+  although nobody else published anything.
 
 ## Test Strategy
 
@@ -635,7 +645,8 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
   whole chain, see below.
 - Failed downloads: Unit. In `TarkovDevJsonClientTests`, a timeout of one part of the
   game data is a failure of that part, and the later parts still run. In
-  `RefreshGuardTests`, a wiki that lists no quest page fails the crawl. In
+  `RefreshGuardTests`, a wiki that lists no quest page fails the crawl. So does an API
+  error with status 200, for the first part of a list and for a later one. In
   `HideoutIconDownloadTests`, `hideout` names a station whose picture fails, and
   completes.
 - R3: Unit. `prepare` on a small repository tree gives a work directory with
@@ -658,9 +669,12 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
 - R6, start rule: Unit, in `DataRefreshStartStateTests`. Two work directories start
   from the same database, and the second one publishes. The publish from the first
   one then fails and writes nothing. A work directory without a record fails too.
-  Three publishes in a row from one work directory succeed. After a publish that
-  stopped halfway and a restore of the old files, the same command succeeds. That
-  last case is in `DataRefreshConsoleTests`.
+  Three publishes in a row from one work directory succeed. So does a publish after
+  one or two complete publishes and a restore of the first files. A publish that was
+  killed before it wrote its record does not stop the next one. A new `prepare`
+  forgets the record of a deleted database. After a publish that stopped halfway and a
+  restore of the old files, the same command succeeds. That last case is in
+  `DataRefreshConsoleTests`.
 - R6, kept version: Unit, in `DataRefreshStartStateTests`. A publish of a changed
   database with the published token says before the write that the version stays. A
   publish with a new token, or without a changed database, does not say it.
@@ -671,7 +685,8 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
   index that names another data format.
 - One transaction: Unit, in `DataPublishChannelTests`. Another program commits in a
   loop during several publishes. Each published database holds the rows of one
-  transaction.
+  transaction. A database in WAL mode is refused, and the way out that the message
+  names works.
 - Map files: Unit, in `DataPublishChannelTests`. A comparison fails and names the
   path when the folder of the drawings, the folder of the marker icons or the
   map configuration is missing in the repository.
@@ -706,8 +721,9 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
 
 ## Verification
 
-The checks ran on 2026-12-27 against the published database 1.3.1. They cover the
-change as its pull request was opened, before the corrections from the review.
+The checks ran on 2026-12-27 against the published database 1.3.1. The checks under
+"After the review" cover the change with the corrections from the review. The others
+cover the change as its pull request was opened.
 
 **Checked**
 
@@ -722,6 +738,10 @@ change as its pull request was opened, before the corrections from the review.
   are the same as before this change. The issue
   "Data refresh fails: the wiki marks Season 2 quests with a new link" has the
   details.
+- **R2, all steps on live sources.** In a second run, the cached pages of Season 2 got
+  the old form of the link by hand. `prepare`, `fetch`, `refresh`, `hideout` and
+  `compare` then all completed. The database has 4527 items and 468 quests, and
+  `hideout` downloaded one new icon.
 - **R14.** The commit of the move shows 100 percent similarity for each moved file.
   The code before this change and the code after it also ran on two copies of the
   same caches and of the same start database. Both ran the refresh from the cache
@@ -743,28 +763,47 @@ change as its pull request was opened, before the corrections from the review.
   It covers the form and the links of this proposal.
 - **R16.** The first CI run of the pull request built the solution, which holds both
   new projects. All 2277 tests passed there too. The only warning is CS8629, for one
-  line of `QuestProgressService.cs` that this change does not touch.
+  line of `QuestProgressService.cs` that this change does not touch. The pull request
+  shows the runs of the later commits.
 - **The app.** No file of `TarkovHelper/` or `data/` had changed when the checks ran.
   The review then asked for corrected comments in `TarkovHelper/`. Comments do not
   change the behavior of the app.
 
+**After the review**
+
+- **Build and tests.** The build gives no new warning. All 2339 tests outside the E2E
+  category pass.
+- **R6, `publish` on real data.** The program ran on a copy of the published files, not
+  on this repository. Two publishes in a row from one work directory succeeded, each
+  with a correction by hand before it. A third one succeeded after git put the first
+  files back. Each wrote the database, the manifest and the
+  version file, and the digest in the manifest matches the database. A second work
+  directory from the same start was then refused, and no published file changed. A
+  work directory without a record of its start was refused too.
+- **R11, unusable databases.** The editor started on a path without a file, on a text
+  file, on a database with a damaged list of tables, on a path with a semicolon and
+  with an empty argument. Each start showed the message and ended with code 1, and
+  none created a file.
+
 **Not checked**
 
-- A complete `refresh` from the live wiki has not run. The two halves have: the
-  crawl of the wiki stopped only at the guard, and the build ran from the cache.
-- `publish` ran only in tests, on temporary repositories.
-- No test covers a `fetch` in which one part of the game data does not arrive.
+- A live `refresh` without the correction of the Season 2 link cannot complete until
+  the issue above is closed.
+- The live run came before the corrections from the review. After them, tests cover the
+  failures of `fetch` and `hideout`, and no live run followed.
+- No test covers the end of the step `fetch` when one part of the game data does not
+  arrive. The tests cover the service that reports the missing part.
 - The E2E tests did not run, because the behavior of the app did not change.
-- **R11, unusable databases.** The check of the editor covered only a path without a
-  file. The review added the messages for a file that is not a database, for a
-  semicolon in the path and for an empty argument.
 - **R15, content.** No review of the documents by a person is recorded. The tests do not
   compare the text of the runbook and the guidance files with the program.
-- **R16, later commits.** No CI run of the corrections from the review had run when this
-  section was written.
 
 ## Risks & Migration
 
+- **The start rule covers the database, not the icons.** Another work directory can
+  publish a new picture for an existing icon after `prepare`. A later publish from this
+  work directory puts the old picture back. `compare` names the file in an `update`
+  line, and the maintainer must see it there. The refresh never replaces an icon that
+  exists, so only a picture that a person changed is at risk.
 - **Open work on the pipeline files crosses the move.** A branch that edits a
   service file must rebase over the move commit. Git follows the files because
   their content is unchanged (TD4). A branch that adds a file to
