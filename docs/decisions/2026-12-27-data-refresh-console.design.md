@@ -330,6 +330,10 @@ publish of a changed database with a correct index leaves the file alone
   argument names (R11). A named file that does not exist ends the program with
   a message, because a connect would create an empty database there. The title
   of the main window shows the path, as it does after `File > Open Database`.
+- The Quest Requirements Validator reads the item icons from `wiki_data/icons`
+  next to the open database. Today it reads them from the build output of the
+  editor, which no command fills after this change. For the database in the build
+  output the two folders are the same.
 - The two messages of `MainWindow` that name `Debug > Refresh Data...` name the
   `prepare` step.
 
@@ -386,6 +390,8 @@ pipeline tests runs it.
 - `tools/DataRefresh/DataRefresh.csproj`, `Program.cs`, the step class (new)
 - `TarkovDBEditor/TarkovDBEditor.csproj` (reference to the library)
 - `TarkovDBEditor/MainWindow.xaml`, `MainWindow.xaml.cs`, `App.xaml.cs`
+- `TarkovDBEditor/Models/QuestObjectiveItem.cs`,
+  `ViewModels/QuestRequirementsViewModel.cs` (the folder of the item icons)
 - `TarkovDBEditor/Views/CreateTableDialog.xaml`, `AddColumnDialog.xaml` (the
   assembly of `ColumnType`, the place of the resource)
 - `TarkovDBEditor/Views/DataPublishWindow.xaml`, `DataPublishWindow.xaml.cs`
@@ -523,8 +529,9 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
   returns byte-identical. A publish writes a missing index, and it repairs an
   index that names another data format.
 - R9, R10, R11: Manual. Start the editor on a prepared work directory. Check
-  the menus against R9, open each window that stays, and check the title. Open
-  the dialogs of New Table and Add Column too, and check the list of column
+  the menus against R9, open each window that stays, and check the title. In
+  the Quest Requirements Validator, check that the item icons show. Open the
+  dialogs of New Table and Add Column too, and check the list of column
   types. Start it on a path without a file and read the message. No test drives
   the editor.
 - R12: Unit. `RefreshGuardTests` and `TarkovDevCacheShapeTests` assert the
