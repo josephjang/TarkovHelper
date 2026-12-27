@@ -161,7 +161,7 @@ The closed control and the rest of the tab:
 
 - R9: The closed control shows "All Maps" when no option is selected. With one
   option selected it shows the name of that option. With more it shows their
-  number, for example "3 maps". With one or more options selected, its tooltip
+  number, for example "3 selected". With one or more options selected, its tooltip
   and its accessible name list the names of the selected options.
 - R10: Every part of the tab that reads the filters follows R5 and R6. These
   parts are the status chips, the section headers, the empty state and the
@@ -173,7 +173,7 @@ The closed control and the rest of the tab:
   options to "Clear", and Enter or Space runs it. The focus then goes to the
   first option, because "Clear" is disabled. Escape closes the list and returns
   the focus to the control. UI Automation gets the name, the count and the
-  selected state of each option.
+  selected state of each option, and whether the list is open.
 - R12: The control has one fixed width at every selection: 160 units, where
   today's combo box has 120. At the default font size this is enough for "All
   Maps" and "Any location" in the three languages. A longer text, such as a long
@@ -203,7 +203,7 @@ Persistence, wording and tests:
   |---|---|---|---|
   | No option selected | All Maps | 모든 맵 | すべてのマップ |
   | Option for quests without a map | Any location | 위치 무관 | 場所指定なし |
-  | Several options selected | 3 maps | 맵 3개 | 3マップ |
+  | Several options selected | 3 selected | 3개 선택 | 3件選択 |
   | Command | Clear | 선택 해제 | 選択解除 |
 
 - R15: Automated tests cover these:
@@ -223,6 +223,9 @@ Persistence, wording and tests:
   - the width of the filter bar at the minimum window, in each language, and
     that the closed control shows "All Maps" and "Any location" without a cut
     (R12)
+  - "reset filters" with several options selected (R10)
+  - the strings of R14 in each language, and a change of the language while the
+    app runs
   - one end-to-end test that selects two options, restarts the app and finds
     the same selection and the same list
 
@@ -286,7 +289,8 @@ Persistence, wording and tests:
   the names in a row was rejected. The control would change its width with the
   selection, or it would cut off the names at a fixed width. A fixed width
   keeps the other controls of the filter bar in place. The tooltip gives the
-  names.
+  names. The text says "3 selected" and not "3 maps", because "Any location" can
+  be one of the three and is not a map.
 
 - **D8: The selection is stored under the existing setting, as names separated
   by commas.** A new setting with a migration of the old value was rejected.
@@ -327,15 +331,17 @@ Persistence, wording and tests:
   change without an action (D3), and the option with its count is now on the
   screen.
 - The drop-down list is a new control. The combo box gave keyboard handling and
-  screen reader support, and the new control must build them. R11 and R15 cover
-  this.
+  screen reader support. A WPF list box with multiple selection gives most of
+  this for the options. The button, "Clear" and the movement of the focus are
+  new. R11 and R15 cover them.
 - The wider control moves the point where the filter bar wraps. In a layout run
   the bar kept its height at the minimum and at the default window width. At a
   bar width of 852 it got one more line in English and Korean. Accepted: the bar
   already wraps, and every control stays reachable (R12).
 - A build older than this change does not understand a stored value with
-  several names. It falls back to "All Maps" and stores that. Accepted: this
-  happens only when a user goes back to an older build with the same user data.
+  several names or with "Any location". It falls back to "All Maps" and stores
+  that. Accepted: this happens only when a user goes back to an older build
+  with the same user data.
 - A person has not checked the Korean and Japanese texts of R14 against the
   game's own words. Check the table before the release.
 - The numbers in Problem are those of one example profile. They come from the
