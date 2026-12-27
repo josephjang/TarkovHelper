@@ -5,6 +5,7 @@ using System.Windows.Markup;
 using System.Windows.Media;
 using System.Xml.Linq;
 using Microsoft.Data.Sqlite;
+using TarkovHelper.Pages.Components;
 using TarkovHelper.Services;
 // The test project also references WinForms (for TarkovDBEditor); disambiguate the colliding
 // System.Drawing types this file measures geometry in, as FontAssetsTests does.
@@ -353,7 +354,10 @@ public sealed class ProfileDrawerFitTests
         }
     }
 
-    /// <summary>The WPF type an unprefixed XAML element name stands for, or null for a property element.</summary>
+    /// <summary>
+    /// The type a XAML element name stands for, one of WPF or one of the app's own components, or
+    /// null for a property element.
+    /// </summary>
     private static Type? ResolveWpfType(string elementName)
     {
         foreach (var assembly in new[] { typeof(FrameworkElement).Assembly, typeof(UIElement).Assembly })
@@ -372,7 +376,7 @@ public sealed class ProfileDrawerFitTests
                 if (assembly.GetType($"{ns}.{elementName}") is { } type) return type;
             }
         }
-        return null;
+        return typeof(MapFilterBox).Assembly.GetType($"{typeof(MapFilterBox).Namespace}.{elementName}");
     }
 
     /// <summary>

@@ -194,6 +194,70 @@ public sealed class QuestListFilterTests
         Assert.Equal(1, counts["Done"]);
     }
 
+    private static readonly string[] MapOptionKeys = { QuestMapOptions.AnyLocation, "customs", "woods", "lighthouse" };
+
+    private static List<QuestViewModel> QuestsOnMaps() => new()
+    {
+        Vm(name: "Debut", maps: new() { "customs" }, reqKappa: true, requiredItems: new() { new() }),
+        Vm(name: "Shortage", maps: new() { "woods" }, trader: "Therapist"),
+        Vm(name: "Delivery", maps: new() { "customs", "woods" }, status: QuestStatus.Done, reqKappa: true),
+        Vm(name: "Checking", maps: null, trader: "Therapist", reqKappa: true, requiredItems: new() { new() }),
+        Vm(name: "Bear Only", maps: new() { "customs" }, faction: "bear"),
+    };
+
+    private static QuestFilterCriteria With(string otherFilter) => otherFilter switch
+    {
+        "none" => AllCriteria(),
+        "search" => AllCriteria(searchText: "  DeB"),
+        "kappa" => AllCriteria(kappaOnly: true),
+        "item" => AllCriteria(itemRequired: true),
+        "trader" => AllCriteria(trader: "Therapist"),
+        "status" => AllCriteria(statusTag: "Done"),
+        "faction" => AllCriteria(faction: "usec"),
+        _ => throw new ArgumentOutOfRangeException(nameof(otherFilter), otherFilter, null),
+    };
+
+    /// <summary>
+    /// R1 and R2 of 2026-12-27-quest-map-multi-select.md. "Delivery" names two maps and counts
+    /// under both, so the numbers of the first row add up to more than its five quests.
+    /// </summary>
+    [Theory]
+    [InlineData("none", 1, 3, 2)]
+    [InlineData("search", 0, 1, 0)]
+    [InlineData("kappa", 1, 2, 1)]
+    [InlineData("item", 1, 1, 0)]
+    [InlineData("trader", 1, 0, 1)]
+    [InlineData("status", 0, 1, 1)]
+    [InlineData("faction", 1, 2, 2)]
+    public void Map_option_counts_follow_every_other_filter(string otherFilter, int any, int customs, int woods)
+    {
+        var counts = QuestListFilter.CountByMapOption(QuestsOnMaps(), With(otherFilter), MapOptionKeys);
+
+        // An option without quests has a count too: the control shows a number on each option.
+        Assert.Equal(new[] { any, customs, woods, 0 }, MapOptionKeys.Select(option => counts[option]));
+    }
+
+    [Theory]
+    [InlineData("none")]
+    [InlineData("search")]
+    [InlineData("kappa")]
+    [InlineData("item")]
+    [InlineData("trader")]
+    [InlineData("status")]
+    [InlineData("faction")]
+    public void A_map_option_count_is_what_the_list_shows_for_it_alone_whatever_is_selected(string otherFilter)
+    {
+        var vms = QuestsOnMaps();
+        var criteria = With(otherFilter);
+        var expected = MapOptionKeys.ToDictionary(
+            option => option,
+            option => vms.Count(vm => QuestListFilter.Matches(vm, criteria with { MapOptions = new[] { option } })));
+
+        foreach (var selected in new[] { "", "woods", "any customs", "any customs woods lighthouse" })
+            Assert.Equal(expected, QuestListFilter.CountByMapOption(
+                vms, criteria with { MapOptions = Options(selected) }, MapOptionKeys));
+    }
+
     [Theory]
     [InlineData("bear", "usec", "All", false)]     // other faction is hidden...
     [InlineData("bear", "usec", "Unavailable", true)] // ...except under the Unavailable tag

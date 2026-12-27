@@ -123,7 +123,10 @@ public class QuestListSettings
         }
     }
 
-    /// <summary>The map combo's Tag value (normalized map name); empty string = "All Maps".</summary>
+    /// <summary>
+    /// The selected options of the map filter, as <c>QuestMapOptions.Format</c> writes them; empty
+    /// string = "All Maps".
+    /// </summary>
     public string Map
     {
         get

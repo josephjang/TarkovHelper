@@ -152,13 +152,119 @@
 
         <!-- The dashed frame that WPF draws around the element with the keyboard focus is black.
              Black does not show on the dark background of the detail pane. Every element of the
-             pane that takes the focus has this frame instead. -->
+             pane that takes the focus has this frame instead, and so has the map filter. -->
         <Style x:Key="DetailFocusVisual">
             <Setter Property="Control.Template">
                 <Setter.Value>
                     <ControlTemplate>
                         <Rectangle Stroke="{StaticResource AccentBrush}" StrokeThickness="1"
                                    Margin="-2,0" SnapsToDevicePixels="True"/>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- An option of the map filter. The checkbox only shows the state: the whole row takes
+             the click. -->
+        <Style x:Key="MapFilterOptionItem" TargetType="ListBoxItem">
+            <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource DetailFocusVisual}"/>
+            <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}"/>
+            <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ListBoxItem">
+                        <StackPanel>
+                            <Border x:Name="Row" Background="Transparent" Padding="8,6">
+                                <DockPanel x:Name="Option">
+                                    <TextBlock DockPanel.Dock="Right" Margin="24,0,0,0"
+                                               Text="{Binding Count}"/>
+                                    <CheckBox Content="{Binding Name}" Focusable="False" IsHitTestVisible="False"
+                                              IsChecked="{Binding IsSelected, RelativeSource={RelativeSource TemplatedParent}}"/>
+                                </DockPanel>
+                            </Border>
+                            <Separator x:Name="Line" Visibility="Collapsed"/>
+                        </StackPanel>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{StaticResource BackgroundLightBrush}"/>
+                            </Trigger>
+                            <DataTrigger Binding="{Binding Count}" Value="0">
+                                <Setter TargetName="Option" Property="Opacity" Value="0.4"/>
+                            </DataTrigger>
+                            <DataTrigger Binding="{Binding IsAnyLocation}" Value="True">
+                                <Setter TargetName="Line" Property="Visibility" Value="Visible"/>
+                            </DataTrigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <Style x:Key="MapFilterClearButton" TargetType="Button">
+            <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
+            <Setter Property="Cursor" Value="Hand"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource DetailFocusVisual}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border x:Name="Row" Background="Transparent" Padding="8,6">
+                            <!-- Not a ContentPresenter: the app's TextBlock style would give its
+                                 text the color of plain text. -->
+                            <TextBlock Text="{TemplateBinding Content}" Foreground="{TemplateBinding Foreground}"/>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Row" Property="Background" Value="{StaticResource BackgroundLightBrush}"/>
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.4"/>
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+
+        <!-- The map filter. The closed control and its popup have the look of the app's combo
+             boxes. The popup sets no height limit: WPF keeps it on the screen, and the list, not
+             Clear, then gives up the height. -->
+        <Style x:Key="MapFilterStyle" TargetType="components:MapFilterBox"
+               BasedOn="{StaticResource {x:Type ComboBox}}">
+            <Setter Property="FocusVisualStyle" Value="{StaticResource DetailFocusVisual}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="components:MapFilterBox">
+                        <Grid>
+                            <ToggleButton x:Name="DropDownButton" Style="{StaticResource ComboBoxToggleButton}"
+                                          Focusable="False" ClickMode="Press"
+                                          IsChecked="{Binding IsDropDownOpen, Mode=TwoWay, RelativeSource={RelativeSource TemplatedParent}}"/>
+                            <TextBlock x:Name="SelectionText" Margin="10,3,23,3" VerticalAlignment="Center"
+                                       IsHitTestVisible="False" TextTrimming="CharacterEllipsis"/>
+                            <Popup x:Name="DropDown" Placement="Bottom" AllowsTransparency="True" Focusable="False"
+                                   PopupAnimation="Slide" IsOpen="{TemplateBinding IsDropDownOpen}">
+                                <Border MinWidth="{TemplateBinding ActualWidth}" Padding="4,6" CornerRadius="4"
+                                        Background="{StaticResource BackgroundMediumBrush}"
+                                        BorderBrush="{StaticResource BorderBrush}" BorderThickness="1"
+                                        KeyboardNavigation.TabNavigation="Cycle">
+                                    <DockPanel>
+                                        <Button x:Name="ClearButton" DockPanel.Dock="Bottom"
+                                                Style="{StaticResource MapFilterClearButton}"
+                                                AutomationProperties.AutomationId="BtnClearMaps"/>
+                                        <Separator DockPanel.Dock="Bottom"/>
+                                        <!-- Without the text search, Space always selects. The search
+                                             would take it as a letter after a typed one. -->
+                                        <ListBox x:Name="OptionList" SelectionMode="Multiple"
+                                                 ItemContainerStyle="{StaticResource MapFilterOptionItem}"
+                                                 Background="Transparent" BorderThickness="0"
+                                                 IsTextSearchEnabled="False"
+                                                 VirtualizingPanel.IsVirtualizing="False"
+                                                 ScrollViewer.HorizontalScrollBarVisibility="Disabled"/>
+                                    </DockPanel>
+                                </Border>
+                            </Popup>
+                        </Grid>
                     </ControlTemplate>
                 </Setter.Value>
             </Setter>
@@ -384,10 +490,9 @@
                 </ComboBox>
 
                 <!-- Map Filter -->
-                <ComboBox x:Name="CmbMap" Width="120" Margin="0,2,16,2"
-                          SelectionChanged="CmbMap_SelectionChanged">
-                    <ComboBoxItem Content="All Maps" Tag="" IsSelected="True"/>
-                </ComboBox>
+                <components:MapFilterBox x:Name="MapFilter" Width="160" Margin="0,2,16,2"
+                                         Style="{StaticResource MapFilterStyle}"
+                                         SelectionChanged="MapFilter_SelectionChanged"/>
 
                 <!-- Grouping under section headers. Not a filter: it hides no quest, and "reset
                      filters" leaves it alone. Collapsed when the database has no sections; the

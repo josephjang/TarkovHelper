@@ -39,6 +39,21 @@ namespace TarkovHelper.Pages
         /// has as their location, so no map can have this name.
         /// </summary>
         public const string AnyLocation = "any";
+
+        private const char Separator = ',';
+
+        /// <summary>
+        /// The selected options as the value of the questList.map setting. A map name holds no
+        /// comma, because the published location separates its maps with one.
+        /// </summary>
+        public static string Format(IEnumerable<string> selected) => string.Join(Separator, selected);
+
+        /// <summary>
+        /// Reads what <see cref="Format"/> wrote. A build that could select only one map stored its
+        /// name, or an empty text for "All Maps". Both read as what they meant.
+        /// </summary>
+        public static IReadOnlyCollection<string> Parse(string stored)
+            => stored.Split(Separator, StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries);
     }
 
     /// <summary>
@@ -138,8 +153,9 @@ namespace TarkovHelper.Pages
 
         /// <summary>
         /// Every criterion except map, status and faction: the expensive part (it lowercases
-        /// the three name fields per quest). Split out so <see cref="CountByStatusTag"/>
-        /// can evaluate it once per quest instead of once per quest per status tag.
+        /// the three name fields per quest). Split out so <see cref="CountByStatusTag"/> and
+        /// <see cref="CountByMapOption"/> can evaluate it once per quest instead of once per
+        /// quest per number.
         /// </summary>
         private static bool MatchesBaseCriteria(QuestViewModel vm, QuestFilterCriteria criteria)
         {
@@ -259,6 +275,39 @@ namespace TarkovHelper.Pages
                 {
                     if (MatchesStatusTag(vm, tag) && MatchesFaction(vm, criteria.Faction, tag))
                         counts[tag]++;
+                }
+            }
+
+            return counts;
+        }
+
+        /// <summary>
+        /// For each option of the map filter, the number of quests that would be visible with it as
+        /// the only selected one while every other criterion stays as it is. The options that are
+        /// selected now play no part, so the numbers of two maps stay comparable after a click on
+        /// one. A quest with several maps counts under each of them, so the numbers need not add up
+        /// to the count of the All chip.
+        ///
+        /// One pass, for the reason <see cref="CountByStatusTag"/> gives.
+        /// </summary>
+        public static Dictionary<string, int> CountByMapOption(
+            IReadOnlyList<QuestViewModel> viewModels,
+            QuestFilterCriteria criteria,
+            IReadOnlyList<string> options)
+        {
+            var counts = options.ToDictionary(option => option, _ => 0);
+
+            foreach (var vm in viewModels)
+            {
+                if (!MatchesBaseCriteria(vm, criteria)
+                    || !MatchesStatusTag(vm, criteria.StatusTag)
+                    || !MatchesFaction(vm, criteria.Faction, criteria.StatusTag))
+                    continue;
+
+                foreach (var option in options)
+                {
+                    if (MatchesMapOption(vm, option))
+                        counts[option]++;
                 }
             }
 
