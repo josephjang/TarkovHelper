@@ -119,10 +119,9 @@ that the work directory does not have yet.
   a token on the command line must be the published token. When, in addition,
   the published manifest does not match the published database, `publish` needs
   that token. In each other case it stops before the first write. It also stops
-  before the first write when the published database is no longer the one that
-  the work directory started from (PD9). A work directory without a record of
-  its start database is refused too. After a successful publish, the published
-  database becomes the start of that work directory, so it can publish again.
+  before the first write when the published database is neither the one that
+  the work directory started from nor one that it published (PD9). A work
+  directory without a record of its start database is refused too.
 - R7: A publish adds or updates an item icon only when the database that it
   publishes has an item for the file. `compare` and `publish` name each icon
   file that they leave out for this reason.
@@ -238,7 +237,8 @@ with it.
   the published database.** Another work directory or a merged pull request can
   change the published database after `prepare`. A publish replaces the whole
   file, so it would undo those changes without a message. The maintainer starts
-  again from a new work directory. Two other ways were rejected. To publish
+  again from a new work directory. A database that the same work directory
+  published is no such change, so it can publish again. Two other ways were rejected. To publish
   without a check loses the changes, and to print a warning and publish anyway
   loses them too.
 
