@@ -291,11 +291,10 @@ Steps 3 and 6 are the two repairs of the next section. The order of the other
 steps is the order of `PublishAsync` today.
 
 **Map files.** The source of the map drawings, the marker icons and the map
-configuration becomes a path of its own in `DataPublishService`. The console
-program passes the editor project folder of the repository, so the publish
-reads the tracked files of `TarkovDBEditor/Resources` (TD5). The constructor
-with two paths keeps its meaning, and the constructor without parameters goes
-with the window.
+configuration becomes `TarkovDBEditor/Resources` below the root of the repository.
+`DataPublishService` already receives that root, so the publish reads the
+tracked files and needs no new parameter (TD5). The constructor without
+parameters goes with the window.
 
 ### The two repairs
 
@@ -303,6 +302,7 @@ with the window.
 database that the publish describes. That is the database of the work
 directory. The console program never publishes without one (TD13). For another
 caller without one, the service reads the database of the endpoint.
+
 A file of the item icon group whose name is not one of those ids, plus `.png`,
 is neither added nor updated. The comparison keeps the names of these files in
 its result, and both steps print them (TD6). The other three groups have no
@@ -321,10 +321,10 @@ row, the maintainer deleted the icon in the repository, and the publish added
 the file again.
 
 **The channel index (R8).** `PublishEndpointDocumentsAsync` writes
-`data/index.json` only when the comparison reports a reason to repair it. A
-missing file and a file that names another data format are such reasons. The
-publish of a changed database with a correct index leaves the file alone
-(TD7).
+`data/index.json` only when the comparison reports a reason to repair it. The
+reasons are a missing or unreadable file, another schema version and another data
+format. The publish of a changed database with a correct index leaves the file
+alone (TD7).
 
 ### The editor after the change
 
@@ -348,9 +348,9 @@ publish of a changed database with a correct index leaves the file alone
 Each of the 11 messages of the pipeline that name a menu command names the
 step: `fetch` for the two caches, and `prepare` for a database without game
 ids (R12). The two messages of `DataPublishService` name `prepare` and `refresh`
-in place of TarkovDBEditor. `AssertPreviousDatabaseIsBackfilled` keeps its check. A database
-without game ids is not the published database, so the remedy is to start
-from the published one.
+in place of TarkovDBEditor. `AssertPreviousDatabaseIsBackfilled` keeps its
+check. A database without game ids is not the published database, so the remedy
+is to start from the published one.
 
 ### Code that goes
 
@@ -361,6 +361,16 @@ from the published one.
   `TarkovDevDataService.EnrichWikiItemsAsync` with its result types, the four
   `Save...ToJsonAsync` methods of `TarkovWikiDataService`, and `GetCacheStats`
   of `WikiCacheService` and `WikiQuestService`.
+- The search for the base dogtag icon above the call of the removed function.
+  Only the function used its result.
+- The members of `DataPublishService` that only the publish window used:
+  `SourceBasePath`, `TargetBasePath`, `ComparisonResult.NewVersion` and
+  `CanKeepPublishedVersion`. `TarkovDevDataService.GetCacheInfo` had only the
+  handler as its caller.
+
+A test that covers only a removed member goes with it. A test that uses such a
+member for another purpose keeps its purpose and gets another assertion.
+`ComparisonResult.TotalChanges` stays, because `compare` prints it.
 
 `RefreshDataService.RefreshDataFromCacheAsync` stays. The fixture of the
 pipeline tests runs it.
@@ -387,7 +397,7 @@ pipeline tests runs it.
 - `TarkovDataPipeline/Resources/Data/quest-match-overrides.json` (moved)
 - `TarkovDataPipeline/CLAUDE.md` (new)
 - `TarkovDataPipeline/Services/DataPublishService.cs` (the two repairs, the
-  path of the map files, the constructor without parameters)
+  folder of the map files, messages, members without a caller)
 - `TarkovDataPipeline/Services/RefreshDataService.cs`,
   `HideoutDataService.cs`, `TarkovDevDataService.cs` (messages, the dogtag
   function, members without a caller)
@@ -407,8 +417,9 @@ pipeline tests runs it.
 - `TarkovHelper.sln`
 - `TarkovHelper.Tests/TarkovHelper.Tests.csproj` (references)
 - `TarkovHelper.Tests/DataRefreshConsoleTests.cs` (new)
-- `TarkovHelper.Tests/DataPublishChannelTests.cs` (the two repairs, the path
-  of the map files)
+- `TarkovHelper.Tests/DataPublishChannelTests.cs` (the two repairs, the folder
+  of the map files, members without a caller)
+- `TarkovHelper.Tests/TarkovDevJsonClientTests.cs` (a member without a caller)
 - `TarkovHelper.Tests/DogtagFactionIconTests.cs`
 - `TarkovHelper.Tests/QuestIdentityResolverTests.cs` (the path of the overrides
   file)
@@ -445,9 +456,10 @@ pipeline tests runs it.
   file.** A move together with the edits was rejected, because a reviewer
   could then not see which lines changed. Git follows a file with unchanged
   content, so `git log --follow` and a rebase of other work keep the history.
-- **TD5: The publish takes the folder of the map files as a path of its
-  own.** The console program passes the editor project folder. Two other ways
-  were rejected. A copy of the three `Resources` folders into the work
+- **TD5: The publish reads the map files from `TarkovDBEditor/Resources` in
+  the repository.** Three other ways were rejected. A path of its own for these
+  files leaves the constructor of the tests on another path than the console
+  program. A copy of the three `Resources` folders into the work
   directory by `prepare` publishes a copy that can be older than the tracked
   files. To take
   the map groups out of the publish removes a function before the decision on
