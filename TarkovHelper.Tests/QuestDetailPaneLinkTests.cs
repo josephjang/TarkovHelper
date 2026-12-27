@@ -197,7 +197,7 @@ public sealed class QuestDetailPaneLinkTests
         pane.Find<ItemsControl>(list).ItemsSource = list == "PrerequisitesList"
             ? new object[] { new PrerequisiteGroupViewModel { Items = { row } } }
             : new object[] { row };
-        Arrange(pane.Root, NarrowestContent);
+        Arrange(pane.Root, MinWidth);
         return pane;
     }
 

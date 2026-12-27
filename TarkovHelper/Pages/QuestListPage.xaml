@@ -578,11 +578,29 @@
                  block. -->
             <Border Grid.Column="2" Background="{StaticResource BackgroundMediumBrush}"
                     CornerRadius="6" Padding="16">
+                <Border.Resources>
+                    <!-- The user can drag the pane down to 250 units, so every text of it wraps.
+                         A style does not reach into a DataTemplate or a button: those set the
+                         wrapping themselves. A horizontal StackPanel gives its children any
+                         width they ask for, so no row of the pane is one. -->
+                    <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
+                        <Setter Property="TextWrapping" Value="Wrap"/>
+                    </Style>
+                    <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                        <Setter Property="ContentTemplate">
+                            <Setter.Value>
+                                <DataTemplate>
+                                    <TextBlock Text="{Binding}" TextWrapping="Wrap"/>
+                                </DataTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                </Border.Resources>
                 <Grid>
                     <!-- Empty State -->
                     <TextBlock x:Name="TxtSelectQuest"
                                FontSize="{DynamicResource FontSizeSmall}" Foreground="{StaticResource TextSecondaryBrush}"
-                               HorizontalAlignment="Center" VerticalAlignment="Center"/>
+                               HorizontalAlignment="Center" VerticalAlignment="Center" TextAlignment="Center"/>
 
                     <Grid x:Name="DetailPanel" Visibility="Collapsed">
                         <Grid.RowDefinitions>
@@ -606,9 +624,12 @@
                                     <TextBlock x:Name="TxtFilteredOutNotice" Grid.Column="0"
                                                FontSize="{DynamicResource FontSizeXSmall}"
                                                Foreground="{StaticResource TextSecondaryBrush}"
-                                               TextWrapping="Wrap" VerticalAlignment="Center"
+                                               VerticalAlignment="Center"
                                                Margin="0,0,8,0"/>
+                                    <!-- The limit is wider than the text at the default font
+                                         size. At the large sizes it keeps room for the notice. -->
                                     <Button x:Name="BtnShowInList" Grid.Column="1" Padding="8,4"
+                                            MaxWidth="140"
                                             FontSize="{DynamicResource FontSizeTiny}"
                                             VerticalAlignment="Center" Click="BtnShowInList_Click"/>
                                 </Grid>
@@ -617,44 +638,55 @@
                             <!-- Quest Title -->
                             <TextBlock x:Name="TxtDetailName" FontSize="{DynamicResource FontSizeLarge}" FontWeight="SemiBold"
                                        Foreground="{StaticResource AccentBrush}"
-                                       TextWrapping="Wrap" Margin="0,0,0,4"/>
+                                       Margin="0,0,0,4"/>
                             <TextBlock x:Name="TxtDetailSubtitle" FontSize="{DynamicResource FontSizeXSmall}"
                                        Foreground="{StaticResource TextSecondaryBrush}"
-                                       TextWrapping="Wrap" Margin="0,0,0,8"/>
+                                       Margin="0,0,0,8"/>
 
-                            <!-- Actions (Top) -->
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
+                            <!-- Actions (Top). The buttons carry the space below them, so that two
+                                 lines of buttons do not touch. The negative margin takes back the
+                                 space after the last button of a line: without it, Wiki and Mark
+                                 Complete do not share a line in the narrowest pane. -->
+                            <WrapPanel Margin="0,0,-8,12">
                                 <Button x:Name="BtnWiki" Padding="12,6"
-                                        Margin="0,0,8,0" Click="BtnWiki_Click"/>
+                                        Margin="0,0,8,4" Click="BtnWiki_Click"/>
                                 <Button x:Name="BtnComplete" Padding="12,6"
-                                        Margin="0,0,8,0" Click="BtnComplete_Click"/>
+                                        Margin="0,0,8,4" Click="BtnComplete_Click"/>
                                 <Button x:Name="BtnReset" Padding="12,6"
-                                        Click="BtnReset_Click"/>
-                            </StackPanel>
+                                        Margin="0,0,8,4" Click="BtnReset_Click"/>
+                            </WrapPanel>
 
-                            <!-- Trader & Status -->
-                            <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                <TextBlock x:Name="TxtDetailTraderLabel" FontSize="{DynamicResource FontSizeXSmall}"
-                                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,4,0"/>
-                                <TextBlock x:Name="TxtDetailTrader" FontSize="{DynamicResource FontSizeXSmall}"
-                                           Foreground="{StaticResource TextPrimaryBrush}"/>
+                            <!-- Trader & Status. Each label is docked beside its value, so the
+                                 status goes to the next line together with its label. -->
+                            <WrapPanel Margin="0,0,0,8">
+                                <DockPanel>
+                                    <TextBlock x:Name="TxtDetailTraderLabel" DockPanel.Dock="Left"
+                                               FontSize="{DynamicResource FontSizeXSmall}"
+                                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,4,0"/>
+                                    <TextBlock x:Name="TxtDetailTrader" FontSize="{DynamicResource FontSizeXSmall}"
+                                               Foreground="{StaticResource TextPrimaryBrush}"/>
+                                </DockPanel>
                                 <TextBlock Text="|" FontSize="{DynamicResource FontSizeXSmall}"
                                            Foreground="{StaticResource TextSecondaryBrush}" Margin="12,0"/>
-                                <TextBlock x:Name="TxtDetailStatusLabel" FontSize="{DynamicResource FontSizeXSmall}"
-                                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,4,0"/>
-                                <Border x:Name="DetailStatusBadge" Padding="6,2" CornerRadius="3">
-                                    <TextBlock x:Name="TxtDetailStatus" FontSize="{DynamicResource FontSizeTiny}"
-                                               Foreground="White" FontWeight="SemiBold"/>
-                                </Border>
-                            </StackPanel>
+                                <DockPanel>
+                                    <TextBlock x:Name="TxtDetailStatusLabel" DockPanel.Dock="Left"
+                                               FontSize="{DynamicResource FontSizeXSmall}"
+                                               Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,4,0"/>
+                                    <Border x:Name="DetailStatusBadge" Padding="6,2" CornerRadius="3">
+                                        <TextBlock x:Name="TxtDetailStatus" FontSize="{DynamicResource FontSizeTiny}"
+                                                   Foreground="White" FontWeight="SemiBold"/>
+                                    </Border>
+                                </DockPanel>
+                            </WrapPanel>
 
                             <!-- Map -->
-                            <StackPanel x:Name="MapInfoPanel" Orientation="Horizontal" Margin="0,0,0,16">
-                                <TextBlock x:Name="TxtDetailMapLabel" FontSize="{DynamicResource FontSizeXSmall}"
+                            <DockPanel x:Name="MapInfoPanel" Margin="0,0,0,16">
+                                <TextBlock x:Name="TxtDetailMapLabel" DockPanel.Dock="Left"
+                                           FontSize="{DynamicResource FontSizeXSmall}"
                                            Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,4,0"/>
                                 <TextBlock x:Name="TxtDetailMap" FontSize="{DynamicResource FontSizeXSmall}"
                                            Foreground="{StaticResource TextPrimaryBrush}"/>
-                            </StackPanel>
+                            </DockPanel>
                         </StackPanel>
 
                         <!-- Scrollable Content Section -->
@@ -673,12 +705,12 @@
                                         <ItemsControl x:Name="RequiredItemsList">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
-                                                    <StackPanel Orientation="Horizontal" Margin="0,4"
-                                                                Cursor="Hand"
-                                                                Opacity="{Binding ItemOpacity}"
-                                                                MouseLeftButtonDown="ItemName_Click">
-                                                        <StackPanel.Style>
-                                                            <Style TargetType="StackPanel">
+                                                    <DockPanel Margin="0,4"
+                                                               Cursor="Hand"
+                                                               Opacity="{Binding ItemOpacity}"
+                                                               MouseLeftButtonDown="ItemName_Click">
+                                                        <DockPanel.Style>
+                                                            <Style TargetType="DockPanel">
                                                                 <Setter Property="Background" Value="Transparent"/>
                                                                 <Style.Triggers>
                                                                     <Trigger Property="IsMouseOver" Value="True">
@@ -686,9 +718,9 @@
                                                                     </Trigger>
                                                                 </Style.Triggers>
                                                             </Style>
-                                                        </StackPanel.Style>
+                                                        </DockPanel.Style>
                                                         <!-- Item Icon -->
-                                                        <Border Width="32" Height="32" CornerRadius="4"
+                                                        <Border DockPanel.Dock="Left" Width="32" Height="32" CornerRadius="4"
                                                                 Background="{StaticResource BackgroundMediumBrush}"
                                                                 Margin="0,0,8,0">
                                                             <Grid>
@@ -706,8 +738,9 @@
                                                         </Border>
                                                         <!-- Item Info -->
                                                         <StackPanel VerticalAlignment="Center">
-                                                            <StackPanel Orientation="Horizontal">
+                                                            <WrapPanel>
                                                                 <TextBlock Text="{Binding DisplayText}" FontSize="{DynamicResource FontSizeXSmall}"
+                                                                           TextWrapping="Wrap" Margin="0,0,8,0"
                                                                            TextDecorations="{Binding TextDecorations}">
                                                                     <TextBlock.Style>
                                                                         <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
@@ -716,24 +749,25 @@
                                                                                 <DataTrigger Binding="{Binding IsFulfilled}" Value="True">
                                                                                     <Setter Property="Foreground" Value="{StaticResource TextSecondaryBrush}"/>
                                                                                 </DataTrigger>
-                                                                                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=StackPanel}}" Value="True">
+                                                                                <DataTrigger Binding="{Binding IsMouseOver, RelativeSource={RelativeSource AncestorType=WrapPanel}}" Value="True">
                                                                                     <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
                                                                                 </DataTrigger>
                                                                             </Style.Triggers>
                                                                         </Style>
                                                                     </TextBlock.Style>
                                                                 </TextBlock>
-                                                                <Border Padding="4,1" CornerRadius="2" Margin="8,0,0,0"
+                                                                <Border Padding="4,1" CornerRadius="2" VerticalAlignment="Center"
                                                                         Background="{StaticResource WarningBrush}"
                                                                         Visibility="{Binding FirVisibility}">
                                                                     <TextBlock Text="FIR" FontSize="{DynamicResource FontSizeTiny}" Foreground="White"/>
                                                                 </Border>
-                                                            </StackPanel>
+                                                            </WrapPanel>
                                                             <TextBlock Text="{Binding RequirementType}" FontSize="{DynamicResource FontSizeTiny}"
+                                                                       TextWrapping="Wrap"
                                                                        Foreground="{StaticResource TextSecondaryBrush}"
                                                                        Visibility="{Binding RequirementTypeVisibility}"/>
                                                         </StackPanel>
-                                                    </StackPanel>
+                                                    </DockPanel>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
@@ -755,8 +789,9 @@
                                             <TextBlock x:Name="TxtKappaProgress" FontSize="{DynamicResource FontSizeSmall}"
                                                        Foreground="{StaticResource TextPrimaryBrush}"
                                                        Margin="0,0,0,8"/>
-                                            <!-- Progress Bar -->
-                                            <Grid Height="20" Margin="0,0,0,8">
+                                            <!-- Progress Bar. It grows with the percentage in it
+                                                 at the large font sizes. -->
+                                            <Grid MinHeight="20" Margin="0,0,0,8">
                                                 <Border Background="#333333" CornerRadius="4"/>
                                                 <Border x:Name="KappaProgressBar" Background="#9C27B0"
                                                         CornerRadius="4" HorizontalAlignment="Left"/>
@@ -789,7 +824,7 @@
                                                     <TextBlock Text="{Binding DisplayText}"
                                                                Foreground="{Binding Foreground}"
                                                                FontSize="{DynamicResource FontSizeXSmall}"
-                                                               Margin="0,0,0,4"/>
+                                                               TextWrapping="Wrap" Margin="0,0,0,4"/>
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
@@ -801,14 +836,11 @@
                                     <TextBlock x:Name="TxtObjectivesHeader" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
                                                Foreground="{StaticResource TextPrimaryBrush}"
                                                Margin="0,0,0,8"/>
+                                    <!-- Every objective in full. The pane's own scrollbar is the
+                                         only one. -->
                                     <Border Background="{StaticResource BackgroundDarkBrush}"
-                                            CornerRadius="4" Margin="0,0,0,16">
-                                        <ScrollViewer x:Name="ObjectivesScrollViewer" MaxHeight="200"
-                                                      VerticalScrollBarVisibility="Auto"
-                                                      HorizontalScrollBarVisibility="Disabled"
-                                                      PreviewMouseWheel="NestedScrollViewer_PreviewMouseWheel">
-                                            <StackPanel x:Name="ObjectivesList" Margin="12"/>
-                                        </ScrollViewer>
+                                            CornerRadius="4" Padding="12" Margin="0,0,0,16">
+                                        <StackPanel x:Name="ObjectivesList"/>
                                     </Border>
                                 </StackPanel>
 
@@ -832,7 +864,7 @@
                                                                     Background="#2196F3" Padding="6,2" CornerRadius="3"
                                                                     HorizontalAlignment="Left" Margin="0,0,0,4">
                                                                 <TextBlock Text="{Binding OrGroupLabel}" FontSize="{DynamicResource FontSizeTiny}"
-                                                                           Foreground="White" FontWeight="SemiBold"/>
+                                                                           TextWrapping="Wrap" Foreground="White" FontWeight="SemiBold"/>
                                                             </Border>
                                                             <!-- Items in group -->
                                                             <ItemsControl ItemsSource="{Binding Items}" Focusable="False"
@@ -847,15 +879,15 @@
 
                                 <!-- Alternative Quests Section (Mutually Exclusive) -->
                                 <StackPanel x:Name="AlternativeQuestsSectionWrapper" Visibility="Collapsed">
-                                    <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
+                                    <WrapPanel Margin="0,0,0,8">
                                         <TextBlock x:Name="TxtOtherChoicesHeader" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
-                                                   Foreground="{StaticResource TextPrimaryBrush}"/>
-                                        <Border Padding="6,2" CornerRadius="3" Margin="8,0,0,0"
+                                                   Foreground="{StaticResource TextPrimaryBrush}" Margin="0,0,8,0"/>
+                                        <Border Padding="6,2" CornerRadius="3" VerticalAlignment="Center"
                                                 Background="{StaticResource AlternativeQuestBrush}">
                                             <TextBlock x:Name="TxtMutuallyExclusive" FontSize="{DynamicResource FontSizeTiny}"
                                                        Foreground="White" FontWeight="SemiBold"/>
                                         </Border>
-                                    </StackPanel>
+                                    </WrapPanel>
                                     <Border Background="{StaticResource BackgroundDarkBrush}"
                                             CornerRadius="4" Padding="12" Margin="0,0,0,16">
                                         <StackPanel>
