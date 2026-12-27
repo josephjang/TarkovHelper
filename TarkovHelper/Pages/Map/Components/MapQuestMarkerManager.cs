@@ -209,6 +209,9 @@ public class MapQuestMarkerManager
             }
         }
 
+        // The new markers have no highlight ring yet, and the selection outlives a refresh
+        UpdateMarkerHighlight();
+
         // 이름을 표시하는 스타일일 때만 겹침 감지 수행
         var showName = _questMarkerStyle == QuestMarkerStyle.DefaultWithName ||
                        _questMarkerStyle == QuestMarkerStyle.GreenCircleWithName;
