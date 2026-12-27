@@ -250,7 +250,7 @@ public sealed class QuestListGroupingSettingsTests : IDisposable
     public void Dispose() => _stores.Dispose();
 
     /// <summary>A settings object over <paramref name="store"/>, as a fresh start would build it.</summary>
-    private static QuestListSettings Open(UserDataDbService store)
+    internal static QuestListSettings Open(UserDataDbService store)
     {
         var settings = TestReflection.Uninitialized<QuestListSettings>();
         TestReflection.SetPrivateField(settings, "_userDataDb", store);
