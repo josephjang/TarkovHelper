@@ -293,7 +293,14 @@ namespace TarkovHelper.Pages
                 // without this the list, the chip counts and the persisted snapshot would
                 // all be derived from stale statuses until some later event happened to
                 // fire.
-                if (_isDataLoaded) RefreshAllForStateChange();
+                // A language change is one of the missed events, and the rows cache their
+                // names, so the return refreshes both halves of a row as OnLanguageChanged
+                // does.
+                if (_isDataLoaded)
+                {
+                    RefreshQuestDisplayNames();
+                    RefreshAllForStateChange();
+                }
             }
 
             // Skip if already loaded (prevents re-initialization on tab switching)

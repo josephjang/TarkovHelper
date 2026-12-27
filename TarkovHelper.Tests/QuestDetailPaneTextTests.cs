@@ -165,6 +165,24 @@ public sealed class QuestDetailPaneTextTests
             StringComparison.Ordinal);
     }
 
+    /// <summary>
+    /// The rows of the list cache the quest names, and the pane builds its names again. Without
+    /// the name refresh on the return, the list stays in the old language beside a pane in the
+    /// new one. The names come before the state refresh, which filters the list and shows it.
+    /// </summary>
+    [Fact]
+    public void A_return_to_the_tab_refreshes_the_row_names_before_the_statuses()
+    {
+        var page = SourceGuards.Read("TarkovHelper", "Pages", "QuestListPage.xaml.cs");
+        var loaded = Regex.Replace(
+            SourceGuards.MemberBody(page, "void QuestListPage_Loaded("), @"//[^\n]*", string.Empty);
+
+        var returned = SourceGuards.MemberBody(loaded, "if (_isUnloaded)");
+        Assert.Matches(
+            @"if \(_isDataLoaded\)\s*\{\s*RefreshQuestDisplayNames\(\);\s*RefreshAllForStateChange\(\);\s*\}",
+            returned);
+    }
+
     #endregion
 
     #region Trader names
