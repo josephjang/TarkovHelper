@@ -763,7 +763,9 @@ internal sealed class AppDriver : IDisposable
     /// <see cref="ClickElement"/> first raises the main window, and that closes the list. This one
     /// refuses to click when another program has the foreground, for the reason that
     /// <see cref="EnsureForeground"/> gives. A list slides open, so the click waits until the
-    /// element stands still. A place read before that belongs to another option at the click.
+    /// element stands still. A place read before that belongs to another option at the click. An
+    /// element also stands still before the slide starts, at a place where the screen does not show
+    /// it yet, so the click waits until the screen shows the element there too.
     /// </summary>
     public void ClickWhileListIsOpen(AutomationElement element)
     {
@@ -772,13 +774,35 @@ internal sealed class AppDriver : IDisposable
         {
             var before = rect;
             Thread.Sleep(100);
+            // Between the two reads: a slide that goes on during this check changes the second one.
+            var shown = IsShownAt(element, MiddleOf(before));
             rect = element.Current.BoundingRectangle;
-            return rect == before;
-        }, "the element to stand still");
+            return shown && rect == before;
+        }, "the element to stand still where the screen shows it");
         Assert.True(Win32.VisibleTopLevelWindows(_process.Id).Contains(Win32.GetForegroundWindow()),
             "another program has the foreground, so no click was injected");
-        Win32.ClickAt((int)(rect.Left + rect.Width / 2), (int)(rect.Top + rect.Height / 2));
+        var middle = MiddleOf(rect);
+        Win32.ClickAt((int)middle.X, (int)middle.Y);
         Thread.Sleep(150);
+    }
+
+    private static System.Windows.Point MiddleOf(System.Windows.Rect rect)
+        => new(rect.Left + rect.Width / 2, rect.Top + rect.Height / 2);
+
+    /// <summary>Whether the screen shows the element, or a part of it, at the point.</summary>
+    private static bool IsShownAt(AutomationElement element, System.Windows.Point point)
+    {
+        try
+        {
+            var shown = AutomationElement.FromPoint(point);
+            while (shown != null && !Automation.Compare(shown, element))
+                shown = TreeWalker.RawViewWalker.GetParent(shown);
+            return shown != null;
+        }
+        catch (ElementNotAvailableException)
+        {
+            return false; // the element at the point went away during the walk
+        }
     }
 
     /// <summary>Whether an item of a list reports itself selected (SelectionItemPattern).</summary>
