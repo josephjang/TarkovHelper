@@ -1900,7 +1900,8 @@ namespace TarkovHelper.Services
         }
 
         /// <summary>
-        /// Get alternative quests (mutually exclusive) for a task
+        /// Get alternative quests (mutually exclusive) for a task. An entry is a normalized name or
+        /// an Id, as in <see cref="PlanAlternativeFailures"/>.
         /// </summary>
         public List<TarkovTask> GetAlternativeQuests(TarkovTask task)
         {
@@ -1910,7 +1911,7 @@ namespace TarkovHelper.Services
             {
                 foreach (var altName in task.AlternativeQuests)
                 {
-                    var altTask = GetTask(altName);
+                    var altTask = GetTask(altName) ?? GetTaskById(altName);
                     if (altTask != null)
                     {
                         alternatives.Add(altTask);
