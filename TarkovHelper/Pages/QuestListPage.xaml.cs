@@ -1570,148 +1570,19 @@ namespace TarkovHelper.Pages
                 requirementLines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             // Prerequisites - show direct prerequisites with OR/AND grouping
-            if (task.TaskRequirements != null && task.TaskRequirements.Count > 0)
-            {
-                var prereqGroups = new List<PrerequisiteGroupViewModel>();
-
-                // Group by GroupId: 0 = AND (each as separate group), >0 = OR (same GroupId = same group)
-                var andRequirements = task.TaskRequirements.Where(r => r.GroupId == 0).ToList();
-                var orGroups = task.TaskRequirements
-                    .Where(r => r.GroupId > 0)
-                    .GroupBy(r => r.GroupId)
-                    .ToList();
-
-                // Add AND requirements (each as separate entry)
-                foreach (var req in andRequirements)
-                {
-                    var reqTask = _progressService.ResolveRequirementTask(req);
-
-                    if (reqTask == null) continue;
-
-                    var (pStatus, pGate) = pass.StatusOf(reqTask);
-                    var (pName, _, _) = GetLocalizedNames(reqTask);
-
-                    prereqGroups.Add(new PrerequisiteGroupViewModel
-                    {
-                        GroupId = 0,
-                        Items = new List<PrerequisiteItemViewModel>
-                        {
-                            new PrerequisiteItemViewModel
-                            {
-                                Task = reqTask,
-                                DisplayName = pName,
-                                StatusText = GetStatusText(pStatus, pGate, reqTask, pass),
-                                StatusBackground = QuestStatusBrushes.For(pStatus),
-                                IsOrItem = false
-                            }
-                        }
-                    });
-                }
-
-                // Add OR groups (only show as OR group if 2+ items, otherwise treat as AND)
-                foreach (var orGroup in orGroups)
-                {
-                    var orItems = orGroup.ToList();
-
-                    // If OR group has only 1 item, treat it as a regular AND requirement
-                    if (orItems.Count == 1)
-                    {
-                        var req = orItems[0];
-                        var reqTask = _progressService.ResolveRequirementTask(req);
-
-                        if (reqTask != null)
-                        {
-                            var (pStatus, pGate) = pass.StatusOf(reqTask);
-                            var (pName, _, _) = GetLocalizedNames(reqTask);
-
-                            prereqGroups.Add(new PrerequisiteGroupViewModel
-                            {
-                                GroupId = 0, // Treat as AND (not OR group)
-                                Items = new List<PrerequisiteItemViewModel>
-                                {
-                                    new PrerequisiteItemViewModel
-                                    {
-                                        Task = reqTask,
-                                        DisplayName = pName,
-                                        StatusText = GetStatusText(pStatus, pGate, reqTask, pass),
-                                        StatusBackground = QuestStatusBrushes.For(pStatus),
-                                        IsOrItem = false
-                                    }
-                                }
-                            });
-                        }
-                        continue;
-                    }
-
-                    // OR group with 2+ items - display as OR group
-                    var groupVm = new PrerequisiteGroupViewModel
-                    {
-                        GroupId = orGroup.Key,
-                        OrGroupLabel = _loc.QuestDetailOrGroup,
-                        Items = new List<PrerequisiteItemViewModel>()
-                    };
-
-                    bool isFirst = true;
-                    foreach (var req in orItems)
-                    {
-                        var reqTask = _progressService.ResolveRequirementTask(req);
-
-                        if (reqTask == null) continue;
-
-                        var (pStatus, pGate) = pass.StatusOf(reqTask);
-                        var (pName, _, _) = GetLocalizedNames(reqTask);
-
-                        groupVm.Items.Add(new PrerequisiteItemViewModel
-                        {
-                            Task = reqTask,
-                            DisplayName = pName,
-                            StatusText = GetStatusText(pStatus, pGate, reqTask, pass),
-                            StatusBackground = QuestStatusBrushes.For(pStatus),
-                            IsOrItem = !isFirst  // Show "OR" separator for 2nd item onwards
-                        });
-                        isFirst = false;
-                    }
-
-                    if (groupVm.Items.Count > 0)
-                    {
-                        prereqGroups.Add(groupVm);
-                    }
-                }
-
-                PrerequisitesList.ItemsSource = prereqGroups;
-                PrerequisitesSectionWrapper.Visibility = prereqGroups.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            }
-            else
-            {
-                PrerequisitesList.ItemsSource = null;
-                PrerequisitesSectionWrapper.Visibility = Visibility.Collapsed;
-            }
+            var prerequisiteGroups = PrerequisiteGroupViewModel.BuildFor(
+                task, _progressService.ResolveRequirementTask, quest => CreateQuestLink(quest, pass), _loc);
+            PrerequisitesList.ItemsSource = prerequisiteGroups;
+            PrerequisitesSectionWrapper.Visibility =
+                prerequisiteGroups.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             // Alternative Quests Section (Mutually Exclusive)
-            var alternativeQuests = _progressService.GetAlternativeQuests(task);
-            if (alternativeQuests.Count > 0)
-            {
-                var altVms = alternativeQuests.Select(alt =>
-                {
-                    var (altStatus, altGate) = pass.StatusOf(alt);
-                    var (displayName, _, _) = GetLocalizedNames(alt);
-                    return new
-                    {
-                        DisplayName = displayName,
-                        TraderName = _loc.GetQuestTraderDisplayName(alt),
-                        StatusText = GetStatusText(altStatus, altGate, alt, pass),
-                        StatusBackground = QuestStatusBrushes.For(altStatus)
-                    };
-                }).ToList();
-
-                AlternativeQuestsList.ItemsSource = altVms;
-                AlternativeQuestsSectionWrapper.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                AlternativeQuestsList.ItemsSource = null;
-                AlternativeQuestsSectionWrapper.Visibility = Visibility.Collapsed;
-            }
+            var alternativeLinks = _progressService.GetAlternativeQuests(task)
+                .Select(alternative => CreateQuestLinkWithTrader(alternative, pass))
+                .ToList();
+            AlternativeQuestsList.ItemsSource = alternativeLinks;
+            AlternativeQuestsSectionWrapper.Visibility =
+                alternativeLinks.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             // Objectives Section
             UpdateObjectivesSection(task);
@@ -2185,19 +2056,46 @@ namespace TarkovHelper.Pages
 
         #endregion
 
-        #region Prerequisite Quest Navigation
+        #region Quest links
 
         /// <summary>
-        /// Handle click on prerequisite quest name to navigate to that quest
+        /// The row of the detail pane for a quest that it names, with the badge that the quest
+        /// has in this pass.
         /// </summary>
-        private void PrerequisiteQuest_Click(object sender, MouseButtonEventArgs e)
+        private QuestLinkViewModel CreateQuestLink(TarkovTask quest, RenderPass pass)
         {
-            if (sender is FrameworkElement element && element.DataContext is PrerequisiteItemViewModel vm)
+            var (status, gate) = pass.StatusOf(quest);
+            return new QuestLinkViewModel
             {
-                if (vm.Task?.NormalizedName != null)
-                {
-                    SelectQuestInternal(vm.Task.NormalizedName);
-                }
+                Task = quest,
+                DisplayName = GetLocalizedNames(quest).DisplayName,
+                StatusText = GetStatusText(status, gate, quest, pass),
+                StatusBackground = QuestStatusBrushes.For(status),
+            };
+        }
+
+        /// <summary>
+        /// The same row with the quest's trader after the name, for the other choices: they are
+        /// quests of different traders.
+        /// </summary>
+        private QuestLinkViewModel CreateQuestLinkWithTrader(TarkovTask quest, RenderPass pass)
+        {
+            var link = CreateQuestLink(quest, pass);
+            link.TraderName = _loc.GetQuestTraderDisplayName(quest);
+            return link;
+        }
+
+        /// <summary>
+        /// Opens the quest that a link of the detail pane names. A click and Enter on a focused
+        /// link both arrive here.
+        /// </summary>
+        private void QuestLink_Click(object sender, RoutedEventArgs e)
+        {
+            // A Hyperlink is a FrameworkContentElement, not a FrameworkElement.
+            if (sender is FrameworkContentElement { DataContext: QuestLinkViewModel link }
+                && link.Task.NormalizedName is { } questNormalizedName)
+            {
+                SelectQuestInternal(questNormalizedName);
             }
         }
 

@@ -243,15 +243,16 @@ public sealed class QuestListFitTests
     /// QuestListPage.xaml, with its clr namespaces naming their assembly: loose XAML has none to
     /// fall back to.
     /// </summary>
-    private static XDocument Page()
+    internal static XDocument Page()
         => XDocument.Parse(SourceGuards.Read("TarkovHelper", "Pages", "QuestListPage.xaml")
             .Replace("\"clr-namespace:TarkovHelper.Pages\"", $"\"{PagesNamespace}\"")
-            .Replace("\"clr-namespace:TarkovHelper.Pages.Components\"", $"\"{ComponentsNamespace}\""));
+            .Replace("\"clr-namespace:TarkovHelper.Pages.Components\"", $"\"{ComponentsNamespace}\""),
+            LoadOptions.PreserveWhitespace);
 
     private const string PagesNamespace = "clr-namespace:TarkovHelper.Pages;assembly=TarkovHelper";
     private const string ComponentsNamespace = "clr-namespace:TarkovHelper.Pages.Components;assembly=TarkovHelper";
 
-    private static XElement Named(string resourceKey)
+    internal static XElement Named(string resourceKey)
         => Page().Descendants().Single(e => (string?)e.Attribute(Xaml2006 + "Key") == resourceKey);
 
     private static XElement HeaderTemplate()
@@ -278,7 +279,9 @@ public sealed class QuestListFitTests
             new XElement(Presentation + "Grid.Resources",
                 ProfileDrawerFitTests.AppResources(), elements.Where(IsResource)),
             elements.Where(e => !IsResource(e)));
-        return (Grid)XamlReader.Parse(root.ToString());
+        // As written, without the indentation that ToString adds: white space inside a TextBlock is
+        // a character on the screen.
+        return (Grid)XamlReader.Parse(root.ToString(SaveOptions.DisableFormatting));
     }
 
     internal static void Dress(Grid root, AppLanguage language, double baseFontSize)
@@ -297,7 +300,7 @@ public sealed class QuestListFitTests
     internal static Rect BoundsOf(FrameworkElement element, Visual root)
         => element.TransformToAncestor(root).TransformBounds(new Rect(new Point(0, 0), element.RenderSize));
 
-    private static string TextOf(TextBlock block)
+    internal static string TextOf(TextBlock block)
         => new System.Windows.Documents.TextRange(block.ContentStart, block.ContentEnd).Text;
 
     internal static IEnumerable<T> Descendants<T>(DependencyObject root) where T : DependencyObject
