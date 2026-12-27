@@ -145,9 +145,10 @@ The selection:
 - R7: "Any location" is the first option, and a line separates it from the
   maps. The maps follow in today's order, by name. They show today's names.
 - R8: A click on an option selects or deselects it. The quest list changes at
-  once, and the list of options stays open. A click outside it or the Escape
-  key closes it. The last entry is the command "Clear", which deselects every
-  option. It is disabled when no option is selected.
+  once, and the list of options stays open. A click outside it, a click on the
+  control or the Escape key closes it. The last entry is the command "Clear",
+  which deselects every option and leaves the list open. It is disabled when no
+  option is selected.
 
 <img src="images/2026-12-27-quest-map-multi-select-list.png" width="780"
      alt="Mockup of the open map filter today and after this change">
@@ -167,9 +168,11 @@ The closed control and the rest of the tab:
   deselects every option.
 - R11: The control works with the keyboard. Tab moves the focus to it. Enter,
   Space or Alt+Down opens the list of options. The arrow keys move between the
-  options, and Space selects or deselects one. Escape closes the list and
-  returns the focus to the control. UI Automation gets the name, the count and
-  the selected state of each option.
+  options, and Space selects or deselects one. Tab moves the focus from the
+  options to "Clear", and Enter or Space runs it. The focus then goes to the
+  first option, because "Clear" is disabled. Escape closes the list and returns
+  the focus to the control. UI Automation gets the name, the count and the
+  selected state of each option.
 - R12: The control has one fixed width at every selection: 160 units, where
   today's combo box has 120. At the default font size this is enough for "All
   Maps" and "Any location" in the three languages. A longer text, such as a long
