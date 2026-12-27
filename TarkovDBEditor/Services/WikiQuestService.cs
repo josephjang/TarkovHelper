@@ -2127,15 +2127,15 @@ namespace TarkovDBEditor.Services
     /// What a quest page says in its <c>LL requirement</c> field.
     /// See <see cref="WikiQuestService.ExtractLoyaltyRequirement"/>.
     /// </summary>
-    /// <param name="HasField">False when the page lacks the field or holds unexpected text.</param>
-    /// <param name="Level">1 to 4, or null when the field is empty or missing.</param>
+    /// <param name="IsEmptyField">True only when the page has the field and it is empty.</param>
+    /// <param name="Level">1 to 4, or null when the field holds no level.</param>
     /// <param name="UnexpectedText">The field's text when it is neither empty nor a level.</param>
-    public readonly record struct WikiLoyaltyRequirement(bool HasField, int? Level, string? UnexpectedText)
+    public readonly record struct WikiLoyaltyRequirement(bool IsEmptyField, int? Level, string? UnexpectedText)
     {
         public static readonly WikiLoyaltyRequirement Missing = new(false, null, null);
         public static readonly WikiLoyaltyRequirement Empty = new(true, null, null);
 
-        public static WikiLoyaltyRequirement OfLevel(int level) => new(true, level, null);
+        public static WikiLoyaltyRequirement OfLevel(int level) => new(false, level, null);
         public static WikiLoyaltyRequirement Unexpected(string text) => new(false, null, text);
     }
 

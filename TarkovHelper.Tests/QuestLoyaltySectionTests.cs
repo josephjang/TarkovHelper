@@ -26,7 +26,7 @@ public sealed class QuestLoyaltySectionTests
     {
         var field = WikiQuestService.ExtractLoyaltyRequirement(RefreshPipelineFixture.Page(llRequirement: text));
 
-        Assert.Equal(new WikiLoyaltyRequirement(HasField: true, level, UnexpectedText: null), field);
+        Assert.Equal(new WikiLoyaltyRequirement(IsEmptyField: false, level, UnexpectedText: null), field);
     }
 
     [Theory]
@@ -58,7 +58,7 @@ public sealed class QuestLoyaltySectionTests
     {
         var field = WikiQuestService.ExtractLoyaltyRequirement(RefreshPipelineFixture.Page(llRequirement: text));
 
-        Assert.False(field.HasField);
+        Assert.False(field.IsEmptyField);
         Assert.Null(field.Level);
         Assert.Equal(text, field.UnexpectedText);
     }
