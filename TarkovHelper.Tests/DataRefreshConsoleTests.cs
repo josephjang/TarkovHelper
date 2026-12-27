@@ -1,5 +1,4 @@
 using System.IO;
-using System.Text.Json;
 using DataRefresh;
 using TarkovDBEditor.Services;
 
@@ -525,23 +524,9 @@ public sealed class DataRefreshConsoleTests : IDisposable
         var root = _temp.NewFolder("repo");
         File.WriteAllText(Path.Combine(root, "TarkovHelper.sln"), "");
 
-        var channel = Path.Combine(root, "data", "v1");
-        Directory.CreateDirectory(channel);
-        var database = NewDatabase("published", format: 1);
-        File.WriteAllBytes(Path.Combine(channel, "tarkov_data.db"), database);
-        File.WriteAllText(Path.Combine(channel, "db_version.txt"), PublishedVersion);
-        File.WriteAllText(Path.Combine(channel, "manifest.json"), JsonSerializer.Serialize(new
-        {
-            schemaVersion = 1,
-            dataFormatVersion = 1,
-            version = PublishedVersion,
-            database = new
-            {
-                file = "tarkov_data.db",
-                digest = TestDigest.Sha256Digest(database),
-                size = database.LongLength,
-            },
-        }));
+        TestDataChannel.WritePublishedChannel(
+            Path.Combine(root, "data", "v1"), 1, PublishedVersion, NewDatabase("published", format: 1));
+        // Literal, with line ends that the publish does not write, so a rewrite of it shows.
         File.WriteAllText(
             Path.Combine(root, "data", "index.json"),
             "{\r\n  \"schemaVersion\": 1,\r\n  \"currentDataFormatVersion\": 1\r\n}\r\n");
