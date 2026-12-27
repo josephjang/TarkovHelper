@@ -280,6 +280,14 @@ public sealed class RefreshSteps
         var problem = DescribeVersionProblem(comparison);
         if (problem != null) throw new StepFailedException(problem);
 
+        // An install compares only the token. The maintainer can keep it on purpose, or repeat an
+        // old command line by mistake.
+        if (comparison.DbChanged && _version == comparison.PublishedVersion)
+        {
+            log($"The version stays {_version} although the database changed. "
+                + "Installs that have this version do not download the new database.");
+        }
+
         // The rule above leaves the token out only when there is a published one to keep.
         var result = await service.PublishAsync(comparison, _version ?? comparison.PublishedVersion!, log);
         if (!result.Success) throw new StepFailedException(result.ErrorMessage ?? "The publish failed.");
