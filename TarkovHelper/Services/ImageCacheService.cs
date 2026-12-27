@@ -8,7 +8,7 @@ using TarkovHelper.Debug;
 namespace TarkovHelper.Services
 {
     /// <summary>
-    /// Service for caching images from the web (wiki images, item icons)
+    /// Service for caching images: the item icons that ship with the app, and images from the web
     /// </summary>
     public class ImageCacheService : IDisposable
     {
@@ -25,9 +25,6 @@ namespace TarkovHelper.Services
         // Memory cache limit (max number of images to keep in memory)
         private const int MaxMemoryCacheSize = 200;
 
-        // Wiki image base URL
-        private const string WikiImageBaseUrl = "https://escapefromtarkov.fandom.com/wiki/Special:FilePath/";
-
         public ImageCacheService()
         {
             _httpClient = new HttpClient();
@@ -35,21 +32,6 @@ namespace TarkovHelper.Services
             _imageCachePath = Path.Combine(AppEnv.CachePath, "Images");
             _localIconsPath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "Assets", "icons");
             Directory.CreateDirectory(_imageCachePath);
-        }
-
-        /// <summary>
-        /// Get a wiki image by file name (e.g., "Delivery from the past Customs.png")
-        /// </summary>
-        public async Task<BitmapImage?> GetWikiImageAsync(string fileName)
-        {
-            if (string.IsNullOrEmpty(fileName))
-                return null;
-
-            // Build the wiki URL
-            var encodedFileName = Uri.EscapeDataString(fileName.Replace(" ", "_"));
-            var url = WikiImageBaseUrl + encodedFileName;
-
-            return await GetImageAsync(url, "wiki");
         }
 
         /// <summary>
