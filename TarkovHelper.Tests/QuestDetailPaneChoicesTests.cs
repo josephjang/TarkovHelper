@@ -149,6 +149,22 @@ public sealed class QuestDetailPaneChoicesTests
         Assert.DoesNotContain(warning.Ancestors(), e => NameOf(e) == "DetailScrollViewer");
     }
 
+    /// <summary>The player sees the warning first and the confirmation after it.</summary>
+    [Fact]
+    public void The_warning_has_the_colors_of_the_confirmation()
+    {
+        var dialog = SourceGuards.Read("TarkovHelper", "Windows", "QuestCompleteConfirmDialog.xaml");
+
+        foreach (var (attribute, brush) in new[]
+                 {
+                     ("Background", "AlternativeQuestBackgroundBrush"), ("BorderBrush", "AlternativeQuestBrush"),
+                 })
+        {
+            Assert.Equal($"{{StaticResource {brush}}}", (string?)Named("PnlFailsWarning").Attribute(attribute));
+            Assert.Contains($"{{DynamicResource {brush}}}", dialog, StringComparison.Ordinal);
+        }
+    }
+
     [Fact]
     public void The_last_block_has_its_badge_and_no_warning_sentence()
     {
