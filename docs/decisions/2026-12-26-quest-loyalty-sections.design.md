@@ -208,7 +208,12 @@ finishes first.
   considered, because a burst of log events could rebuild the drawer many times.
   A log sync writes the quests of a profile in one batch and raises one event. It
   therefore causes one refresh, however many quests it holds. Verification has the
-  time of one refresh.
+  time of one refresh. The dialog for quests in progress is different. It completes
+  each prerequisite by itself, so each one causes a refresh. This was measured in a
+  Debug build on Customs with the drawer open. 150 completions took 560 to 710 ms.
+  With a refresh of the markers only, as before this change, they took 420 to 530
+  ms. With one refresh at the end they took about 40 ms. Accepted: the pause is
+  short, and it needs many completions in one dialog.
 
 ## Test Strategy
 
@@ -313,4 +318,5 @@ documents changed after them.
   at most six.
 - The drawer now refreshes on every progress change, which is more often than today.
   Accepted: one refresh is short, and a log sync causes one for the profile on
-  screen (TD8). Live log events that arrive one by one cause one refresh each.
+  screen (TD8). Live log events that arrive one by one cause one refresh each. So
+  does each prerequisite that the dialog for quests in progress completes.
