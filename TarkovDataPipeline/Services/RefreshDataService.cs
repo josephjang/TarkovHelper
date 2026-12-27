@@ -877,9 +877,9 @@ namespace TarkovDBEditor.Services
             }
 
             /// <summary>
-            /// The guard the whole carry-over rests on. See the class remarks on
-            /// <see cref="BsgIdBackfillService"/> for why a database without external IDs cannot
-            /// be refreshed safely.
+            /// The guard the whole carry-over rests on. <see cref="QuestIdentityResolver"/>
+            /// recognises a renamed quest by its external ID. From a database without those IDs, a
+            /// refresh would give each renamed quest a new key while every page still matched.
             /// </summary>
             public static void AssertPreviousDatabaseIsBackfilled(IReadOnlyList<PreviousQuestRow> previousQuests)
             {
@@ -1384,10 +1384,8 @@ namespace TarkovDBEditor.Services
                     + "refreshing; quests name their trader by id, which only that cache can resolve.");
             }
 
-            // The timestamp only, not GetCacheInfo(): that also counts all four caches, and
-            // counting means reading and deserializing every one of their files. The items file
-            // is about 16 MB and nothing here looks inside it, and the quests and traders files
-            // were deserialized two calls above.
+            // The timestamp only. Nothing here reads the items file, which is about 16 MB, and
+            // the quests and traders files were deserialized two calls above.
             var questCacheVerifiedAt = devService.GetQuestsCacheVerifiedAt();
             RefreshGuards.AssertTaskCacheIsCurrent(questCacheVerifiedAt, progress);
 
@@ -4715,7 +4713,7 @@ namespace TarkovDBEditor.Services
             var idsToDelete = existingIds.Except(newQuestIds).ToList();
             // The row-id fallback, and the deliberate one. A quest's natural identity is its
             // external game id, but the published database carries none on any of its 488 rows
-            // (that is what BsgIdBackfillService repairs), so measuring on BsgId would read the
+            // before the 1.1 refresh, so measuring on BsgId would read the
             // whole table as deleted on exactly the run this budget must not refuse. The row key
             // is what QuestIdentityResolver carries across a rename and is the identity in
             // practice. This budget is the loose backstop at 80%; AssertMatchRateHeld guards the

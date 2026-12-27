@@ -119,14 +119,6 @@ namespace TarkovDBEditor.Services
             await File.WriteAllTextAsync(_questCachePath, json, cancellationToken);
         }
 
-        public (int total, int withContent, int withRevision) GetCacheStats()
-        {
-            var total = _questCache.Count;
-            var withContent = _questCache.Values.Count(p => !string.IsNullOrEmpty(p.PageContent));
-            var withRevision = _questCache.Values.Count(p => p.RevisionId.HasValue);
-            return (total, withContent, withRevision);
-        }
-
         #endregion
 
         #region Wiki 퀘스트 목록 가져오기

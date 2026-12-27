@@ -44,17 +44,6 @@
                 <MenuItem Header="Merge Map Markers..." Click="MergeMapMarkers_Click" ToolTip="외부 DB 파일에서 맵 마커를 병합합니다"/>
             </MenuItem>
             <MenuItem Header="Debug">
-                <MenuItem Header="Export Wiki Item Categories..." Click="ExportWikiItemCategories_Click"/>
-                <MenuItem Header="Export Wiki Quests..." Click="ExportWikiQuests_Click"/>
-                <Separator/>
-                <MenuItem Header="Cache Tarkov Dev Data..." Click="CacheTarkovDevData_Click"/>
-                <MenuItem Header="Fetch Wiki Data..." Click="FetchWikiData_Click" ToolTip="Fetch fresh data from Wiki (slow, requires internet)"/>
-                <MenuItem Header="Refresh Data (from Cache)" Click="RefreshDataFromCache_Click" ToolTip="Update DB using cached Wiki data (fast, no internet required)"/>
-                <Separator/>
-                <MenuItem Header="Refresh Hideout Data..." Click="RefreshHideoutData_Click" ToolTip="Fetch hideout data from tarkov.dev and save to DB"/>
-                <Separator/>
-                <MenuItem Header="Backfill external IDs from snapshot..." Click="BackfillExternalIds_Click" ToolTip="Copy BsgId from an older database into rows that have none. Run once before the first 1.1 regeneration."/>
-                <Separator/>
                 <MenuItem Header="Map Editor..." Click="TestMap_Click"/>
                 <Separator/>
                 <MenuItem Header="Floor Setup..." Click="FloorSetup_Click" ToolTip="Y 좌표 기반 자동 Floor 감지 설정"/>
@@ -65,8 +54,6 @@
                 <MenuItem Header="Quest Objective Editor..." Click="OpenQuestObjectiveEditor_Click"/>
                 <MenuItem Header="Map Preview..." Click="OpenMapPreview_Click"/>
                 <MenuItem Header="Map Transfer..." Click="OpenMapTransfer_Click"/>
-                <Separator/>
-                <MenuItem Header="Publish DB Update..." Click="PublishDbUpdate_Click" ToolTip="Publish DB and assets to TarkovHelper"/>
             </MenuItem>
         </Menu>
 

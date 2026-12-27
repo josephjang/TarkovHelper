@@ -188,9 +188,8 @@ public sealed class RefreshGuardTests
     [Fact]
     public void The_staleness_guard_does_not_need_the_items_cache_to_be_readable()
     {
-        // The guard wants one timestamp. Taking it from GetCacheInfo() would count every cache
-        // instead, and counting means reading and deserializing all four files, the items one
-        // being about 16 MB that the quest path never looks inside.
+        // The guard wants one timestamp. The items file is about 16 MB, and the quest path never
+        // looks inside it.
         using var fixture = new RefreshPipelineFixture()
             .WithTasks(RefreshPipelineFixture.Task(StirrupId, "Stirrup"))
             .WithTaskCacheLastConfirmed(TaskCacheConfirmedAt);

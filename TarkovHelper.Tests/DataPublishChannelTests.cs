@@ -27,8 +27,8 @@ public sealed class DataPublishChannelTests : IDisposable
 
     /// <summary>
     /// Real SQLite databases, not stand-in byte arrays: a publish now stamps the source
-    /// with its data format version, so the fixtures have to be openable the way the editor's
-    /// actual output is. The marker table just makes the two distinguishable.
+    /// with its data format version, so the fixtures have to be openable the way the real
+    /// candidate is. The marker table just makes the two distinguishable.
     /// </summary>
     private static byte[] NewDatabase(string marker) => TestSqlite.BuildDatabase(
         $"CREATE TABLE Marker (Name TEXT); INSERT INTO Marker VALUES ('{marker}');");
@@ -50,10 +50,10 @@ public sealed class DataPublishChannelTests : IDisposable
     private static byte[] Stamped(byte[] database, int dataFormatVersion) => TestSqlite.BuildDatabase(
         $"PRAGMA user_version = {dataFormatVersion}", seed: database);
 
-    /// <summary>The editor's build output, i.e. what a publish reads from.</summary>
+    /// <summary>The work directory of a refresh, i.e. what a publish reads from.</summary>
     private string NewSource(byte[]? database)
     {
-        var dir = _temp.NewFolder("editor-output");
+        var dir = _temp.NewFolder("work");
         if (database != null) File.WriteAllBytes(Path.Combine(dir, DatabaseFile), database);
         return dir;
     }
@@ -299,7 +299,7 @@ public sealed class DataPublishChannelTests : IDisposable
     [Fact]
     public async Task A_source_that_still_has_to_be_stamped_counts_as_a_change()
     {
-        // The database the editor just built declares no data format yet. Publishing will
+        // The database a refresh just built declares no data format yet. Publishing will
         // stamp it, so the bytes the endpoint receives are not the bytes on disk now, and
         // reporting "no changes" would strand an unstamped database on the endpoint.
         var repo = NewRepo();
@@ -324,8 +324,8 @@ public sealed class DataPublishChannelTests : IDisposable
     [Fact]
     public async Task The_version_token_is_read_from_the_first_line()
     {
-        // Trailing content in the stamp must not become part of the token, or the
-        // suggested next version would be derived from something unparseable.
+        // Trailing content in the stamp must not become part of the token, or no manifest
+        // would ever agree with it.
         var repo = NewRepo();
         WriteEndpoint(ChannelDir(repo, 1), "1.0.10\n", NewDb);
         WriteEndpoint(AssetsDir(repo), "1.0.10\n", NewDb);
@@ -334,7 +334,6 @@ public sealed class DataPublishChannelTests : IDisposable
         var comparison = await service.CompareAsync();
 
         Assert.Equal("1.0.10", comparison.CurrentVersion);
-        Assert.Equal("1.0.11", comparison.NewVersion);
     }
 
     [Fact]
@@ -350,7 +349,7 @@ public sealed class DataPublishChannelTests : IDisposable
         var comparison = await service.CompareAsync();
 
         Assert.Null(comparison.CurrentVersion);
-        Assert.Equal("1.0.0", comparison.NewVersion);
+        Assert.Null(comparison.PublishedVersion);
         Assert.Equal("2.5.0", comparison.ResolvePublishVersion("2.5.0"));
     }
 
@@ -361,7 +360,7 @@ public sealed class DataPublishChannelTests : IDisposable
     [Fact]
     public async Task Comparing_never_modifies_the_source_database()
     {
-        // Opening or refreshing the publish window used to stamp the build output in
+        // A comparison used to stamp the source in
         // place, and SQLite bumps the header change counter on every commit, so the file
         // changed even when the stamp was already correct. That made a comparison a
         // change to publish, and a fresh multi-megabyte binary diff per publish.
@@ -401,8 +400,7 @@ public sealed class DataPublishChannelTests : IDisposable
     [Fact]
     public async Task Publishing_twice_leaves_nothing_to_publish()
     {
-        // The bug this guards: the publish window re-compares as soon as a publish
-        // finishes. A comparison that re-stamped the source made the freshly published
+        // The bug this guards: a comparison that runs after a publish must find nothing. A comparison that re-stamped the source made the freshly published
         // database look changed again, so the tool reported a pending change forever and
         // every publish committed a new copy of an identical database.
         var repo = NewRepo();
@@ -510,8 +508,6 @@ public sealed class DataPublishChannelTests : IDisposable
         Assert.Null(comparison.CurrentVersion);
         Assert.Equal("1.0.10", comparison.ManifestVersion);
         Assert.Equal("1.0.10", comparison.PublishedVersion);
-        // The suggestion follows the token the endpoint actually publishes, not 1.0.0.
-        Assert.Equal("1.0.11", comparison.NewVersion);
         Assert.Equal("1.0.10", comparison.ResolvePublishVersion("2.5.0"));
         Assert.True(comparison.ManifestNeedsRepair);
 
@@ -557,25 +553,6 @@ public sealed class DataPublishChannelTests : IDisposable
         Assert.False((await service.CompareAsync()).HasAnyChanges);
     }
 
-    [Fact]
-    public void The_suggested_token_always_follows_the_one_it_is_derived_from()
-    {
-        // Derived rather than stored: a caller that sets the current token cannot be left
-        // holding a suggestion that no longer follows from it.
-        var result = new DataPublishService.ComparisonResult { CurrentVersion = "1.2.3" };
-        Assert.Equal("1.2.4", result.NewVersion);
-
-        result.CurrentVersion = "2.0.9";
-        Assert.Equal("2.0.10", result.NewVersion);
-
-        // Nothing published anywhere, and an unparseable token, both start over.
-        result.CurrentVersion = null;
-        Assert.Equal("1.0.0", result.NewVersion);
-
-        result.CurrentVersion = "not-a-version";
-        Assert.Equal("1.0.0", result.NewVersion);
-    }
-
     #endregion
 
     #region Manifest drift
@@ -584,7 +561,7 @@ public sealed class DataPublishChannelTests : IDisposable
     public async Task A_manifest_that_no_longer_describes_the_database_is_publishable_and_repaired()
     {
         // CI asserts the committed manifest against the committed database. Without this,
-        // a drifted manifest is a red check with the Publish button disabled: a failure
+        // a drifted manifest is a red check with nothing to publish: a failure
         // the operator is told about and given no way to clear.
         var repo = NewRepo();
         WritePublishedChannel(ChannelDir(repo, 1), 1, "1.0.10", PublishedNewDb);
@@ -682,7 +659,7 @@ public sealed class DataPublishChannelTests : IDisposable
     {
         // data/index.json is the one channel document above the endpoints, and CI guards
         // it the same way it guards the manifest. Without a check here, a drifted index is
-        // a red build with the Publish button disabled: nothing else in the comparison
+        // a red build with nothing to publish: nothing else in the comparison
         // looks at it, so the tool would report the channel as fully healthy.
         var repo = NewRepo();
         var channel = ChannelDir(repo, 1);
@@ -723,8 +700,7 @@ public sealed class DataPublishChannelTests : IDisposable
         Assert.False(comparison.ManifestNeedsRepair, comparison.ManifestDriftReason);
         Assert.True(comparison.IndexNeedsRepair, $"{drift} drift went undetected");
         Assert.False(string.IsNullOrWhiteSpace(comparison.IndexDriftReason));
-        // The gate the operator actually meets: the Publish button follows HasAnyChanges,
-        // and the database section's icon follows DbWillPublish.
+        // The gate the operator actually meets: a publish starts only when HasAnyChanges.
         Assert.True(comparison.DbWillPublish);
         Assert.True(comparison.HasAnyChanges, "an index CI rejects must leave something to publish");
 
@@ -817,9 +793,6 @@ public sealed class DataPublishChannelTests : IDisposable
         // The broken token must not be carried forward, or every repair would republish
         // the same unreadable channel and the tool could never clear itself.
         Assert.Null(comparison.PublishedVersion);
-        // No install ever accepted this token, so it is not version history to follow:
-        // the suggestion starts over rather than incrementing something unreadable.
-        Assert.Equal("1.0.0", comparison.NewVersion);
         Assert.Equal("1.0.11", comparison.ResolvePublishVersion("1.0.11"));
 
         var published = await service.PublishAsync(comparison, "1.0.11");
@@ -835,10 +808,10 @@ public sealed class DataPublishChannelTests : IDisposable
     [Fact]
     public async Task A_publish_refuses_a_token_the_app_cannot_read()
     {
-        // The publish window takes the token as free text, so this is one keystroke away.
+        // The command line takes the token as free text, so this is one keystroke away.
         // Writing it would leave a manifest the app's reader rejects: every install stops
         // updating, CI goes red, and the tool would then report the channel it had just
-        // written as healthy, with no way out of the editor.
+        // written as healthy, with no way out of the tool.
         var repo = NewRepo();
         var channel = ChannelDir(repo, 1);
         WritePublishedChannel(channel, 1, "1.0.10", OldDb);
@@ -909,7 +882,7 @@ public sealed class DataPublishChannelTests : IDisposable
     [Fact]
     public async Task A_publish_with_no_database_at_either_end_is_refused_before_it_writes_anything()
     {
-        // An empty format directory (which a format bump creates) plus a build output
+        // An empty format directory (which a format bump creates) plus a source
         // without a database. The manifest step hashes the endpoint database, so this
         // publish cannot finish; failing at the end used to leave icons copied, no
         // manifest, no version stamp and no index.
@@ -1034,7 +1007,7 @@ public sealed class DataPublishChannelTests : IDisposable
     [Fact]
     public async Task A_source_held_by_another_writer_says_so_instead_of_blaming_the_data()
     {
-        // The editor itself opens this database from its own build output, so a lock is
+        // The editor can be open on this very database, so a lock is
         // routine and transient. Telling the operator to rebuild a perfectly good database
         // is the wrong remedy for it.
         var repo = NewRepo();
@@ -1132,7 +1105,7 @@ public sealed class DataPublishChannelTests : IDisposable
 
     /// <summary>
     /// A repository whose database endpoint has nothing to publish, so the asset groups
-    /// are the only thing a comparison can find. Returns the build output to write assets
+    /// are the only thing a comparison can find. Returns the source to write assets
     /// into.
     /// </summary>
     private string PublishedRepoWithSource(string repo)
@@ -1244,7 +1217,7 @@ public sealed class DataPublishChannelTests : IDisposable
     [Fact]
     public async Task A_group_whose_source_folder_is_missing_counts_nothing()
     {
-        // The build output legitimately has no folder for a group until that group's
+        // The source legitimately has no folder for a group until that group's
         // producer has run once. That is nothing to publish, not a comparison failure and
         // not a change.
         var repo = NewRepo();
@@ -1434,9 +1407,8 @@ public sealed class DataPublishChannelTests : IDisposable
 
         Assert.True(comparison.Success, comparison.ErrorMessage);
         Assert.True(comparison.DbChanged, "the bytes really did change");
-        Assert.True(comparison.CanKeepPublishedVersion, "the operator has to be able to keep the token here");
 
-        // What the window's "keep current version" choice publishes.
+        // The operator requests the token that the channel already serves.
         var published = await service.PublishAsync(comparison, comparison.PublishedVersion!);
 
         Assert.True(published.Success, published.ErrorMessage);
@@ -1461,36 +1433,30 @@ public sealed class DataPublishChannelTests : IDisposable
     }
 
     [Fact]
-    public void Keeping_the_current_token_is_offered_only_when_there_is_one_to_keep()
+    public void The_requested_token_is_used_only_for_new_data_or_a_channel_without_one()
     {
-        // Nothing published anywhere: there is no token to carry forward, so the
-        // operator's suggestion is all there is and the choice would be a lie.
+        // Nothing published anywhere: there is no token to carry forward.
         var firstPublish = new DataPublishService.ComparisonResult { DbChanged = true };
-        Assert.False(firstPublish.CanKeepPublishedVersion);
+        Assert.Null(firstPublish.PublishedVersion);
+        Assert.Equal("1.0.11", firstPublish.ResolvePublishVersion("1.0.11"));
 
-        // The database is not being replaced, so the token is kept whatever the operator
-        // types (ResolvePublishVersion), and offering the choice would suggest otherwise.
+        // The database is not being replaced, so the token is kept whatever is requested.
         var assetsOnly = new DataPublishService.ComparisonResult { CurrentVersion = "1.0.10" };
-        Assert.False(assetsOnly.CanKeepPublishedVersion);
         Assert.Equal("1.0.10", assetsOnly.ResolvePublishVersion("1.0.11"));
 
-        // New database bytes with a token behind them: both tokens are reachable, which is
-        // what makes this a choice.
+        // New database bytes with a token behind them: both tokens are reachable.
         var newData = new DataPublishService.ComparisonResult { DbChanged = true, CurrentVersion = "1.0.10" };
-        Assert.True(newData.CanKeepPublishedVersion);
         Assert.Equal("1.0.11", newData.ResolvePublishVersion("1.0.11"));
         Assert.Equal("1.0.10", newData.ResolvePublishVersion(newData.PublishedVersion!));
 
         // The manifest's token counts too: a half-applied publish that lost
         // db_version.txt still has a token every install is bookmarked against.
         var versionFileGone = new DataPublishService.ComparisonResult { DbChanged = true, ManifestVersion = "1.0.10" };
-        Assert.True(versionFileGone.CanKeepPublishedVersion);
         Assert.Equal("1.0.10", versionFileGone.ResolvePublishVersion(versionFileGone.PublishedVersion!));
 
-        // A token no client can read is not one to carry forward, so there is nothing to
-        // keep and the operator has to type a readable one.
+        // A token no client can read is not one to carry forward.
         var unreadable = new DataPublishService.ComparisonResult { DbChanged = true, CurrentVersion = "1.0 (beta)" };
-        Assert.False(unreadable.CanKeepPublishedVersion);
+        Assert.Null(unreadable.PublishedVersion);
     }
 
     [Fact]
@@ -1500,23 +1466,19 @@ public sealed class DataPublishChannelTests : IDisposable
 
         Assert.Empty(empty.Changes);
         Assert.Equal(0, empty.ChangeCount);
-        Assert.Equal(0, empty.Total);
         Assert.False(empty.HasChanges);
 
-        // Unchanged files count toward the total the window reports, but never toward the
-        // work a publish has to do.
+        // Unchanged files are counted, but never toward the work a publish has to do.
         var unchangedOnly = new DataPublishService.FileGroupComparison(
             Array.Empty<DataPublishService.FileChangeInfo>(), Added: 0, Updated: 0, Unchanged: 7);
         Assert.False(unchangedOnly.HasChanges);
         Assert.Equal(0, unchangedOnly.ChangeCount);
-        Assert.Equal(7, unchangedOnly.Total);
 
         var changed = new DataPublishService.FileGroupComparison(
             new[] { new DataPublishService.FileChangeInfo { FileName = "one.svg" } },
             Added: 1, Updated: 2, Unchanged: 4);
         Assert.True(changed.HasChanges);
         Assert.Equal(3, changed.ChangeCount);
-        Assert.Equal(7, changed.Total);
     }
 
     #endregion

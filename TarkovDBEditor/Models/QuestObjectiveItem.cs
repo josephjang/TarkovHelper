@@ -407,7 +407,7 @@ namespace TarkovDBEditor.Models
 
         public string ApprovalStatus => IsApproved ? "Approved" : "Pending";
 
-        // 아이템 아이콘 경로 (wiki_data/icons/{ItemId}.png)
+        // 아이템 아이콘 경로 (열려 있는 DB 옆의 wiki_data/icons/{ItemId}.png)
         public string? ItemIconPath
         {
             get
@@ -415,7 +415,8 @@ namespace TarkovDBEditor.Models
                 if (string.IsNullOrEmpty(ItemId))
                     return null;
 
-                var basePath = Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wiki_data", "icons");
+                var databaseDir = Path.GetDirectoryName(DatabaseService.Instance.DatabasePath) ?? "";
+                var basePath = Path.Combine(databaseDir, "wiki_data", "icons");
                 var extensions = new[] { ".png", ".jpg", ".jpeg", ".gif", ".webp" };
 
                 foreach (var ext in extensions)
