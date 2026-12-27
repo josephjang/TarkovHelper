@@ -158,8 +158,8 @@ The closed control and the rest of the tab:
 
 - R9: The closed control shows "All Maps" when no option is selected. With one
   option selected it shows the name of that option. With more it shows their
-  number, for example "3 maps". Its tooltip and its accessible name then list
-  the names of the selected options.
+  number, for example "3 maps". With one or more options selected, its tooltip
+  and its accessible name list the names of the selected options.
 - R10: Every part of the tab that reads the filters follows R5 and R6. These
   parts are the status chips, the section headers, the empty state and the
   notice for a quest that the filters hide. The "reset filters" action
@@ -169,9 +169,11 @@ The closed control and the rest of the tab:
   options, and Space selects or deselects one. Escape closes the list and
   returns the focus to the control. UI Automation gets the name, the count and
   the selected state of each option.
-- R12: The control keeps the width of today's combo box at every selection.
-  Every control of the filter bar stays reachable at the window's minimum width
-  of 600, in the three languages.
+- R12: The control has one fixed width at every selection: 160 units, where
+  today's combo box has 120. At the default font size this is enough for "All
+  Maps" and "Any location" in the three languages. A longer text, such as a long
+  map name, ends in an ellipsis. Every control of the filter bar stays reachable
+  at the window's minimum width of 600, in the three languages.
 
 <img src="images/2026-12-27-quest-map-multi-select-closed.png" width="780"
      alt="Mockup of the closed map filter with three, no and one option selected">
@@ -208,7 +210,9 @@ Persistence, wording and tests:
   - the control: selecting with the mouse and with the keyboard, "Clear", the
     text of the closed control for no, one and several options, and the dimmed
     option (R4, R8, R9, R11)
-  - the width of the filter bar at the minimum window, in each language (R12)
+  - the width of the filter bar at the minimum window, in each language, and
+    that the closed control shows "All Maps" and "Any location" without a cut
+    (R12)
   - one end-to-end test that selects two options, restarts the app and finds
     the same selection and the same list
 
@@ -286,6 +290,16 @@ Persistence, wording and tests:
   rejected. The counts change with every filter and with progress, so the
   options would move while the player uses them.
 
+- **D10: The closed control is 160 units wide.** Today's combo box is 120 wide
+  and leaves 87 for its text. At the default font size of 18, "All Maps" needs
+  67, "Any location" needs 99 and the Japanese "すべてのマップ" needs 125. At 120
+  a Japanese user who never touches the filter would see a cut text. Keeping
+  120 with shorter texts was considered: "全マップ" needs 72. It was rejected
+  because "Any location" is still cut, and so are the names of six maps, as
+  they are today. A width that shows every map name was rejected too. "Streets
+  Of Tarkov" needs 143, so the control would take 176 and the filter bar would
+  wrap at more window widths.
+
 ## Risks
 
 - The count is a number of quests, not of objectives. It does not say how many
@@ -305,6 +319,10 @@ Persistence, wording and tests:
 - The drop-down list is a new control. The combo box gave keyboard handling and
   screen reader support, and the new control must build them. R11 and R15 cover
   this.
+- The wider control moves the point where the filter bar wraps. In a layout run
+  the bar kept its height at the minimum and at the default window width. At a
+  bar width of 852 it got one more line in English and Korean. Accepted: the bar
+  already wraps, and every control stays reachable (R12).
 - A build older than this change does not understand a stored value with
   several names. It falls back to "All Maps" and stores that. Accepted: this
   happens only when a user goes back to an older build with the same user data.
