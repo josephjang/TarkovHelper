@@ -2436,11 +2436,11 @@ public partial class MapPage : UserControl
         if (CmbFloorSelect.Visibility != Visibility.Visible)
             return;
 
-        // Objective의 첫 번째 위치에서 FloorId 가져오기
-        var location = objective.Locations.FirstOrDefault(l =>
-            !string.IsNullOrEmpty(_currentMapKey) &&
-            (l.MapName.Equals(_currentMapKey, StringComparison.OrdinalIgnoreCase) ||
-             l.MapNormalizedName?.Equals(_currentMapKey, StringComparison.OrdinalIgnoreCase) == true));
+        // 현재 맵에 있는 위치에서 FloorId 가져오기 (없으면 첫 번째 위치)
+        var currentMap = string.IsNullOrEmpty(_currentMapKey) ? null : _trackerService?.GetMapConfig(_currentMapKey);
+        var location = currentMap == null
+            ? null
+            : objective.Locations.FirstOrDefault(l => MapObjectives.IsOnMap(l, currentMap));
 
         if (location == null)
             location = objective.Locations.FirstOrDefault();
@@ -2589,19 +2589,16 @@ public partial class MapPage : UserControl
         var config = _trackerService?.GetMapConfig(_currentMapKey);
         if (config == null) return;
 
-        // 현재 맵과 층에 맞는 위치 찾기 (MapNormalizedName도 확인)
+        // 현재 맵과 층에 맞는 위치 찾기
         var location = objective.Locations.FirstOrDefault(l =>
-            (l.MapName.Equals(_currentMapKey, StringComparison.OrdinalIgnoreCase) ||
-             l.MapNormalizedName?.Equals(_currentMapKey, StringComparison.OrdinalIgnoreCase) == true) &&
+            MapObjectives.IsOnMap(l, config) &&
             (string.IsNullOrEmpty(_currentFloorId) || string.IsNullOrEmpty(l.FloorId) ||
              string.Equals(_currentFloorId, l.FloorId, StringComparison.OrdinalIgnoreCase)));
 
         // 현재 층에서 못 찾으면 같은 맵의 아무 위치나 찾기
         if (location == null)
         {
-            location = objective.Locations.FirstOrDefault(l =>
-                l.MapName.Equals(_currentMapKey, StringComparison.OrdinalIgnoreCase) ||
-                l.MapNormalizedName?.Equals(_currentMapKey, StringComparison.OrdinalIgnoreCase) == true);
+            location = objective.Locations.FirstOrDefault(l => MapObjectives.IsOnMap(l, config));
         }
 
         if (location == null) return;
@@ -3215,10 +3212,9 @@ public partial class MapPage : UserControl
         foreach (var obj in MapObjectives.InDrawerOrder(uniqueObjectives, currentMap))
         {
             // 현재 맵에 해당하는 위치의 FloorId로 층 표시 정보 가져오기
-            var location = obj.Locations.FirstOrDefault(l =>
-                !string.IsNullOrEmpty(_currentMapKey) &&
-                (l.MapName.Equals(_currentMapKey, StringComparison.OrdinalIgnoreCase) ||
-                 l.MapNormalizedName?.Equals(_currentMapKey, StringComparison.OrdinalIgnoreCase) == true));
+            var location = currentMap == null
+                ? null
+                : obj.Locations.FirstOrDefault(l => MapObjectives.IsOnMap(l, currentMap));
             var floorIndicator = location != null ? GetFloorIndicator(location.FloorId) : null;
 
             viewModels.Add(new QuestObjectiveViewModel(
