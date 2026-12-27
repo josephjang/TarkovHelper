@@ -93,8 +93,6 @@ namespace TarkovHelper.Pages
 
         /// <summary>The Tag of CmbTrader's "All Traders" entry (QuestListPage.xaml).</summary>
         private const string AllTradersTag = "";
-        /// <summary>The Tag of CmbMap's "All Maps" entry (QuestListPage.xaml).</summary>
-        private const string AllMapsTag = "";
 
         /// <summary>
         /// One status chip as UpdateStatusChips needs it: the Button, the status tag it
@@ -277,9 +275,10 @@ namespace TarkovHelper.Pages
 
         private async void QuestListPage_Loaded(object sender, RoutedEventArgs e)
         {
-            // Before the data loads, because the empty pane already shows a text. On every return
+            // Before the data loads, because both already show a text then. On every return
             // to the tab too: the page does not hear a language change while another tab shows.
             UpdateDetailPaneTexts();
+            MapFilter.UpdateTexts(_loc);
 
             // Re-subscribe events if page was previously unloaded
             if (_isUnloaded)
@@ -355,6 +354,7 @@ namespace TarkovHelper.Pages
         private void OnLanguageChanged(object? sender, AppLanguage e)
         {
             UpdateDetailPaneTexts();
+            MapFilter.UpdateTexts(_loc);
             RefreshQuestDisplayNames();
             RefreshAllForStateChange();
         }
@@ -709,7 +709,7 @@ namespace TarkovHelper.Pages
         /// not the page's initial "Active" default (the faction toggle is a profile
         /// setting, not a filter, so it stays). Invoked from BtnShowInList and from the
         /// empty state's BtnResetFilters — navigation itself never resets filters.
-        /// Trader/map selection goes through tags, never item indices, so reordering
+        /// The trader selection goes through tags, never item indices, so reordering
         /// those ComboBoxItems cannot silently change what "reset" means. Grouping is not a
         /// filter either: it hides no quest, so it stays as the user set it.
         /// </summary>
@@ -730,7 +730,7 @@ namespace TarkovHelper.Pages
                 ChkKappaOnly.IsChecked = false;
                 ChkItemRequired.IsChecked = false;
                 SelectComboByTag(CmbTrader, AllTradersTag, AllTradersTag);
-                SelectComboByTag(CmbMap, AllMapsTag, AllMapsTag);
+                MapFilter.Select(Array.Empty<string>());
             }
         }
 
@@ -918,25 +918,10 @@ namespace TarkovHelper.Pages
 
         private void PopulateMapFilter()
         {
-            // Selection preserved across the rebuild — see PopulateTraderFilter.
-            var selectedMap = SelectedTag(CmbMap);
-
+            // A selected map that the new data does not have leaves the selection.
             using (SuppressFilterHandlers())
             {
-                // Clear existing items except "All Maps"
-                while (CmbMap.Items.Count > 1)
-                {
-                    CmbMap.Items.RemoveAt(1);
-                }
-
-                foreach (var mapNormalized in _maps)
-                {
-                    // Get localized map name
-                    var mapName = GetLocalizedMapName(mapNormalized);
-                    CmbMap.Items.Add(new ComboBoxItem { Content = mapName, Tag = mapNormalized });
-                }
-
-                SelectComboByTag(CmbMap, selectedMap, AllMapsTag);
+                MapFilter.SetMaps(_maps.Select(map => (map, GetLocalizedMapName(map))).ToList());
             }
         }
 
@@ -959,7 +944,7 @@ namespace TarkovHelper.Pages
                 KappaOnly: ChkKappaOnly.IsChecked == true,
                 ItemRequired: ChkItemRequired.IsChecked == true,
                 Trader: SelectedTag(CmbTrader),
-                MapOptions: SelectedTag(CmbMap) is { Length: > 0 } map ? new[] { map } : Array.Empty<string>(),
+                MapOptions: MapFilter.SelectedKeys,
                 StatusTag: _statusTag,
                 Faction: RbBear.IsChecked == true ? "bear" : (RbUsec.IsChecked == true ? "usec" : null));
 
@@ -988,6 +973,8 @@ namespace TarkovHelper.Pages
             // Update statistics — the per-status counts (including the All chip's
             // total) live on the clickable chips.
             UpdateStatusChips(criteria);
+            MapFilter.ShowCounts(
+                QuestListFilter.CountByMapOption(_allQuestViewModels, criteria, MapFilter.OptionKeys));
 
             // Update Kappa progress gauge
             UpdateKappaGauge();
@@ -1127,8 +1114,9 @@ namespace TarkovHelper.Pages
 
         /// <summary>
         /// Restores the persisted filter-bar state (search text is deliberately
-        /// transient and never restored). A persisted trader/map that no longer exists
-        /// after a DB update falls back to that combo's "All" entry, and an unknown
+        /// transient and never restored). A persisted trader that no longer exists
+        /// after a DB update falls back to the combo's "All" entry. A persisted map that no
+        /// longer exists is left out of the selection. An unknown
         /// status tag (a value written by another build, a hand-edited row) falls back
         /// to "All" — the permissive end, never the narrower "Active" default. A missing
         /// or blank row is NOT "unknown": QuestListSettings.StatusTag answers the
@@ -1141,7 +1129,7 @@ namespace TarkovHelper.Pages
             ChkKappaOnly.IsChecked = settings.KappaOnly;
             ChkItemRequired.IsChecked = settings.ItemRequired;
             SelectComboByTag(CmbTrader, settings.Trader, AllTradersTag);
-            SelectComboByTag(CmbMap, settings.Map, AllMapsTag);
+            MapFilter.Select(QuestMapOptions.Parse(settings.Map));
             // The status combo's tag lookup used to absorb unknown persisted tags; with
             // chips the validation is explicit and lives with the tag table (Coerce):
             // an unknown tag widens to "All" (the permissive end, e2e-pinned), never
@@ -1159,15 +1147,15 @@ namespace TarkovHelper.Pages
         private static void SaveFilterSettings(QuestFilterCriteria criteria)
             => QuestListSettings.Instance.SaveFilterSnapshot(
                 criteria.KappaOnly, criteria.ItemRequired,
-                criteria.Trader, criteria.MapOptions.FirstOrDefault() ?? "", criteria.StatusTag);
+                criteria.Trader, QuestMapOptions.Format(criteria.MapOptions), criteria.StatusTag);
 
         /// <summary>
         /// Selects the ComboBoxItem whose Tag equals <paramref name="tag"/>. When no item
-        /// carries that tag (a persisted value from another build, a trader/map dropped by
+        /// carries that tag (a persisted value from another build, a trader dropped by
         /// a database update) it falls back to <paramref name="fallbackTag"/> — passed
         /// explicitly rather than assuming index 0, so reordering a combo's items can
-        /// never silently change what the fallback means. Used by the trader and map
-        /// combos; the status filter is chips, validated via
+        /// never silently change what the fallback means. Used by the trader combo; the
+        /// status filter is chips, validated via
         /// <see cref="QuestStatusTags.Coerce"/> in RestoreFilterSettings instead.
         /// </summary>
         private static void SelectComboByTag(ComboBox combo, string tag, string fallbackTag)
@@ -1375,7 +1363,7 @@ namespace TarkovHelper.Pages
             if (!_isInitializing) ApplyFilters();
         }
 
-        private void CmbMap_SelectionChanged(object sender, SelectionChangedEventArgs e)
+        private void MapFilter_SelectionChanged(object sender, SelectionChangedEventArgs e)
         {
             if (!_isInitializing) ApplyFilters();
         }

@@ -194,6 +194,38 @@ public partial class LocalizationService
         _ => "Reset Filters"
     };
 
+    /// <summary>The closed map filter while no option is selected.</summary>
+    public string MapFilterAllMaps => CurrentLanguage switch
+    {
+        AppLanguage.KO => "모든 맵",
+        AppLanguage.JA => "すべてのマップ",
+        _ => "All Maps"
+    };
+
+    /// <summary>The option of the map filter for the quests without a map.</summary>
+    public string MapFilterAnyLocation => CurrentLanguage switch
+    {
+        AppLanguage.KO => "위치 무관",
+        AppLanguage.JA => "場所指定なし",
+        _ => "Any location"
+    };
+
+    /// <summary>The closed map filter while several options are selected. {0} = their number.</summary>
+    public string MapFilterSelectedFormat => CurrentLanguage switch
+    {
+        AppLanguage.KO => "{0}개 선택",
+        AppLanguage.JA => "{0}件選択",
+        _ => "{0} selected"
+    };
+
+    /// <summary>The command below the options of the map filter: deselects all of them.</summary>
+    public string MapFilterClear => CurrentLanguage switch
+    {
+        AppLanguage.KO => "선택 해제",
+        AppLanguage.JA => "選択解除",
+        _ => "Clear"
+    };
+
     #endregion
 
     #region Loyalty Sections

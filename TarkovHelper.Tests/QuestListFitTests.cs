@@ -64,7 +64,7 @@ public sealed class QuestListFitTests
         var controls = ArrangeFilterBar(language, baseFontSize, width);
 
         Assert.Equal(
-            new[] { "TxtSearch", "ChkKappaOnly", "ChkItemRequired", "CmbTrader", "CmbMap", "ChkGroupBySection", "RbBear", "RbUsec" },
+            new[] { "TxtSearch", "ChkKappaOnly", "ChkItemRequired", "CmbTrader", "MapFilter", "ChkGroupBySection", "RbBear", "RbUsec" },
             controls.Select(c => c.Name));
         Assert.All(controls, c =>
         {
@@ -93,6 +93,36 @@ public sealed class QuestListFitTests
         Assert.True(search.Bounds.Width > 400, $"the search box is only {search.Bounds.Width:F0} wide");
         // The last control ends where the bar's padding starts, as before the wrap.
         Assert.InRange(controls[^1].Bounds.Right, width - 20, width);
+    }
+
+    /// <summary>
+    /// The text that a user without a map filter sees at all times, and the name of the option that
+    /// is not a map, at the default font size. A long map name may end in an ellipsis.
+    /// </summary>
+    [Theory]
+    [InlineData(AppLanguage.EN)]
+    [InlineData(AppLanguage.KO)]
+    [InlineData(AppLanguage.JA)]
+    public void The_closed_map_filter_shows_its_own_texts_without_a_cut(AppLanguage language)
+    {
+        var texts = StaThread.Run(() =>
+        {
+            var root = FilterBar(language, SettingsService.DefaultBaseFontSize);
+            var filter = (MapFilterBox)root.FindName("MapFilter")!;
+            var text = (TextBlock)filter.Template.FindName("SelectionText", filter);
+
+            return new[] { Array.Empty<string>(), new[] { QuestMapOptions.AnyLocation } }.Select(selection =>
+            {
+                filter.Select(selection);
+                Arrange(root, ProfileDrawerFitTests.MinimumClientArea().Width - PageMargins);
+                return (text.Text, text.ActualWidth, Needed: UntrimmedWidth(text));
+            }).ToList();
+        });
+
+        var loc = TestLocalization.WithLanguage(language);
+        Assert.Equal(new[] { loc.MapFilterAllMaps, loc.MapFilterAnyLocation }, texts.Select(t => t.Text));
+        Assert.All(texts, t => Assert.True(t.ActualWidth >= t.Needed - 0.5,
+            $"'{t.Text}' gets {t.ActualWidth:F0} of the {t.Needed:F0} it needs"));
     }
 
     /// <summary>
@@ -138,14 +168,9 @@ public sealed class QuestListFitTests
             var button = Descendants<SectionHeaderButton>(root).Single();
             var title = Descendants<TextBlock>(button)
                 .Single(t => t.Text == LocalizationService.GetLoyaltySectionName(language, LoyaltySection.LL1));
-            var untrimmed = new TextBlock
-            {
-                Text = title.Text, FontFamily = title.FontFamily, FontSize = title.FontSize, FontWeight = title.FontWeight,
-            };
-            untrimmed.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
             return (Descendants<TextBlock>(button)
                 .Select(t => (Text: TextOf(t), Bounds: BoundsOf(t, root))).ToList(),
-                button.IsExpanded, untrimmed.DesiredSize.Width);
+                button.IsExpanded, UntrimmedWidth(title));
         });
 
         Assert.True(isExpanded);
@@ -217,15 +242,7 @@ public sealed class QuestListFitTests
         AppLanguage language, double baseFontSize, double width, string searchText = "")
         => StaThread.Run(() =>
         {
-            var page = Page();
-            var bar = page.Descendants().Single(e => (string?)e.Attribute(Xaml2006 + "Name") == "FilterBar").Parent!;
-            ProfileDrawerFitTests.StripEventHandlers(bar);
-            var root = Parse(Named("FilterCheckBox"), bar);
-            Dress(root, language, baseFontSize);
-
-            // What QuestListPage.UpdateGroupingControl does on every ApplyFilters.
-            ((ContentControl)root.FindName("ChkGroupBySection")!).Content =
-                TestLocalization.WithLanguage(language).GroupBySection;
+            var root = FilterBar(language, baseFontSize);
             ((TextBox)root.FindName("TxtSearch")!).Text = searchText;
             Arrange(root, width);
 
@@ -238,6 +255,35 @@ public sealed class QuestListFitTests
                     e is TextBox ? UsableSearchWidth : e.DesiredSize.Width - e.Margin.Left - e.Margin.Right))
                 .ToList();
         });
+
+    /// <summary>The filter bar of the page, with the texts that the page writes into it.</summary>
+    internal static Grid FilterBar(AppLanguage language, double baseFontSize)
+    {
+        var bar = Page().Descendants().Single(e => (string?)e.Attribute(Xaml2006 + "Name") == "FilterBar").Parent!;
+        ProfileDrawerFitTests.StripEventHandlers(bar);
+        var root = Parse(MapFilterStyles().Append(Named("FilterCheckBox")).Append(bar).ToArray());
+        Dress(root, language, baseFontSize);
+
+        var loc = TestLocalization.WithLanguage(language);
+        ((ContentControl)root.FindName("ChkGroupBySection")!).Content = loc.GroupBySection;
+        ((MapFilterBox)root.FindName("MapFilter")!).UpdateTexts(loc);
+        return root;
+    }
+
+    /// <summary>The styles that the markup of the map filter names.</summary>
+    internal static IEnumerable<XElement> MapFilterStyles()
+        => new[] { "DetailFocusVisual", "MapFilterOptionItem", "MapFilterClearButton", "MapFilterStyle" }.Select(Named);
+
+    /// <summary>The width that the text of a block asks for on one line.</summary>
+    private static double UntrimmedWidth(TextBlock block)
+    {
+        var untrimmed = new TextBlock
+        {
+            Text = block.Text, FontFamily = block.FontFamily, FontSize = block.FontSize, FontWeight = block.FontWeight,
+        };
+        untrimmed.Measure(new Size(double.PositiveInfinity, double.PositiveInfinity));
+        return untrimmed.DesiredSize.Width;
+    }
 
     /// <summary>
     /// QuestListPage.xaml, with its clr namespaces naming their assembly: loose XAML has none to

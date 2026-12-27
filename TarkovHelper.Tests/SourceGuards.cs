@@ -78,15 +78,20 @@ internal static class SourceGuards
 /// </summary>
 internal static class StaThread
 {
-    internal static T Run<T>(Func<T> body)
+    /// <param name="onHiddenDesktop">
+    /// For a body that opens a popup or another window: see <see cref="HiddenDesktop"/>.
+    /// </param>
+    internal static T Run<T>(Func<T> body, bool onHiddenDesktop = false)
     {
         var result = default(T);
         ExceptionDispatchInfo? failure = null;
+        using var desktop = onHiddenDesktop ? new HiddenDesktop() : null;
 
         var thread = new Thread(() =>
         {
             try
             {
+                desktop?.EnterAsSta();
                 result = body();
             }
             catch (Exception ex)
@@ -104,7 +109,7 @@ internal static class StaThread
             IsBackground = true,
             Name = nameof(StaThread),
         };
-        thread.SetApartmentState(ApartmentState.STA);
+        if (desktop == null) thread.SetApartmentState(ApartmentState.STA);
         thread.Start();
 
         Assert.True(thread.Join(TimeSpan.FromSeconds(60)), "the STA thread never finished");
