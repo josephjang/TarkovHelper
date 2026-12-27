@@ -234,6 +234,9 @@ case. A refresh after such a `fetch` would mix data of two days, so the console
 program stops. `fetch` also fails when the wiki lists no quest page, because the
 wiki sends an API error with the same status as an answer.
 
+`hideout` does not fail when the picture of a station does not arrive. It names the
+station and the reason on the console and in the run log.
+
 **The step logic is a class, and `Program` only reads the arguments (TD12).**
 The tests call the class with a work directory and a repository of their own.
 
@@ -321,6 +324,10 @@ The third question is the start rule, and then the version rule of the table.
 Steps 3 and 6 are the two repairs of the next section. The order of the other
 steps is the order of `PublishAsync` today.
 
+No other program can commit to the database of the work directory while
+`PublishAsync` checks and copies it. The published file therefore holds one
+transaction. An editor that is only open on the file does not stop the publish.
+
 **Map files.** The source of the map drawings, the marker icons and the map
 configuration becomes `TarkovDBEditor/Resources` below the root of the repository.
 `DataPublishService` already receives that root, so the publish reads the
@@ -388,7 +395,8 @@ Each of the 12 messages of the pipeline that name a menu command names the step
 database without game ids. The two messages of `DataPublishService` name `prepare` and
 `refresh` in place of TarkovDBEditor. `AssertPreviousDatabaseIsBackfilled` keeps its
 check. A database without game ids is not the published database, so the remedy
-is to start from the published one.
+is to start from the published one. A message that asks for another run names the
+step too.
 
 ### Code that goes
 
@@ -435,14 +443,19 @@ pipeline tests runs it.
 - `TarkovDataPipeline/Resources/Data/quest-match-overrides.json` (moved)
 - `TarkovDataPipeline/CLAUDE.md` (new)
 - `TarkovDataPipeline/Services/DataPublishService.cs` (the two repairs, the
-  folder of the map files, messages, members without a caller)
+  folder of the map files, messages, members without a caller, the lock during a
+  copy, the paths and the file list that the step class reads)
+- `TarkovDataPipeline/Services/PublishConstraints.cs` (the check on a connection
+  that the publish holds)
 - `TarkovDataPipeline/Services/RefreshDataService.cs`,
   `HideoutDataService.cs`, `TarkovDevDataService.cs` (messages, the dogtag
-  function, members without a caller)
+  function, members without a caller, the report of a failed station icon, a timeout
+  of one part)
 - `TarkovDataPipeline/Services/QuestIdentityResolver.cs` (the message that names
   the folder of the overrides file)
 - `TarkovDataPipeline/Services/TarkovWikiDataService.cs`,
-  `WikiCacheService.cs`, `WikiQuestService.cs` (members without a caller)
+  `WikiCacheService.cs`, `WikiQuestService.cs` (members without a caller, messages,
+  the refusal of an empty quest list)
 - `TarkovDBEditor/Services/BsgIdBackfillService.cs` (removed)
 - `tools/DataRefresh/DataRefresh.csproj`, `Program.cs`, the step class (new)
 - `TarkovDBEditor/TarkovDBEditor.csproj` (reference to the library)
@@ -465,12 +478,14 @@ pipeline tests runs it.
 - `TarkovHelper.Tests/DataPublishChannelTests.cs` (the two repairs, the folder
   of the map files, members without a caller, the channel files move to
   `TestDataChannel.cs`)
-- `TarkovHelper.Tests/TarkovDevJsonClientTests.cs` (a member without a caller)
+- `TarkovHelper.Tests/TarkovDevJsonClientTests.cs` (a member without a caller, a
+  timeout of one part, messages)
+- `TarkovHelper.Tests/HideoutIconDownloadTests.cs` (new)
 - `TarkovHelper.Tests/DogtagFactionIconTests.cs`
 - `TarkovHelper.Tests/QuestIdentityResolverTests.cs` (the path of the overrides
   file)
 - `TarkovHelper.Tests/RefreshGuardTests.cs`, `TarkovDevCacheShapeTests.cs`
-  (messages)
+  (messages, an empty quest list)
 - `TarkovHelper.Tests/BsgIdBackfillTests.cs` (removed)
 - `TarkovHelper.Tests/PublishedDataContentTests.cs` (comments that name the
   removed service)
@@ -618,6 +633,11 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
 - R2: Review of the step class against the table in Design. The existing tests
   of the pipeline cover the operations themselves. A manual run covers the
   whole chain, see below.
+- Failed downloads: Unit. In `TarkovDevJsonClientTests`, a timeout of one part of the
+  game data is a failure of that part, and the later parts still run. In
+  `RefreshGuardTests`, a wiki that lists no quest page fails the crawl. In
+  `HideoutIconDownloadTests`, `hideout` names a station whose picture fails, and
+  completes.
 - R3: Unit. `prepare` on a small repository tree gives a work directory with
   the database and both icon groups. A second `prepare` on that directory
   fails and changes no file. A `prepare` that stops at an icon leaves no
@@ -649,6 +669,9 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
 - R8: Unit. A publish of a changed database leaves an index with carriage
   returns byte-identical. A publish writes a missing index, and it repairs an
   index that names another data format.
+- One transaction: Unit, in `DataPublishChannelTests`. Another program commits in a
+  loop during several publishes. Each published database holds the rows of one
+  transaction.
 - Map files: Unit, in `DataPublishChannelTests`. A comparison fails and names the
   path when the folder of the drawings, the folder of the marker icons or the
   map configuration is missing in the repository.
