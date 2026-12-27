@@ -1,5 +1,10 @@
 # Change Proposal: Quest data refresh for game 1.3
 
+> Superseded in part by `2026-12-27-data-refresh-console.requirements.md`:
+> D9's choice to keep the console program out of the repository. The program
+> is now part of the repository, and the menu commands that it replaces are
+> gone.
+
 ## Summary
 
 The published game database is db_version 1.1.0. It describes the quests of
