@@ -198,6 +198,10 @@ fails ends the program with code 1, and the later steps do not run. Each
 progress message is one line with the time and the step. A result that reports
 a failure prints its whole error text.
 
+`refresh`, `hideout`, `compare` and `publish` check at their start that the work
+directory has a `tarkov_data.db`. Without one the step fails, and the message
+names `prepare` (TD13). `fetch` needs no database.
+
 `fetch` fails when one part of the game data did not arrive, although the
 service kept the previous file. The menu handler showed a warning for this
 case. A refresh after such a `fetch` would mix data of two days, so the console
@@ -263,7 +267,8 @@ with the window.
 
 **Item icons (R7).** The comparison reads the `Items.Id` values of the
 database that the publish describes. That is the database of the work
-directory, or the database of the endpoint when the work directory has none.
+directory. The console program never publishes without one (TD13). For another
+caller without one, the service reads the database of the endpoint.
 A file of the item icon group whose name is not one of those ids, plus `.png`,
 is neither added nor updated. The comparison keeps the names of these files in
 its result, and both steps print them (TD6). The other three groups have no
@@ -434,6 +439,13 @@ pipeline tests runs it.
   logic in `Program` was rejected, because the rules of R3, R4 and R6 then
   have no test. The test project refers to the console project, as it does for
   `tools/DataDiff`.
+- **TD13: A step that needs the database fails without one.** The services
+  accept a missing file. The refresh then finds no previous quest, its guard
+  passes, and each quest gets a new key from its current title. Recorded
+  progress of a renamed quest would be lost in every install. The comparison
+  reports no change, so a wrong path would end with success. A stricter guard
+  in the services was rejected: the tests of the pipeline build a database from
+  nothing, and the publish service can repair an endpoint without a source.
 
 ## Test Strategy
 
@@ -447,7 +459,8 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
 - R1, R4: Unit, in `DataRefreshConsoleTests`. A command line with an unknown
   step, without a work directory or with `--version` and no value gives code 2
   and runs no step. A step that fails gives code 1, and the next step does not
-  run.
+  run. Each of `refresh`, `hideout`, `compare` and `publish` fails in a work
+  directory without a database, names `prepare`, and writes nothing.
 - R2: Review of the step class against the table in Design. The existing tests
   of the pipeline cover the operations themselves. A manual run covers the
   whole chain, see below.
