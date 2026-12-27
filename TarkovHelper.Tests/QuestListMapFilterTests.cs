@@ -137,6 +137,15 @@ public sealed class QuestListMapFilterTests : IDisposable
         Assert.InRange(loaded.IndexOf("PopulateMapFilter();", StringComparison.Ordinal),
             0, loaded.IndexOf("RestoreFilterSettings();", StringComparison.Ordinal));
 
+        // A database update reaches the page through its event, or on the return to the tab. The
+        // page does not hear the event while another tab shows.
+        const string reload = "ReloadFromDatabase";
+        Assert.Contains($"Dispatcher.InvokeAsync({reload});", Body("void OnDatabaseRefreshed("));
+        Assert.Contains($"{reload}();", SourceGuards.MemberBody(loaded, "if (_isUnloaded)"));
+        Assert.Contains("ReloadAllForDataChange();", Body($"void {reload}("));
+        Assert.Matches(
+            @"LoadQuests\(\);[^}]*PopulateMapFilter\(\);[^}]*ApplyFilters\(\);", Body("void ReloadAllForDataChange("));
+
         // Every refresh runs ApplyFilters, and it updates the status chips and the options together.
         var apply = Body("void ApplyFilters(");
         Assert.Contains("UpdateStatusChips(criteria);", apply);

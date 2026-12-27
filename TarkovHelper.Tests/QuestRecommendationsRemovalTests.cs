@@ -111,7 +111,7 @@ public sealed class QuestRecommendationsRemovalTests
     [InlineData("private void ReloadAllForDataChange()",
         new[] { "LoadQuests();", "PopulateTraderFilter();", "PopulateMapFilter();", "ApplyFilters();", "UpdateDetailPanel();" })]
     [InlineData("private async void QuestListPage_Loaded(object sender, RoutedEventArgs e)",
-        new[] { "RefreshAllForStateChange();", "LoadQuests();", "RestoreFilterSettings();", "ApplyFilters();", "SelectQuestInternal(pendingName);" })]
+        new[] { "ReloadFromDatabase();", "LoadQuests();", "RestoreFilterSettings();", "ApplyFilters();", "SelectQuestInternal(pendingName);" })]
     public void Each_refresh_path_keeps_its_remaining_steps_in_order(string signature, string[] steps)
     {
         var body = SourceGuards.MemberBody(QuestListPageSource, signature);
@@ -130,10 +130,11 @@ public sealed class QuestRecommendationsRemovalTests
     /// drifted: ReloadDataAsync, which runs after a profile reset, a sync apply and a folder
     /// migration, skipped UpdateDetailPanel, so an open detail pane kept its pre-reload render.
     /// Each path now fetches its item lookup its own way and then calls the shared sequence,
-    /// and neither keeps a copy of the steps that could drift again.
+    /// and neither keeps a copy of the steps that could drift again. ReloadFromDatabase is the
+    /// path of a database update.
     /// </summary>
     [Theory]
-    [InlineData("private async void OnDatabaseRefreshed(object? sender, EventArgs e)")]
+    [InlineData("private void ReloadFromDatabase()")]
     [InlineData("public async Task ReloadDataAsync()")]
     public void Both_reload_paths_run_the_one_shared_sequence(string signature)
     {

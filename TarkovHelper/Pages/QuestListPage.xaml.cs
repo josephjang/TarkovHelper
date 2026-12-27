@@ -293,14 +293,12 @@ namespace TarkovHelper.Pages
                 // without this the list, the chip counts and the persisted snapshot would
                 // all be derived from stale statuses until some later event happened to
                 // fire.
-                // A language change is one of the missed events, and the rows cache their
-                // names. The return therefore refreshes both halves of a row, as
-                // OnLanguageChanged does.
-                if (_isDataLoaded)
-                {
-                    RefreshQuestDisplayNames();
-                    RefreshAllForStateChange();
-                }
+                // A database update is one of the missed events. It can add and remove
+                // quests and maps, so the return builds the rows and the filter options
+                // again. New rows also have the current names and statuses, which covers a
+                // missed change of the language, the progress or a profile value behind a
+                // status.
+                if (_isDataLoaded) ReloadFromDatabase();
             }
 
             // Skip if already loaded (prevents re-initialization on tab switching)
@@ -417,26 +415,31 @@ namespace TarkovHelper.Pages
 
         private async void OnDatabaseRefreshed(object? sender, EventArgs e)
         {
-            // DB 업데이트 후 데이터 다시 로드 (the lambda is fully synchronous — it was
-            // needlessly async, which raised CS1998)
-            await Dispatcher.InvokeAsync(() =>
-            {
-                // Item lookup 새로고침
-                _itemLookup = ItemDbService.Instance.GetItemLookup();
+            // DB 업데이트 후 데이터 다시 로드
+            await Dispatcher.InvokeAsync(ReloadFromDatabase);
+        }
 
-                ReloadAllForDataChange();
-            });
+        /// <summary>
+        /// Takes what the database services hold now: the item lookup, then the rows and the
+        /// filters. Shared by <see cref="OnDatabaseRefreshed"/> and the return to the tab, which
+        /// catches up on an update that the unsubscribed page did not hear.
+        /// </summary>
+        private void ReloadFromDatabase()
+        {
+            _itemLookup = ItemDbService.Instance.GetItemLookup();
+            ReloadAllForDataChange();
         }
 
         /// <summary>
         /// The standard sequence after the underlying data changed: rebuild the rows from the
         /// current task set, repopulate the trader and map filters from it, reapply the filters,
-        /// and re-render the detail pane. Shared by <see cref="OnDatabaseRefreshed"/> and
+        /// and re-render the detail pane. Shared by <see cref="ReloadFromDatabase"/> and
         /// <see cref="ReloadDataAsync"/>, which differ only in how they fetch the item lookup
         /// first, so the two cannot drift apart. They had: ReloadDataAsync skipped
         /// UpdateDetailPanel, so after a profile reset, a sync apply or a folder migration an
-        /// open detail pane kept its pre-reload render. Loaded is not a caller: it restores the
-        /// saved filters partway through this sequence.
+        /// open detail pane kept its pre-reload render. A return to the tab is a caller, through
+        /// ReloadFromDatabase. The first load is not: it restores the saved filters partway
+        /// through this sequence.
         /// </summary>
         private void ReloadAllForDataChange()
         {
@@ -481,7 +484,7 @@ namespace TarkovHelper.Pages
         private void RefreshForSettingsChange()
         {
             // The refresh is scheduled rather than inline, so it can land after Unloaded dropped the
-            // subscriptions. Loaded re-runs the same sequence on the way back in, so skipping here
+            // subscriptions. Loaded builds the rows again on the way back in, so skipping here
             // loses nothing.
             if (_isUnloaded) return;
 
@@ -694,13 +697,15 @@ namespace TarkovHelper.Pages
         /// an ItemsSource swap can silently fail to scroll because the item containers
         /// are not generated yet, so the scroll is deferred to DispatcherPriority.Loaded
         /// with an explicit UpdateLayout first (the guard the pre-refactor code used).
+        /// The quest's row is looked up only then: when another tab opens the quest, Loaded
+        /// comes in between and builds every row again (<see cref="ReloadFromDatabase"/>).
         /// </summary>
         private void ScrollQuestIntoView(QuestViewModel questVm)
         {
             Dispatcher.BeginInvoke(new Action(() =>
             {
                 LstQuests.UpdateLayout();
-                LstQuests.ScrollIntoView(questVm);
+                if (FindQuestViewModel(questVm.Task.NormalizedName) is { } row) LstQuests.ScrollIntoView(row);
             }), System.Windows.Threading.DispatcherPriority.Loaded);
         }
 

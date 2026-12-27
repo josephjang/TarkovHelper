@@ -184,21 +184,22 @@ public sealed class QuestDetailPaneTextTests
     }
 
     /// <summary>
-    /// The rows of the list cache the quest names, and the pane builds its names again. Without
-    /// the name refresh on the return, the list stays in the old language beside a pane in the
-    /// new one. The names come before the state refresh, which filters the list and shows it.
+    /// The rows of the list cache the quest names, and the pane builds its names again. A return
+    /// that keeps the old rows leaves the list in the old language beside a pane in the new one.
+    /// The return therefore builds the rows again. A refresh of the names and the statuses is not
+    /// enough, because the page can also have missed a database update that changes the quests.
     /// </summary>
     [Fact]
-    public void A_return_to_the_tab_refreshes_the_row_names_before_the_statuses()
+    public void A_return_to_the_tab_builds_the_rows_again()
     {
         var page = SourceGuards.Read("TarkovHelper", "Pages", "QuestListPage.xaml.cs");
         var loaded = Regex.Replace(
             SourceGuards.MemberBody(page, "void QuestListPage_Loaded("), @"//[^\n]*", string.Empty);
 
         var returned = SourceGuards.MemberBody(loaded, "if (_isUnloaded)");
-        Assert.Matches(
-            @"if \(_isDataLoaded\)\s*\{\s*RefreshQuestDisplayNames\(\);\s*RefreshAllForStateChange\(\);\s*\}",
-            returned);
+        Assert.Matches(@"if \(_isDataLoaded\) ReloadFromDatabase\(\);", returned);
+        Assert.Contains(
+            "CreateQuestViewModel(t, pass)", SourceGuards.MemberBody(page, "void LoadQuests("), StringComparison.Ordinal);
     }
 
     #endregion
