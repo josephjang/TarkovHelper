@@ -151,8 +151,9 @@
         </DataTemplate>
 
         <!-- The dashed frame that WPF draws around the element with the keyboard focus is black,
-             which does not show on the dark background of the detail pane. -->
-        <Style x:Key="QuestLinkFocusVisual">
+             which does not show on the dark background of the detail pane. Every element of the
+             pane that takes the focus has this frame instead. -->
+        <Style x:Key="DetailFocusVisual">
             <Setter Property="Control.Template">
                 <Setter.Value>
                     <ControlTemplate>
@@ -169,7 +170,7 @@
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
             <Setter Property="TextDecorations" Value="Underline"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{StaticResource QuestLinkFocusVisual}"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource DetailFocusVisual}"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
@@ -608,7 +609,15 @@
                         <Setter Property="Padding" Value="12"/>
                         <Setter Property="Margin" Value="0,0,0,16"/>
                     </Style>
+                    <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
+                        <Setter Property="FocusVisualStyle" Value="{StaticResource DetailFocusVisual}"/>
+                    </Style>
+                    <!-- The wiki links in the objectives. A quest link has a style of its own. -->
+                    <Style TargetType="Hyperlink">
+                        <Setter Property="FocusVisualStyle" Value="{StaticResource DetailFocusVisual}"/>
+                    </Style>
                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
+                        <Setter Property="FocusVisualStyle" Value="{StaticResource DetailFocusVisual}"/>
                         <Setter Property="ContentTemplate">
                             <Setter.Value>
                                 <DataTemplate>
@@ -732,7 +741,8 @@
                         <!-- Scrollable Content Section -->
                         <ScrollViewer x:Name="DetailScrollViewer" Grid.Row="1"
                                       VerticalScrollBarVisibility="Auto"
-                                      HorizontalScrollBarVisibility="Disabled">
+                                      HorizontalScrollBarVisibility="Disabled"
+                                      FocusVisualStyle="{StaticResource DetailFocusVisual}">
                             <!-- The blocks. Their order here has no effect: QuestDetailBlocks puts
                                  them in the order that the status of the shown quest selects. -->
                             <StackPanel>

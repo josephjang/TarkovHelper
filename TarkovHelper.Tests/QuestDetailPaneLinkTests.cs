@@ -12,6 +12,7 @@ using TarkovHelper.Services;
 using static TarkovHelper.Tests.QuestDetailPaneMarkup;
 using static TarkovHelper.Tests.QuestListFitTests;
 // The test project also references WinForms (for TarkovDBEditor); disambiguate the colliding types.
+using Brush = System.Windows.Media.Brush;
 using Brushes = System.Windows.Media.Brushes;
 using Button = System.Windows.Controls.Button;
 using CheckBox = System.Windows.Controls.CheckBox;
@@ -133,13 +134,54 @@ public sealed class QuestDetailPaneLinkTests
 
             var focus = (Style)style.Setters.OfType<Setter>()
                 .Single(s => s.Property == FrameworkContentElement.FocusVisualStyleProperty).Value;
-            var template = (ControlTemplate)focus.Setters.OfType<Setter>().Single().Value;
-            return (triggers, ((Rectangle)template.LoadContent()).Stroke == accent);
+            return (triggers, FrameBrush(focus) == accent);
         });
 
         Assert.Equal(new[] { "IsMouseOver", "IsKeyboardFocused" }, marks);
         Assert.True(frame, "the frame of the focused link is not in the accent color");
     }
+
+    /// <summary>
+    /// The other elements of the pane that take the focus have the same frame. Theirs was the black
+    /// one, so the player lost sight of the focus between two quest links.
+    /// </summary>
+    [Fact]
+    public void Everything_in_the_pane_that_takes_the_focus_shows_it_in_the_accent_color()
+    {
+        var (elements, unseen) = StaThread.Run(() =>
+        {
+            var pane = PaneWithOneQuest("NextQuestsList", "NextQuestsSectionWrapper");
+            pane.Show("ObjectivesSection");
+            pane.Find<StackPanel>("ObjectivesList").Children.Add(
+                new ObjectiveRow("Find the [[Salewa]]", false, "Optional", Brushes.White, Brushes.White));
+            Arrange(pane.Root, MinWidth);
+
+            var accent = pane.Root.FindResource("AccentBrush");
+            var all = Descendants<FrameworkElement>(pane.Root).Where(e => e.Focusable)
+                .Select(e => (Name: e is CheckBox ? "objective" : e.Name, e.FocusVisualStyle))
+                .Concat(LinksIn(pane.Root)
+                    .Select(link => (Name: QuestDetailPaneMarkup.TextOf(link), link.FocusVisualStyle)))
+                .ToList();
+            return (
+                all.Select(e => e.Name).Order(StringComparer.Ordinal).ToArray(),
+                all.Where(e => FrameBrush(e.FocusVisualStyle) != accent).Select(e => e.Name).ToArray());
+        });
+
+        Assert.Equal(
+            new[]
+            {
+                "BtnComplete", "BtnReset", "BtnShowInList", "BtnShowKappaQuests", "BtnWiki",
+                "DetailScrollViewer", "Hidden Layer", "Salewa", "objective",
+            },
+            elements);
+        Assert.Empty(unseen);
+    }
+
+    /// <summary>The color of the frame, or null for a style that leaves it to WPF.</summary>
+    private static Brush? FrameBrush(Style focusVisual)
+        => focusVisual.Setters.OfType<Setter>().SingleOrDefault()?.Value is ControlTemplate template
+            ? ((Rectangle)template.LoadContent()).Stroke
+            : null;
 
     /// <summary>
     /// The handler is stripped from the markup that the cases above parse, so its name is pinned
