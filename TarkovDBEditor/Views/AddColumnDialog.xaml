@@ -5,6 +5,17 @@
         Background="{StaticResource PrimaryBrush}"
         WindowStartupLocation="CenterOwner"
         ResizeMode="NoResize">
+
+    <Window.Resources>
+        <ObjectDataProvider x:Key="ColumnTypes" MethodName="GetValues" ObjectType="{x:Type sys:Enum}"
+                            xmlns:sys="clr-namespace:System;assembly=mscorlib"
+                            xmlns:m="clr-namespace:TarkovDBEditor.Models">
+            <ObjectDataProvider.MethodParameters>
+                <x:Type TypeName="m:ColumnType"/>
+            </ObjectDataProvider.MethodParameters>
+        </ObjectDataProvider>
+    </Window.Resources>
+
     <Grid Margin="16">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
@@ -77,14 +88,4 @@
                     Width="100"/>
         </StackPanel>
     </Grid>
-
-    <Window.Resources>
-        <ObjectDataProvider x:Key="ColumnTypes" MethodName="GetValues" ObjectType="{x:Type sys:Enum}"
-                            xmlns:sys="clr-namespace:System;assembly=mscorlib"
-                            xmlns:m="clr-namespace:TarkovDBEditor.Models">
-            <ObjectDataProvider.MethodParameters>
-                <x:Type TypeName="m:ColumnType"/>
-            </ObjectDataProvider.MethodParameters>
-        </ObjectDataProvider>
-    </Window.Resources>
 </Window>
