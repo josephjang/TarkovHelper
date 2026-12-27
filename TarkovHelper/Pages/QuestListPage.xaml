@@ -717,6 +717,8 @@
                         <ScrollViewer x:Name="DetailScrollViewer" Grid.Row="1"
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled">
+                            <!-- The blocks. Their order here has no effect: QuestDetailBlocks puts
+                                 them in the order that the status of the shown quest selects. -->
                             <StackPanel>
                                 <!-- Required Items Section -->
                                 <StackPanel x:Name="RequiredItemsSectionWrapper" Visibility="Collapsed">

@@ -45,6 +45,8 @@ namespace TarkovHelper.Pages
         private bool _isUnloaded = false;
         private string? _pendingQuestSelection = null;
         private TarkovTask? _currentDetailTask = null;
+        // The order and the scroll position of the detail pane's blocks.
+        private readonly QuestDetailBlocks _detailBlocks;
         /// <summary>
         /// The pass the statuses cached on the rows were produced under - captured by
         /// <see cref="CaptureRowPass"/> in <see cref="LoadQuests"/> and
@@ -203,6 +205,7 @@ namespace TarkovHelper.Pages
             _settingsRefresh = RefreshCoalescer.OnDispatcher(this, RefreshForSettingsChange);
 
             InitializeComponent();
+            _detailBlocks = new QuestDetailBlocks(DetailScrollViewer);
             SubscribeServiceEvents();
 
             Loaded += QuestListPage_Loaded;
@@ -1499,6 +1502,7 @@ namespace TarkovHelper.Pages
         private void ClearDetailPanel()
         {
             _currentDetailTask = null;
+            _detailBlocks.Clear();
             DetailPanel.Visibility = Visibility.Collapsed;
             TxtSelectQuest.Visibility = Visibility.Visible;
             UpdateFilteredOutNotice(null);
@@ -1544,6 +1548,7 @@ namespace TarkovHelper.Pages
             // said nothing about which of the three requirements was actually holding it.
             TxtDetailStatus.Text = GetStatusText(status, gate, task, pass);
             DetailStatusBadge.Background = QuestStatusBrushes.For(status);
+            _detailBlocks.Show(task.NormalizedName, status);
 
             // Maps
             if (task.Maps != null && task.Maps.Count > 0)
