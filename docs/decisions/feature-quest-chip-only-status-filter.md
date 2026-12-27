@@ -8,6 +8,10 @@
 > later change that reverses a decision here appends `Superseded by <doc>` below
 > this line, in the PR that reverses it.
 
+> Superseded in part by `2026-12-27-quest-map-multi-select.md`: the Non-Goal that
+> the English texts of the filter bar are translated together. The map filter now
+> has its texts in the three languages. The chip labels stay English.
+
 ## Summary
 
 The Quest tab's status dropdown is removed; the status chips on the statistics bar
