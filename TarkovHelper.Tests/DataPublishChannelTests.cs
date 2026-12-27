@@ -139,10 +139,10 @@ public sealed class DataPublishChannelTests : IDisposable
 
     private static string IndexPath(string repoRoot) => Path.Combine(repoRoot, "data", IndexFile);
 
-    /// <summary>A map config in the build output, i.e. an asset that publishes to Assets only.</summary>
-    private static void WriteMapConfig(string sourceDir, string json)
+    /// <summary>A map config in the repository, i.e. an asset that publishes to Assets only.</summary>
+    private static void WriteMapConfig(string repoRoot, string json)
     {
-        var path = Path.Combine(sourceDir, "Resources", "Data", "map_configs.json");
+        var path = Path.Combine(repoRoot, "TarkovDBEditor", "Resources", "Data", "map_configs.json");
         Directory.CreateDirectory(Path.GetDirectoryName(path)!);
         File.WriteAllText(path, json);
     }
@@ -449,7 +449,7 @@ public sealed class DataPublishChannelTests : IDisposable
         // it has none.
         WriteIndex(repo, 1);
         var source = NewSource(PublishedNewDb);
-        WriteMapConfig(source, "{\"maps\":[]}");
+        WriteMapConfig(repo, "{\"maps\":[]}");
         using var service = new DataPublishService(source, repo);
 
         var comparison = await service.CompareAsync();
@@ -762,6 +762,27 @@ public sealed class DataPublishChannelTests : IDisposable
         Assert.False(comparison.HasAnyChanges);
     }
 
+    [Fact]
+    public async Task A_publish_of_new_data_leaves_a_correct_index_byte_for_byte()
+    {
+        // A checkout with core.autocrlf set has a carriage return on every line. A write of
+        // the same content with other line ends made git list a file with an empty diff.
+        var repo = NewRepo();
+        WritePublishedChannel(ChannelDir(repo, 1), 1, "1.0.10", OldDb);
+        await File.WriteAllTextAsync(
+            IndexPath(repo), "{\r\n  \"schemaVersion\": 1,\r\n  \"currentDataFormatVersion\": 1\r\n}\r\n");
+        var before = await File.ReadAllBytesAsync(IndexPath(repo));
+        using var service = new DataPublishService(NewSource(NewDb), repo);
+
+        var comparison = await service.CompareAsync();
+        Assert.True(comparison.DbChanged);
+        var published = await service.PublishAsync(comparison, "1.0.11");
+
+        Assert.True(published.Success, published.ErrorMessage);
+        Assert.Equal(before, await File.ReadAllBytesAsync(IndexPath(repo)));
+        Assert.DoesNotContain("data/index.json", published.CopiedFiles);
+    }
+
     #endregion
 
     #region Version tokens the app can read
@@ -895,7 +916,7 @@ public sealed class DataPublishChannelTests : IDisposable
         var repo = NewRepo();
         Directory.CreateDirectory(ChannelDir(repo, 1));
         var source = NewSource(null);
-        WriteMapConfig(source, "{\"maps\":[]}");
+        WriteMapConfig(repo, "{\"maps\":[]}");
         using var service = new DataPublishService(source, repo);
 
         var comparison = await service.CompareAsync();
@@ -1099,9 +1120,10 @@ public sealed class DataPublishChannelTests : IDisposable
 
     // Where each asset group lives on either side. Spelled out here rather than derived
     // from the service, so a test cannot follow the service into a wrong folder.
-    private static string MapSvgSource(string sourceDir) => Path.Combine(sourceDir, "Resources", "Maps");
+    // The map files are tracked files of the repository, and the icons come from the source.
+    private static string MapSvgSource(string repoRoot) => Path.Combine(repoRoot, "TarkovDBEditor", "Resources", "Maps");
     private static string MapSvgTarget(string repoRoot) => Path.Combine(AssetsDir(repoRoot), "DB", "Maps");
-    private static string MarkerIconSource(string sourceDir) => Path.Combine(sourceDir, "Resources", "Icons");
+    private static string MarkerIconSource(string repoRoot) => Path.Combine(repoRoot, "TarkovDBEditor", "Resources", "Icons");
     private static string MarkerIconTarget(string repoRoot) => Path.Combine(AssetsDir(repoRoot), "DB", "Icons");
     private static string ItemIconSource(string sourceDir) => Path.Combine(sourceDir, "wiki_data", "icons");
     private static string ItemIconTarget(string repoRoot) => Path.Combine(AssetsDir(repoRoot), "icons");
@@ -1121,12 +1143,30 @@ public sealed class DataPublishChannelTests : IDisposable
         return NewSource(PublishedNewDb);
     }
 
+    /// <summary>
+    /// <see cref="PublishedRepoWithSource"/> for a database that holds the named items. An item
+    /// icon publishes only when its item is in the database.
+    /// </summary>
+    private string PublishedRepoWithItems(string repo, params string[] itemIds)
+    {
+        var database = WithItems(PublishedNewDb, itemIds);
+        WritePublishedChannel(ChannelDir(repo, 1), 1, "1.0.10", database);
+        WriteEndpoint(AssetsDir(repo), "1.0.10", database);
+        WriteIndex(repo, 1);
+        return NewSource(database);
+    }
+
+    private static byte[] WithItems(byte[] database, params string[] itemIds) => TestSqlite.BuildDatabase(
+        "CREATE TABLE Items (Id TEXT PRIMARY KEY, Name TEXT NOT NULL);"
+            + string.Concat(itemIds.Select(id => $"INSERT INTO Items VALUES ('{id}', 'Item {id}');")),
+        seed: database);
+
     [Fact]
     public async Task An_asset_group_counts_what_is_added_updated_and_unchanged()
     {
         var repo = NewRepo();
         var source = PublishedRepoWithSource(repo);
-        var svgSource = MapSvgSource(source);
+        var svgSource = MapSvgSource(repo);
         var svgTarget = MapSvgTarget(repo);
 
         WriteAsset(svgSource, "added.svg", "<svg>new</svg>");
@@ -1175,12 +1215,12 @@ public sealed class DataPublishChannelTests : IDisposable
         // group that read another group's folder, or dropped its pattern, would count more
         // than one.
         var repo = NewRepo();
-        var source = PublishedRepoWithSource(repo);
+        var source = PublishedRepoWithItems(repo, "item");
 
-        WriteAsset(MapSvgSource(source), "map.svg", "<svg/>");
-        WriteAsset(MapSvgSource(source), "map.png", "not a map");
-        WriteAsset(MarkerIconSource(source), "marker.webp", "marker");
-        WriteAsset(MarkerIconSource(source), "marker.png", "not a marker icon");
+        WriteAsset(MapSvgSource(repo), "map.svg", "<svg/>");
+        WriteAsset(MapSvgSource(repo), "map.png", "not a map");
+        WriteAsset(MarkerIconSource(repo), "marker.webp", "marker");
+        WriteAsset(MarkerIconSource(repo), "marker.png", "not a marker icon");
         WriteAsset(ItemIconSource(source), "item.png", "item");
         WriteAsset(ItemIconSource(source), "item.webp", "not an item icon");
         WriteAsset(HideoutIconSource(source), "station.png", "station");
@@ -1234,12 +1274,12 @@ public sealed class DataPublishChannelTests : IDisposable
         var repo = NewRepo();
         var source = PublishedRepoWithSource(repo);
 
-        WriteAsset(MapSvgSource(source), "added.svg", "<svg>new</svg>");
-        WriteAsset(MapSvgSource(source), "updated.svg", "<svg>rewritten</svg>");
+        WriteAsset(MapSvgSource(repo), "added.svg", "<svg>new</svg>");
+        WriteAsset(MapSvgSource(repo), "updated.svg", "<svg>rewritten</svg>");
         WriteAsset(MapSvgTarget(repo), "updated.svg", "<svg>old</svg>");
-        WriteAsset(MapSvgSource(source), "unchanged.svg", "<svg>same</svg>");
+        WriteAsset(MapSvgSource(repo), "unchanged.svg", "<svg>same</svg>");
         WriteAsset(MapSvgTarget(repo), "unchanged.svg", "<svg>same</svg>");
-        WriteAsset(MarkerIconSource(source), "marker.webp", "marker");
+        WriteAsset(MarkerIconSource(repo), "marker.webp", "marker");
         WriteAsset(HideoutIconSource(source), "station.png", "station");
 
         using var service = new DataPublishService(source, repo);
@@ -1259,6 +1299,104 @@ public sealed class DataPublishChannelTests : IDisposable
         Assert.Equal(2, published.IconsCopied); // the marker icon and the hideout icon
 
         // And the tool agrees it is done: nothing pending, in either direction.
+        Assert.False((await service.CompareAsync()).HasAnyChanges);
+    }
+
+    [Fact]
+    public async Task An_item_icon_without_an_item_row_is_left_out_and_named()
+    {
+        // The refresh removes the row of an item and leaves its icon file. When somebody
+        // deletes the icon in the repository, a publish must not bring it back.
+        var repo = NewRepo();
+        var source = PublishedRepoWithItems(repo, "new", "changed", "same");
+        var target = ItemIconTarget(repo);
+
+        WriteAsset(ItemIconSource(source), "new.png", "new");
+        WriteAsset(ItemIconSource(source), "changed.png", "rewritten");
+        WriteAsset(target, "changed.png", "old");
+        WriteAsset(ItemIconSource(source), "same.png", "same");
+        WriteAsset(target, "same.png", "same");
+        // No item row: one file the repository lacks, one that differs there, one that is equal.
+        WriteAsset(ItemIconSource(source), "removed.png", "removed");
+        WriteAsset(ItemIconSource(source), "gone-changed.png", "rewritten");
+        WriteAsset(target, "gone-changed.png", "old");
+        WriteAsset(ItemIconSource(source), "gone-same.png", "same");
+        WriteAsset(target, "gone-same.png", "same");
+
+        using var service = new DataPublishService(source, repo);
+        var comparison = await service.CompareAsync();
+
+        Assert.True(comparison.Success, comparison.ErrorMessage);
+        Assert.Equal(new[] { "gone-changed.png", "removed.png" }, comparison.ItemIconsWithoutItem);
+        Assert.Equal((1, 1, 2), (comparison.ItemIcon.Added, comparison.ItemIcon.Updated, comparison.ItemIcon.Unchanged));
+        Assert.Equal(2, comparison.TotalChanges);
+
+        var published = await service.PublishAsync(comparison, "1.0.11");
+
+        Assert.True(published.Success, published.ErrorMessage);
+        Assert.Equal(2, published.IconsCopied);
+        Assert.Equal("new", await File.ReadAllTextAsync(Path.Combine(target, "new.png")));
+        Assert.Equal("rewritten", await File.ReadAllTextAsync(Path.Combine(target, "changed.png")));
+        Assert.False(File.Exists(Path.Combine(target, "removed.png")));
+        Assert.Equal("old", await File.ReadAllTextAsync(Path.Combine(target, "gone-changed.png")));
+
+        // The files that were left out stay named, and they are nothing to publish.
+        var afterwards = await service.CompareAsync();
+        Assert.False(afterwards.HasAnyChanges);
+        Assert.Equal(new[] { "gone-changed.png", "removed.png" }, afterwards.ItemIconsWithoutItem);
+    }
+
+    [Fact]
+    public async Task The_items_of_the_new_database_decide_which_icons_publish()
+    {
+        // The published database still has the item that this refresh removed, and it does not
+        // have the item that this refresh added yet.
+        var repo = NewRepo();
+        WritePublishedChannel(ChannelDir(repo, 1), 1, "1.0.10", WithItems(PublishedNewDb, "removed"));
+        WriteIndex(repo, 1);
+        var source = NewSource(WithItems(PublishedNewDb, "added"));
+        WriteAsset(ItemIconSource(source), "removed.png", "removed");
+        WriteAsset(ItemIconSource(source), "added.png", "added");
+
+        using var service = new DataPublishService(source, repo);
+        var comparison = await service.CompareAsync();
+
+        Assert.True(comparison.Success, comparison.ErrorMessage);
+        Assert.Equal(new[] { "added.png" }, comparison.ItemIcon.Changes.Select(c => c.FileName));
+        Assert.Equal(new[] { "removed.png" }, comparison.ItemIconsWithoutItem);
+    }
+
+    [Fact]
+    public async Task Without_a_source_database_the_items_of_the_endpoint_decide()
+    {
+        var repo = NewRepo();
+        WritePublishedChannel(ChannelDir(repo, 1), 1, "1.0.10", WithItems(PublishedNewDb, "kept"));
+        WriteIndex(repo, 1);
+        var source = NewSource(null);
+        WriteAsset(ItemIconSource(source), "kept.png", "kept");
+        WriteAsset(ItemIconSource(source), "removed.png", "removed");
+
+        using var service = new DataPublishService(source, repo);
+        var comparison = await service.CompareAsync();
+
+        Assert.True(comparison.Success, comparison.ErrorMessage);
+        Assert.Equal(new[] { "kept.png" }, comparison.ItemIcon.Changes.Select(c => c.FileName));
+        Assert.Equal(new[] { "removed.png" }, comparison.ItemIconsWithoutItem);
+    }
+
+    [Fact]
+    public async Task Map_files_beside_the_source_database_are_not_read()
+    {
+        // The build output of the editor holds a copy of these files, and a copy can be older
+        // than the tracked files.
+        var repo = NewRepo();
+        var source = PublishedRepoWithSource(repo);
+        WriteAsset(Path.Combine(source, "Resources", "Maps"), "map.svg", "<svg/>");
+        WriteAsset(Path.Combine(source, "Resources", "Icons"), "marker.webp", "marker");
+        WriteAsset(Path.Combine(source, "Resources", "Data"), "map_configs.json", "{}");
+
+        using var service = new DataPublishService(source, repo);
+
         Assert.False((await service.CompareAsync()).HasAnyChanges);
     }
 

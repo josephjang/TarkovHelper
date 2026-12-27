@@ -34,6 +34,13 @@ public class DataPublishService : IDisposable
     private const string IndexFileName = "index.json";
 
     /// <summary>
+    /// Repo-relative home of the map drawings, the marker icons and the map configuration.
+    /// They are tracked files that no refresh step writes, so a publish reads them from the
+    /// repository and not from the source of the database.
+    /// </summary>
+    private static readonly string MapResourcesRelativePath = Path.Combine("TarkovDBEditor", "Resources");
+
+    /// <summary>
     /// Shape of the JSON documents this tool writes, in the sense Docker's manifest
     /// schemaVersion uses. Distinct from the data format, which is the contract of the
     /// database those documents describe. See feature-versioned-data-channel.spec.md.
@@ -199,6 +206,15 @@ public class DataPublishService : IDisposable
         public FileGroupComparison HideoutIcon { get; set; } = FileGroupComparison.Empty;
 
         /// <summary>
+        /// The new or changed item icon files that a publish leaves out, because the database it
+        /// publishes has no item for them. A refresh removes the row of an item and leaves its
+        /// icon file, so without this rule a publish would bring back an icon that somebody
+        /// deleted in the repository. These files are in none of the counts of
+        /// <see cref="ItemIcon"/>.
+        /// </summary>
+        public IReadOnlyList<string> ItemIconsWithoutItem { get; set; } = Array.Empty<string>();
+
+        /// <summary>
         /// Every asset group, so the gate and the count below name them once rather than
         /// four times each, and a fifth group cannot be added to one and forgotten in the
         /// other.
@@ -228,7 +244,7 @@ public class DataPublishService : IDisposable
         /// to agree about it.
         /// <para>
         /// An index repair rides along here rather than counting on its own: the publish
-        /// rewrites the index in the same step as the manifest, and folding it in keeps
+        /// repairs the index in the same step as the manifest, and folding it in keeps
         /// the gate, the count, the database section's icon and the confirm dialog saying
         /// the same thing. It costs nothing, because an index-only repair re-copies
         /// byte-identical bytes and <see cref="ResolvePublishVersion"/> still keeps the
@@ -338,17 +354,24 @@ public class DataPublishService : IDisposable
     /// row plus the field that holds its comparison.
     /// </summary>
     /// <param name="Label">Names the group in the window's progress line.</param>
-    /// <param name="SourceRelativePath">Below the editor's build output.</param>
+    /// <param name="SourceRelativePath">
+    /// Below the source of the database, or below the repo root for a group that
+    /// <paramref name="FromRepository"/> marks.
+    /// </param>
     /// <param name="TargetRelativePath">Below TarkovHelper/Assets.</param>
     /// <param name="Pattern">The group's file type, as a search pattern.</param>
+    /// <param name="FromRepository">See <see cref="MapResourcesRelativePath"/>.</param>
     private sealed record AssetGroup(
-        string Label, string SourceRelativePath, string TargetRelativePath, string Pattern);
+        string Label, string SourceRelativePath, string TargetRelativePath, string Pattern,
+        bool FromRepository = false);
 
     private static readonly AssetGroup MapSvgGroup = new(
-        "map SVG files", Path.Combine("Resources", "Maps"), Path.Combine("DB", "Maps"), "*.svg");
+        "map SVG files", Path.Combine(MapResourcesRelativePath, "Maps"), Path.Combine("DB", "Maps"), "*.svg",
+        FromRepository: true);
 
     private static readonly AssetGroup MarkerIconGroup = new(
-        "marker icons", Path.Combine("Resources", "Icons"), Path.Combine("DB", "Icons"), "*.webp");
+        "marker icons", Path.Combine(MapResourcesRelativePath, "Icons"), Path.Combine("DB", "Icons"), "*.webp",
+        FromRepository: true);
 
     private static readonly AssetGroup ItemIconGroup = new(
         "item icons", Path.Combine("wiki_data", "icons"), "icons", "*.png");
@@ -358,11 +381,15 @@ public class DataPublishService : IDisposable
 
     /// <summary>Where a group is built, i.e. what a comparison reads from.</summary>
     private string SourceDirFor(AssetGroup group) =>
-        Path.Combine(_sourceBasePath, group.SourceRelativePath);
+        Path.Combine(group.FromRepository ? _repoRootPath : _sourceBasePath, group.SourceRelativePath);
 
     /// <summary>Where a group is published, i.e. what a comparison and a publish write against.</summary>
     private string TargetDirFor(AssetGroup group) =>
         Path.Combine(_targetBasePath, group.TargetRelativePath);
+
+    /// <summary>Where the map configuration is edited, i.e. the file a publish copies.</summary>
+    private string SourceMapConfigsPath =>
+        Path.Combine(_repoRootPath, MapResourcesRelativePath, "Data", "map_configs.json");
 
     public class PublishResult
     {
@@ -450,6 +477,7 @@ public class DataPublishService : IDisposable
             result.MapSvg = await CompareFilesAsync(MapSvgGroup, progress);
             result.MarkerIcon = await CompareFilesAsync(MarkerIconGroup, progress);
             result.ItemIcon = await CompareFilesAsync(ItemIconGroup, progress);
+            await LeaveOutIconsWithoutItemAsync(result);
             result.HideoutIcon = await CompareFilesAsync(HideoutIconGroup, progress);
 
             progress?.Invoke("Comparison complete.");
@@ -983,7 +1011,7 @@ public class DataPublishService : IDisposable
 
     private async Task CompareMapConfigs(ComparisonResult result)
     {
-        var sourceConfigPath = Path.Combine(_sourceBasePath, "Resources", "Data", "map_configs.json");
+        var sourceConfigPath = SourceMapConfigsPath;
         var targetConfigPath = Path.Combine(_targetBasePath, "DB", "Data", "map_configs.json");
 
         if (!File.Exists(sourceConfigPath))
@@ -1009,7 +1037,7 @@ public class DataPublishService : IDisposable
     /// many it would leave alone. Reports the answer as its return value, so the group a
     /// count belongs to is decided by the call site rather than by a callback.
     /// <para>
-    /// A group whose source folder is not there counts nothing. The build output only
+    /// A group whose source folder is not there counts nothing. The source only
     /// grows a group's folder once that group's producer has run, and an absent folder is
     /// nothing to publish rather than a failure. Files present only on the target side are
     /// likewise nothing: this tool copies, and never deletes what a previous release
@@ -1092,6 +1120,64 @@ public class DataPublishService : IDisposable
     }
 
     /// <summary>
+    /// Takes each changed item icon whose item is not in the published database out of
+    /// <see cref="ComparisonResult.ItemIcon"/>, and names it in
+    /// <see cref="ComparisonResult.ItemIconsWithoutItem"/>. The database is the one this publish
+    /// describes: the source, or the endpoint's when there is no source database.
+    /// </summary>
+    private async Task LeaveOutIconsWithoutItemAsync(ComparisonResult result)
+    {
+        if (!result.ItemIcon.HasChanges) return;
+
+        var databasePath = Path.Combine(
+            result.DbExists ? _sourceBasePath : result.ChannelDirPath!, DatabaseFileName);
+        var itemIcons = (await ReadItemIdsAsync(databasePath))
+            .Select(id => id + ".png")
+            .ToHashSet(StringComparer.Ordinal);
+
+        var kept = result.ItemIcon.Changes.Where(change => itemIcons.Contains(change.FileName)).ToList();
+        result.ItemIconsWithoutItem = result.ItemIcon.Changes
+            .Where(change => !itemIcons.Contains(change.FileName))
+            .Select(change => change.FileName)
+            .OrderBy(name => name, StringComparer.Ordinal)
+            .ToList();
+        result.ItemIcon = new FileGroupComparison(
+            kept,
+            Added: kept.Count(change => change.Type == ChangeType.Added),
+            Updated: kept.Count(change => change.Type == ChangeType.Updated),
+            result.ItemIcon.Unchanged);
+    }
+
+    /// <summary>
+    /// The key of every item in a database, which is also the name of the item's icon file.
+    /// Read-only, for the reason <see cref="ReadDataFormatStampAsync"/> gives. A database without
+    /// an <c>Items</c> table has no items.
+    /// </summary>
+    private static async Task<List<string>> ReadItemIdsAsync(string databasePath)
+    {
+        try
+        {
+            await using var connection = new SqliteConnection($"Data Source={databasePath};Mode=ReadOnly");
+            await connection.OpenAsync();
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Items'";
+            if (Convert.ToInt32(await command.ExecuteScalarAsync(), CultureInfo.InvariantCulture) == 0)
+                return new List<string>();
+
+            command.CommandText = "SELECT Id FROM Items";
+            var ids = new List<string>();
+            await using var reader = await command.ExecuteReaderAsync();
+            while (await reader.ReadAsync()) ids.Add(reader.GetString(0));
+            return ids;
+        }
+        finally
+        {
+            // Pooled connections keep the file open, and a publish copies it next.
+            SqliteConnection.ClearAllPools();
+        }
+    }
+
+    /// <summary>
     /// Publish the changes a comparison found: the database and its documents to the live
     /// channel endpoint, and everything that ships inside app releases to Assets. The
     /// legacy database endpoint in Assets is never a publish target.
@@ -1140,7 +1226,7 @@ public class DataPublishService : IDisposable
             if (comparison.MapConfigsChanged)
             {
                 progress?.Invoke("Copying map configs...");
-                var sourceConfigPath = Path.Combine(_sourceBasePath, "Resources", "Data", "map_configs.json");
+                var sourceConfigPath = SourceMapConfigsPath;
                 var targetConfigPath = Path.Combine(_targetBasePath, "DB", "Data", "map_configs.json");
 
                 Directory.CreateDirectory(Path.GetDirectoryName(targetConfigPath)!);
@@ -1303,7 +1389,7 @@ public class DataPublishService : IDisposable
 
     /// <summary>
     /// Writes every document that describes the published database: the channel manifest,
-    /// the seed bookmark, and the channel index above them.
+    /// the seed bookmark, and the channel index above them when it needs a repair.
     /// <para>
     /// <paramref name="newVersion"/> is the resolved token, so a publish that carried only
     /// icons or map configs rewrites these documents with the token they already had and
@@ -1320,11 +1406,16 @@ public class DataPublishService : IDisposable
             Path.Combine(comparison.ChannelDirPath!, VersionFileName), newVersion);
         result.CopiedFiles.Add($"{DataChannelDirName}/v{comparison.LiveDataFormatVersion}/{VersionFileName}");
 
-        // The channel index names the data format currently published. Rewritten every
-        // time so it cannot drift, and it is the only mutable part of the channel:
-        // superseded endpoint directories are never touched again, which is how a build
-        // learns it was left behind without anyone hand-editing history.
-        await WriteIndexAsync(comparison.LiveDataFormatVersion, result);
+        // The channel index names the data format currently published, and it is the only
+        // mutable part of the channel: superseded endpoint directories are never touched
+        // again, which is how a build learns it was left behind without anyone hand-editing
+        // history. Written only when the comparison found a reason. A write of the same
+        // content can still change the line ends of the file in a checkout, and git then
+        // reports a change that is none.
+        if (comparison.IndexNeedsRepair)
+        {
+            await WriteIndexAsync(comparison.LiveDataFormatVersion, result);
+        }
     }
 
     /// <summary>
