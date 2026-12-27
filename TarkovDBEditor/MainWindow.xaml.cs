@@ -268,18 +268,26 @@ public partial class MainWindow : Window
         }
     }
 
+    /// <summary>
+    /// Tells whether a database is open. When none is open, shows a message that names
+    /// the step of tools/DataRefresh that supplies one.
+    /// </summary>
+    private static bool RequireOpenDatabase()
+    {
+        if (DatabaseService.Instance.IsConnected) return true;
+
+        MessageBox.Show(
+            "Please open or create a database first.\n\nThe step 'prepare' of tools/DataRefresh makes a work directory with the published database.",
+            "No Database",
+            MessageBoxButton.OK,
+            MessageBoxImage.Warning);
+
+        return false;
+    }
+
     private void OpenQuestRequirementsValidator_Click(object sender, RoutedEventArgs e)
     {
-        // 데이터베이스가 연결되어 있는지 확인
-        if (!DatabaseService.Instance.IsConnected)
-        {
-            MessageBox.Show(
-                "Please open or create a database first.\n\nThe step 'prepare' of tools/DataRefresh makes a work directory with the published database.",
-                "No Database",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-            return;
-        }
+        if (!RequireOpenDatabase()) return;
 
         var window = new QuestRequirementsView { Owner = this };
         window.Show();
@@ -293,15 +301,7 @@ public partial class MainWindow : Window
 
     private void OpenQuestObjectiveEditor_Click(object sender, RoutedEventArgs e)
     {
-        if (!DatabaseService.Instance.IsConnected)
-        {
-            MessageBox.Show(
-                "Please open or create a database first.\n\nThe step 'prepare' of tools/DataRefresh makes a work directory with the published database.",
-                "No Database",
-                MessageBoxButton.OK,
-                MessageBoxImage.Warning);
-            return;
-        }
+        if (!RequireOpenDatabase()) return;
 
         var window = new QuestObjectiveEditorWindow { Owner = this };
         window.Show();
