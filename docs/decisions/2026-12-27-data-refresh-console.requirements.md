@@ -99,7 +99,9 @@ work directory does not have yet.
   already has a database.
 - R4: A command line with an unknown step or a missing argument runs no step. A
   run stops at the first step that fails. The program then ends with a failure
-  code and shows the full message of the failure.
+  code and shows the full message of the failure. `refresh`, `hideout`,
+  `compare` and `publish` fail when the work directory has no database, and the
+  message names `prepare`.
 - R5: `compare` writes nothing. It prints what the publish window showed: the
   change of the database, the published version token, each reason to repair
   the manifest or the index, and the counts of each file group. It also prints
