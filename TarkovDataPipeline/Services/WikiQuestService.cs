@@ -126,8 +126,8 @@ namespace TarkovDBEditor.Services
         /// <summary>
         /// Quests 카테고리에서 모든 퀘스트 목록을 가져옵니다 (이벤트 퀘스트 제외)
         /// <para>
-        /// An empty list is a failure, so a caller never compares its cache with one. MediaWiki
-        /// sends an API error with status 200, and such an answer has no list of members.
+        /// An empty list is a failure, so a caller never compares its cache with one. So is an answer
+        /// without a list, see <see cref="ParseCategoryAnswer"/>.
         /// </para>
         /// </summary>
         public async Task<List<string>> GetAllQuestPagesAsync(
@@ -155,20 +155,28 @@ namespace TarkovDBEditor.Services
                 response.EnsureSuccessStatusCode();
 
                 var json = await response.Content.ReadAsStringAsync(cancellationToken);
-                using var doc = JsonDocument.Parse(json);
-
-                if (doc.RootElement.TryGetProperty("query", out var query) &&
-                    query.TryGetProperty("categorymembers", out var members))
+                JsonDocument answer;
+                try
                 {
-                    foreach (var member in members.EnumerateArray())
+                    answer = ParseCategoryAnswer(json);
+                }
+                catch (JsonException ex)
+                {
+                    throw new InvalidOperationException(
+                        "Could not read Category:Quests, which lists the quests. A list that stops early would "
+                        + "drop every quest after that point. "
+                        + $"Run the step 'fetch' again when the wiki answers: {ex.Message}", ex);
+                }
+
+                using var doc = answer;
+                foreach (var member in MembersOf(doc).EnumerateArray())
+                {
+                    var title = member.GetProperty("title").GetString();
+                    if (!string.IsNullOrEmpty(title) &&
+                        !excludedQuests.Contains(title) &&
+                        !ExcludePages.Contains(title))
                     {
-                        var title = member.GetProperty("title").GetString();
-                        if (!string.IsNullOrEmpty(title) &&
-                            !excludedQuests.Contains(title) &&
-                            !ExcludePages.Contains(title))
-                        {
-                            questPages.Add(title);
-                        }
+                        questPages.Add(title);
                     }
                 }
 
@@ -183,8 +191,8 @@ namespace TarkovDBEditor.Services
             if (questPages.Count == 0)
             {
                 throw new InvalidOperationException(
-                    "The wiki returned no quest page for Category:Quests. The answer was an error, or the "
-                    + "category moved. Run the step 'fetch' again when the wiki lists the quests.");
+                    "The wiki returned no quest page for Category:Quests. The category is empty, or it "
+                    + "moved. Run the step 'fetch' again when the wiki lists the quests.");
             }
 
             progress?.Invoke($"Found {questPages.Count} quests (excluding {excludedQuests.Count} event/legacy quests)");
@@ -230,7 +238,7 @@ namespace TarkovDBEditor.Services
                         response.EnsureSuccessStatusCode();
 
                         var json = await response.Content.ReadAsStringAsync(cancellationToken);
-                        doc = JsonDocument.Parse(json);
+                        doc = ParseCategoryAnswer(json);
                     }
                     catch (Exception ex) when (ex is HttpRequestException or JsonException
                         || (ex is TaskCanceledException && !cancellationToken.IsCancellationRequested))
@@ -243,16 +251,12 @@ namespace TarkovDBEditor.Services
 
                     using (doc)
                     {
-                        if (doc.RootElement.TryGetProperty("query", out var query) &&
-                            query.TryGetProperty("categorymembers", out var members))
+                        foreach (var member in MembersOf(doc).EnumerateArray())
                         {
-                            foreach (var member in members.EnumerateArray())
+                            var title = member.GetProperty("title").GetString();
+                            if (!string.IsNullOrEmpty(title))
                             {
-                                var title = member.GetProperty("title").GetString();
-                                if (!string.IsNullOrEmpty(title))
-                                {
-                                    excluded.Add(title);
-                                }
+                                excluded.Add(title);
                             }
                         }
 
@@ -269,6 +273,29 @@ namespace TarkovDBEditor.Services
             WriteLog($"Excluded categories read in full: {excluded.Count} pages across {ExcludeCategories.Length} categories");
             return excluded;
         }
+
+        /// <summary>
+        /// Reads one answer of the wiki about the pages of a category. MediaWiki sends an API error
+        /// with status 200, and such an answer has no list of pages. It is not an empty category,
+        /// which has an empty list, so it throws a <see cref="JsonException"/> as damaged JSON does.
+        /// </summary>
+        private static JsonDocument ParseCategoryAnswer(string json)
+        {
+            var doc = JsonDocument.Parse(json);
+            if (doc.RootElement.ValueKind == JsonValueKind.Object
+                && doc.RootElement.TryGetProperty("query", out var query)
+                && query.TryGetProperty("categorymembers", out _))
+            {
+                return doc;
+            }
+
+            doc.Dispose();
+            throw new JsonException(
+                $"The answer has no list of pages: {(json.Length > 200 ? json[..200] + "..." : json)}");
+        }
+
+        private static JsonElement MembersOf(JsonDocument categoryAnswer) =>
+            categoryAnswer.RootElement.GetProperty("query").GetProperty("categorymembers");
 
         #endregion
 
