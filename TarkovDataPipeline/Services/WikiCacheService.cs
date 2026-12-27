@@ -947,7 +947,7 @@ namespace TarkovDBEditor.Services
         /// Writes an icon through a temporary file. An icon that exists is never fetched again, so
         /// a write that stops halfway must not leave a file under the icon's name.
         /// </summary>
-        private static async Task WriteIconAsync(string filePath, byte[] bytes, CancellationToken cancellationToken)
+        internal static async Task WriteIconAsync(string filePath, byte[] bytes, CancellationToken cancellationToken)
         {
             var tempPath = filePath + ".tmp";
             try

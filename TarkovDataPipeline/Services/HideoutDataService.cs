@@ -92,6 +92,8 @@ namespace TarkovDBEditor.Services
                     result.IconsFailed = iconResult.Failed;
                     result.IconsCached = iconResult.Cached;
                     logBuilder.AppendLine($"Icons: {iconResult.Downloaded} downloaded, {iconResult.Failed} failed, {iconResult.Cached} cached");
+                    foreach (var failure in iconResult.Failures)
+                        logBuilder.AppendLine($"  {failure}");
                 }
 
                 // 3. DB 데이터 변환
@@ -164,6 +166,11 @@ namespace TarkovDBEditor.Services
         /// <summary>
         /// Hideout 스테이션 아이콘 다운로드
         /// tarkov.dev의 imageLink를 사용하고, ID를 Base64 인코딩한 파일명으로 저장
+        /// <para>
+        /// A failed download does not stop the refresh, because the app loads the picture from the
+        /// web. The published folder then has no file for the station, so each failure is reported
+        /// with the station and the reason.
+        /// </para>
         /// </summary>
         private async Task<HideoutIconDownloadResult> DownloadHideoutIconsAsync(
             List<TarkovDevHideoutStation> stations,
@@ -210,12 +217,20 @@ namespace TarkovDBEditor.Services
                     response.EnsureSuccessStatusCode();
 
                     var imageBytes = await response.Content.ReadAsByteArrayAsync(cancellationToken);
-                    await File.WriteAllBytesAsync(filePath, imageBytes, cancellationToken);
+                    await WikiCacheService.WriteIconAsync(filePath, imageBytes, cancellationToken);
                     result.Downloaded++;
                 }
-                catch (Exception)
+                catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+                {
+                    // A timeout of the HttpClient is the same exception type, but it is a failed icon.
+                    throw;
+                }
+                catch (Exception ex)
                 {
                     result.Failed++;
+                    var failure = $"No icon for {station.Name}: {ex.Message}";
+                    result.Failures.Add(failure);
+                    progress?.Invoke(failure);
                 }
             }
 
@@ -1071,6 +1086,9 @@ namespace TarkovDBEditor.Services
         public int Downloaded { get; set; }
         public int Failed { get; set; }
         public int Cached { get; set; }
+
+        /// <summary>One line for each failed icon, with the station and the reason.</summary>
+        public List<string> Failures { get; } = new();
     }
 
     internal class HideoutUpsertStats
