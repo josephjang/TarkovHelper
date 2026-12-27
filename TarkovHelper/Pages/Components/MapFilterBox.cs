@@ -122,7 +122,7 @@ public sealed class MapFilterBox : ComboBox
         foreach (var gone in _options.Where(o => !o.IsAnyLocation && maps.All(m => m.Key != o.Key)).ToList())
         {
             if (_list.ItemContainerGenerator.ContainerFromItem(gone) is ListBoxItem { IsKeyboardFocused: true })
-                FocusFirstOption();
+                FocusOption(_options[0]);
             _options.Remove(gone);
         }
 
@@ -172,7 +172,7 @@ public sealed class MapFilterBox : ComboBox
         // A list item selects on either button, and an entry of a combo box only on the left one.
         _list.PreviewMouseRightButtonDown += (_, e) => e.Handled = true;
         _clear.Click += (_, _) => _list.UnselectAll();
-        ((Popup)GetTemplateChild("DropDown")).Opened += (_, _) => FocusFirstOption();
+        ((Popup)GetTemplateChild("DropDown")).Opened += (_, _) => FocusOption(SelectedOptions.FirstOrDefault() ?? _options[0]);
     }
 
     /// <summary>
@@ -215,14 +215,15 @@ public sealed class MapFilterBox : ComboBox
         AutomationProperties.SetName(this, allNames ?? _loc.MapFilterAllMaps);
 
         // A disabled button loses the focus, and the list closes when no part of it has the focus.
-        if (names.Count == 0 && _clear.IsKeyboardFocused) FocusFirstOption();
+        if (names.Count == 0 && _clear.IsKeyboardFocused) FocusOption(_options[0]);
         _clear.IsEnabled = names.Count > 0;
     }
 
-    private void FocusFirstOption()
+    /// <summary>The focus also scrolls the option into view.</summary>
+    private void FocusOption(MapFilterOption option)
     {
         _list.UpdateLayout();
-        (_list.ItemContainerGenerator.ContainerFromIndex(0) as ListBoxItem)?.Focus();
+        (_list.ItemContainerGenerator.ContainerFromItem(option) as ListBoxItem)?.Focus();
     }
 
     protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);

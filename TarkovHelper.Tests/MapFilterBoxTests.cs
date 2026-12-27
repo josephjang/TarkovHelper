@@ -160,6 +160,23 @@ public sealed class MapFilterBoxTests
             Assert.Equal(Any, filter.FocusedOption);
         });
 
+    /// <summary>A combo box opens at its selected entry too.</summary>
+    [Fact]
+    public void The_list_opens_at_the_first_selected_option_and_shows_it()
+        => Run(filter =>
+        {
+            filter.SetMaps(Enumerable.Range(100, 100).Select(i => $"map-{i}").ToArray());
+            filter.Box.Select(new[] { "map-198", "map-199" });
+
+            filter.Open();
+
+            Assert.Equal("map-198", filter.FocusedOption);
+            var scroller = Descendants<ScrollViewer>(filter.List).Single();
+            var option = BoundsOf(filter.Item("map-198"), scroller);
+            Assert.True(option.Top >= 0 && option.Bottom <= scroller.ActualHeight,
+                $"the option spans {option.Top:F0} to {option.Bottom:F0} of {scroller.ActualHeight:F0}");
+        });
+
     /// <summary>Windows repeats the key-down of a held key, and the opened list has the focus by then.</summary>
     [Fact]
     public void A_held_space_opens_the_list_or_switches_one_option_once()
@@ -441,7 +458,7 @@ public sealed class MapFilterBoxTests
         public void SetMaps(params string[] maps)
             => Box.SetMaps(maps.Select(map => (map, char.ToUpperInvariant(map[0]) + map[1..])).ToList());
 
-        /// <summary>Opens the list as the keyboard does, with the focus on its first option.</summary>
+        /// <summary>Opens the list as the keyboard does, with the focus on an option.</summary>
         public void Open()
         {
             Box.Focus();
