@@ -78,14 +78,46 @@ next to the executable. The publish window reads the same folder.
 
 ## Requirements
 
+The picture shows a refresh by command. Each arrow has the name of the step
+that moves the data. A dotted arrow is a read without a write. A thick arrow is
+the write to the repository.
+
+```mermaid
+flowchart LR
+  subgraph Net["Sources"]
+    Wiki["Escape from Tarkov wiki"]
+    Api["json.tarkov.dev"]
+  end
+  subgraph Work["Work directory"]
+    Caches["wiki_data: caches"]
+    Candidate["tarkov_data.db: candidate"]
+    WorkIcons["item icons, hideout icons"]
+  end
+  subgraph Repo["Repository"]
+    Published["data/vN: database, manifest"]
+    RepoIcons["TarkovHelper/Assets: icons"]
+  end
+  Report["Report on the console"]
+
+  Published -->|prepare| Candidate
+  RepoIcons -->|prepare| WorkIcons
+  Wiki -->|"fetch, refresh"| Caches
+  Api -->|fetch| Caches
+  Caches -->|"refresh, hideout"| Candidate
+  Api -->|"refresh, hideout: missing pictures"| WorkIcons
+  Candidate -.->|compare| Report
+  WorkIcons -.->|compare| Report
+  Candidate ==>|publish| Published
+  WorkIcons ==>|publish| RepoIcons
+```
+
 - R1: The repository holds a console program with the steps `prepare`, `fetch`,
   `refresh`, `hideout`, `compare` and `publish`. One command line names a work
   directory and one or more steps. The program runs the steps in the order
   given.
 - R2: `fetch`, `refresh`, `hideout`, `compare` and `publish` call the same
-  service operations that these commands called: `Debug > Cache Tarkov Dev
-  Data`, `Debug > Export Wiki Quests`, `Debug > Fetch Wiki Data`, `Debug >
-  Refresh Hideout Data` and `Tools > Publish DB Update`.
+  service operations as the menu commands that they replace. The table below
+  R16 names the step for each command.
 - R3: `prepare` puts the published database of the live data channel into an
   empty work directory. It also copies the item icons and the hideout icons
   that the repository holds. It stops without a write when the work directory
@@ -107,15 +139,9 @@ next to the executable. The publish window reads the same folder.
   file that they leave out for this reason.
 - R8: A publish leaves `data/index.json` as it is, byte for byte, when the
   index already names the live data format.
-- R9: The editor no longer has these menu commands:
-  - `Debug > Export Wiki Item Categories`
-  - `Debug > Export Wiki Quests`
-  - `Debug > Cache Tarkov Dev Data`
-  - `Debug > Fetch Wiki Data`
-  - `Debug > Refresh Data (from Cache)`
-  - `Debug > Refresh Hideout Data`
-  - `Debug > Backfill external IDs from snapshot`
-  - `Tools > Publish DB Update`, with its window
+- R9: The editor no longer has the eight menu commands that the table below
+  R16 marks as removed. The window of `Publish DB Update` goes with its
+  command.
 - R10: Each other menu command and window of the editor works as before.
 - R11: The editor opens the database that its command line names. Without that
   argument it opens the database in its build output, as it does today. It
@@ -135,6 +161,29 @@ next to the executable. The publish window reads the same folder.
   projects and hold the rules of the pipeline next to its code.
 - R16: The solution holds the library and the console program, so the CI build
   and the CI tests cover them.
+
+The table lists every menu command of the editor and what this change does
+with it.
+
+| Menu | Command | After this change |
+|---|---|---|
+| File | New Database, Open Database, Exit | stays |
+| Table | New Table, Delete Table, Add Column | stays |
+| Data | Add Row, Delete Row, Refresh | stays |
+| Data | Merge Map Markers | stays |
+| Debug | Export Wiki Item Categories | removed, no step (PD4) |
+| Debug | Export Wiki Quests | removed, step `fetch` |
+| Debug | Cache Tarkov Dev Data | removed, step `fetch` |
+| Debug | Fetch Wiki Data | removed, step `refresh` |
+| Debug | Refresh Data (from Cache) | removed, no step (PD4) |
+| Debug | Refresh Hideout Data | removed, step `hideout` |
+| Debug | Backfill external IDs from snapshot | removed, no step (PD4) |
+| Debug | Map Editor | stays |
+| Debug | Floor Setup, Screenshot Watcher Settings | stays |
+| Tools | Quest Requirements Validator | stays |
+| Tools | Quest Objective Editor | stays |
+| Tools | Map Preview, Map Transfer | stays |
+| Tools | Publish DB Update | removed, steps `compare` and `publish` |
 
 ## Product Decisions
 

@@ -116,14 +116,28 @@ in four places.
 
 ### Projects
 
-```
-          TarkovDataPipeline  (class library, net8.0)
-            ^        ^        ^
-            |        |        |
- tools/DataRefresh   |   TarkovHelper.Tests
- (console, net8.0)   |        |
-                TarkovDBEditor <-+
-          (WPF: map, quest and table windows)
+An arrow points from a project to a project that it refers to. The dotted
+arrow is the console program of the 1.3 refresh, which the repository does not
+hold.
+
+```mermaid
+flowchart LR
+  subgraph Before["Today"]
+    direction TB
+    E1["TarkovDBEditor<br/>WPF and Windows Forms<br/>windows, menu handlers, pipeline"]
+    T1["TarkovHelper.Tests"] --> E1
+    C1["console program<br/>outside the repository"] -.-> E1
+  end
+  subgraph After["After this change"]
+    direction TB
+    L2["TarkovDataPipeline<br/>class library, net8.0<br/>pipeline"]
+    C2["tools/DataRefresh<br/>console, net8.0"] --> L2
+    E2["TarkovDBEditor<br/>WPF and Windows Forms<br/>map, quest and table windows"] -->|"two model files"| L2
+    T2["TarkovHelper.Tests"] --> L2
+    T2 --> C2
+    T2 -->|"EditorMapFilterTests"| E2
+  end
+  Before ~~~ After
 ```
 
 `TarkovDataPipeline` holds the pipeline. It refers to `Microsoft.Data.Sqlite`
@@ -176,6 +190,18 @@ base path: `tarkov_data.db`, `wiki_data/` with the caches and the item icons,
 services as the base path. No step uses the base directory of the process for
 data.
 
+| Path in the work directory | Written by | Read by |
+|---|---|---|
+| `tarkov_data.db` | `prepare`, `refresh`, `hideout`, and the editor for a correction by hand | `refresh`, `hideout`, `compare`, `publish` |
+| `wiki_data/cache/` | `fetch`, `refresh` | `refresh`, `hideout` |
+| `wiki_data/icons/` | `prepare`, `refresh` | `refresh`, `compare`, `publish` |
+| `icons/hideout/` | `prepare`, `hideout` | `hideout`, `compare`, `publish` |
+| `wiki_data/logs/`, `logs/` | `refresh`, `hideout` | the maintainer, `tools/DataDiff` |
+
+`publish` also writes the data format stamp into `tarkov_data.db` when the
+file has another stamp, as the publish window did. A database that `prepare`
+copied has the stamp of the live format already.
+
 **The repository.** `prepare`, `compare` and `publish` need the root of the
 repository. The program walks up from the current directory to the folder that
 holds `TarkovHelper.sln`. `--repo` names another root (TD9).
@@ -224,6 +250,24 @@ older than the publish. It then applies these rules (R6).
 - A maintainer who wants to keep the token of a changed database gives the
   published token. `PublishAsync` handles that case today.
 
+```mermaid
+flowchart TD
+  Start(["publish"]) --> Compare["Run the comparison and print it"]
+  Compare --> Failed{"Comparison failed?"}
+  Failed -->|yes| Stop1(["Stop with code 1, no write"])
+  Failed -->|no| Changes{"Any change?"}
+  Changes -->|no| Done0(["End with code 0, no write"])
+  Changes -->|yes| NeedsToken{"Database changed,<br/>or endpoint has no token?"}
+  NeedsToken -->|"yes, without --version"| Stop2(["Stop with code 1, no write"])
+  NeedsToken -->|"yes, with --version"| Write
+  NeedsToken -->|no| Write
+  Write["PublishAsync writes in this order:<br/>1. the database to data/vN<br/>2. map files and marker icons<br/>3. item icons that have an item row (R7)<br/>4. hideout icons<br/>5. manifest.json and db_version.txt<br/>6. data/index.json, only when it needs a repair (R8)"]
+```
+
+On the path with the answer no, the published token stays. Steps 3 and 6 of
+the last box are the two repairs of the next section. The order of the other
+steps is the order of `PublishAsync` today.
+
 **Map files.** The source of the map drawings, the marker icons and the map
 configuration becomes a path of its own in `DataPublishService`. The console
 program passes the editor project folder of the repository, so the publish
@@ -240,6 +284,18 @@ A file of the item icon group whose name is not one of those ids, plus `.png`,
 is neither added nor updated. The comparison keeps the names of these files in
 its result, and both steps print them (TD6). The other three groups have no
 such rule.
+
+| File in `wiki_data/icons` | Item row in the database | Publish today | Publish after this change |
+|---|---|---|---|
+| not in the repository | yes | added | added |
+| differs from the file in the repository | yes | updated | updated |
+| equal to the file in the repository | yes or no | left alone | left alone |
+| not in the repository | no | added | left out and named |
+| differs from the file in the repository | no | updated | left out and named |
+
+The fourth row is the case of the 1.3 publish. The refresh removed the item
+row, the maintainer deleted the icon in the repository, and the publish added
+the file again.
 
 **The channel index (R8).** `PublishEndpointDocumentsAsync` writes
 `data/index.json` only when the comparison reports a reason to repair it. A
