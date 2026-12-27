@@ -2853,8 +2853,8 @@ public sealed class RefreshGuardTests
     // exclusion categories from Category:Quests. The subtraction used to swallow every exception
     // and carry on with whatever it had, so one timed-out request turned into a crawl that
     // published a whole excluded category as live quests: Historical content alone holds 320
-    // pages inside Category:Quests. These two tests drive the real crawl over a stubbed wiki,
-    // one answering and one refusing.
+    // pages inside Category:Quests. These tests drive the real crawl over a stubbed wiki that
+    // answers, refuses, or lists nothing.
 
     [Fact]
     public async Task A_crawl_excludes_the_pages_an_exclusion_category_lists()
@@ -2896,6 +2896,30 @@ public sealed class RefreshGuardTests
             Assert.Contains("Category:Historical content", error.Message);
             Assert.Contains("live quest", error.Message);
             Assert.Contains("Run the step 'fetch' again when the wiki answers", error.Message);
+        }
+        finally
+        {
+            DeleteDirectory(basePath);
+        }
+    }
+
+    [Theory]
+    // MediaWiki sends an API error with status 200.
+    [InlineData(true)]
+    // The category exists no more, or every page of it is excluded.
+    [InlineData(false)]
+    public async Task A_crawl_that_lists_no_quest_page_fails_and_names_the_step_to_run_again(bool answersWithError)
+    {
+        using var wiki = new StubWiki { AnswersWithError = answersWithError };
+        wiki.CategoryMembers["Quests"] = new[] { "Quests" };
+        using var crawl = wiki.NewService(out var basePath);
+        try
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => crawl.GetAllQuestPagesAsync());
+
+            Assert.Contains("The wiki returned no quest page", error.Message);
+            Assert.Contains("Run the step 'fetch' again", error.Message);
         }
         finally
         {
@@ -2952,6 +2976,9 @@ public sealed class RefreshGuardTests
         /// <summary>The one category the wiki answers with a 503.</summary>
         public string? FailingCategory { get; set; }
 
+        /// <summary>Every answer is an API error with status 200.</summary>
+        public bool AnswersWithError { get; set; }
+
         /// <summary>
         /// A service whose private HttpClient is this stub. Reflection because the class builds
         /// its own client in the constructor and has no seam; the alternative is not testing the
@@ -3005,15 +3032,17 @@ public sealed class RefreshGuardTests
                 }
 
                 _wiki.CategoryMembers.TryGetValue(category, out var members);
-                var body = System.Text.Json.JsonSerializer.Serialize(new
-                {
-                    query = new
+                var body = _wiki.AnswersWithError
+                    ? "{\"error\":{\"code\":\"readonly\",\"info\":\"The wiki is in read-only mode.\"}}"
+                    : System.Text.Json.JsonSerializer.Serialize(new
                     {
-                        categorymembers = (members ?? Array.Empty<string>())
-                            .Select(title => new { title })
-                            .ToArray(),
-                    },
-                });
+                        query = new
+                        {
+                            categorymembers = (members ?? Array.Empty<string>())
+                                .Select(title => new { title })
+                                .ToArray(),
+                        },
+                    });
 
                 return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
                 {

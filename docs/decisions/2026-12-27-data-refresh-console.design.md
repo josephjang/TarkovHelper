@@ -223,7 +223,8 @@ names `prepare` (TD13). `fetch` needs no database.
 `fetch` fails when one part of the game data did not arrive, although the
 service kept the previous file. The menu handler showed a warning for this
 case. A refresh after such a `fetch` would mix data of two days, so the console
-program stops.
+program stops. `fetch` also fails when the wiki lists no quest page, because the
+wiki sends an API error with the same status as an answer.
 
 **The step logic is a class, and `Program` only reads the arguments (TD12).**
 The tests call the class with a work directory and a repository of their own.

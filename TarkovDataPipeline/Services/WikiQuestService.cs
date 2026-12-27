@@ -125,6 +125,10 @@ namespace TarkovDBEditor.Services
 
         /// <summary>
         /// Quests 카테고리에서 모든 퀘스트 목록을 가져옵니다 (이벤트 퀘스트 제외)
+        /// <para>
+        /// An empty list is a failure, so a caller never compares its cache with one. MediaWiki
+        /// sends an API error with status 200, and such an answer has no list of members.
+        /// </para>
         /// </summary>
         public async Task<List<string>> GetAllQuestPagesAsync(
             Action<string>? progress = null,
@@ -175,6 +179,13 @@ namespace TarkovDBEditor.Services
                     continueToken = cmcontinue.GetString();
                 }
             } while (!string.IsNullOrEmpty(continueToken));
+
+            if (questPages.Count == 0)
+            {
+                throw new InvalidOperationException(
+                    "The wiki returned no quest page for Category:Quests. The answer was an error, or the "
+                    + "category moved. Run the step 'fetch' again when the wiki lists the quests.");
+            }
 
             progress?.Invoke($"Found {questPages.Count} quests (excluding {excludedQuests.Count} event/legacy quests)");
             WriteLog($"Total quests: {questPages.Count}");
