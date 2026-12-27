@@ -188,8 +188,10 @@ Persistence, wording and tests:
 - R13: The selection persists across restarts, in the setting that holds the
   selected map today (`questList.map`). A value that a released build stored is
   the name of one map. It restores as that one selected option, and the list is
-  the same as before the update. A stored name that the database no longer has
-  is not restored.
+  the same as before the update. A name that the database does not have is left
+  out. This applies at the start, and when a database update removes a map while
+  the app runs. The other selected options stay. When none is left, the control
+  shows "All Maps".
 - R14: The new texts have strings in English, Korean and Japanese, as in the
   table. They follow a change of the language without a restart.
 
@@ -208,6 +210,7 @@ Persistence, wording and tests:
     several maps (R2), and that a selection changes no count
   - the stored value of R13: one name from a released build, several names,
     "Any location" and a name that the database does not have
+  - a database update that removes one of two selected maps (R13)
   - the control: selecting with the mouse and with the keyboard, "Clear", the
     text of the closed control for no, one and several options, and the dimmed
     option (R4, R8, R9, R11)
