@@ -794,7 +794,7 @@ namespace TarkovDBEditor.Services
         /// Reads the list from <paramref name="path"/>, or from <see cref="DefaultPath"/>.
         /// <para>
         /// A missing file is a failure, not an empty list. The file is deployed beside the
-        /// editor by the <c>Resources\Data\*.json</c> copy rule; if it stops arriving, every
+        /// program by the <c>Resources\Data\*.json</c> copy rule; if it stops arriving, every
         /// entry silently matches nothing, the pages it bridges are held back, and the handful
         /// of quests involved are too few to trip the lost-match guard. They would simply
         /// disappear from every install. An intentionally empty list is a different thing and
@@ -810,7 +810,7 @@ namespace TarkovDBEditor.Services
                     $"{path} is missing. The alias list bridges the pages whose game record links to a title that is "
                     + "not a wiki page; without it those quests match nothing and leave the published database "
                     + "without anything else looking wrong. Restore the file (it ships from "
-                    + $"TarkovDBEditor\\Resources\\Data\\{FileName}) before refreshing.");
+                    + $"TarkovDataPipeline\\Resources\\Data\\{FileName}) before refreshing.");
             }
 
             return Parse(File.ReadAllText(path), path);

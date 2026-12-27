@@ -96,7 +96,7 @@ public sealed class DataRefreshConsoleTests : IDisposable
 
         Assert.Equal(1, run.Code);
         Assert.Contains("the step hideout failed", run.Error);
-        Assert.Contains("tarkov.dev hideout cache is empty or missing", run.Error);
+        Assert.Contains("tarkov.dev hideout cache is empty or missing. Run the step 'fetch' first.", run.Error);
         Assert.DoesNotContain("[compare]", run.Output);
     }
 

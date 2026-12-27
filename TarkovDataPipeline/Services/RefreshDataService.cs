@@ -404,7 +404,7 @@ namespace TarkovDBEditor.Services
                 // regeneration published 4014 items with BsgId NULL: hideout requirements join
                 // to items through that column, so every one of them stopped resolving.
                 throw new InvalidOperationException(
-                    "tarkov.dev item cache is empty or missing. Run 'Debug > Cache Tarkov Dev Data' before "
+                    "tarkov.dev item cache is empty or missing. Run the step 'fetch' before "
                     + "refreshing; without it every item would be published with no external ID and hideout "
                     + "requirements would show raw identifiers instead of items.");
             }
@@ -870,7 +870,7 @@ namespace TarkovDBEditor.Services
                     throw new InvalidOperationException(
                         $"The tarkov.dev task cache was last confirmed current {lag.TotalDays:F0} days ago, more than "
                         + $"{MaxTaskCacheLag.TotalDays:F0}. The wiki crawl and the game rules would describe "
-                        + "different moments in the game. Run 'Debug > Cache Tarkov Dev Data' first.");
+                        + "different moments in the game. Run the step 'fetch' first.");
                 }
 
                 progress?.Invoke($"tarkov.dev task cache last confirmed {lag.TotalHours:F0} hours ago");
@@ -895,7 +895,8 @@ namespace TarkovDBEditor.Services
                     $"{missing} of {previousQuests.Count} quests in the current database have no external ID "
                     + $"({share:P0}, over the {MaxPreviousQuestsWithoutBsgId:P0} limit). Refreshing now would "
                     + "mint a fresh row key for every quest patch 1.1 renamed, detaching the recorded progress of each one "
-                    + "in every build in the field. Run 'Debug > Backfill external IDs from snapshot...' first.");
+                    + "in every build in the field. Start from the published database: run the step 'prepare' in a new "
+                    + "work directory.");
             }
 
             /// <summary>
@@ -1034,7 +1035,7 @@ namespace TarkovDBEditor.Services
                         "The refresh compared the loyalty section of no quest with the JSON API. "
                         + "Two quests that wait for the same globalVariable are needed, and one of them needs a "
                         + "section. Check that the wiki pages still have the 'LL requirement' field and that the "
-                        + "task cache carries globalVariableIds. Run 'Debug > Cache Tarkov Dev Data' to fetch it again.");
+                        + "task cache carries globalVariableIds. Run the step 'fetch' to fetch it again.");
                 }
 
                 progress?.Invoke(DescribeLoyaltySectionCheck(check));
@@ -1358,7 +1359,7 @@ namespace TarkovDBEditor.Services
 
         /// <summary>
         /// Reads the tarkov.dev task and trader caches, and stops the run when one is missing,
-        /// unreadable, written by another version of the editor, or too old.
+        /// unreadable, written by another version of the pipeline, or too old.
         /// <para>
         /// A full refresh calls this before the crawl as well as after it. The check costs the
         /// operator a message there, not an hour of network.
@@ -1372,7 +1373,7 @@ namespace TarkovDBEditor.Services
             if (tasks == null || tasks.Count == 0)
             {
                 throw new InvalidOperationException(
-                    "tarkov.dev task cache is empty or missing. Run 'Debug > Cache Tarkov Dev Data' before "
+                    "tarkov.dev task cache is empty or missing. Run the step 'fetch' before "
                     + "refreshing; without it no quest gets its external ID, level, Kappa flag or prerequisites.");
             }
 
@@ -1380,7 +1381,7 @@ namespace TarkovDBEditor.Services
             if (traders == null || traders.Count == 0)
             {
                 throw new InvalidOperationException(
-                    "tarkov.dev trader cache is empty or missing. Run 'Debug > Cache Tarkov Dev Data' before "
+                    "tarkov.dev trader cache is empty or missing. Run the step 'fetch' before "
                     + "refreshing; quests name their trader by id, which only that cache can resolve.");
             }
 
@@ -1419,7 +1420,7 @@ namespace TarkovDBEditor.Services
                 // This used to return an empty result and report success, which meant a refresh
                 // could delete every quest in the database and call it a day.
                 throw new InvalidOperationException(
-                    "The wiki quest cache holds no page content. Run 'Debug > Export Wiki Quests' first; "
+                    "The wiki quest cache holds no page content. Run the step 'fetch' first; "
                     + "refreshing from an empty cache would delete every quest in the database.");
             }
 
@@ -3889,7 +3890,7 @@ namespace TarkovDBEditor.Services
             var cachedTraders = await tarkovDevService.LoadCachedTradersAsync(cancellationToken);
             if (cachedTraders == null || cachedTraders.Count == 0)
             {
-                progress?.Invoke("No cached Traders data found. Run 'Cache Tarkov Dev Data' first.");
+                progress?.Invoke("No cached Traders data found. Run the step 'fetch' first.");
                 return (0, 0, 0);
             }
 

@@ -578,7 +578,7 @@ public class DataPublishService : IDisposable
             // is one, when it is open on this very database.
             5 or 6 =>
                 $"{databasePath} is in use by another connection ({ex.Message}).\n\n" +
-                "Close the editor's other database windows and any external SQLite tool, then retry.",
+                "Close TarkovDBEditor and any other SQLite tool that has it open, then retry.",
             // SQLITE_PERM / SQLITE_READONLY / SQLITE_CANTOPEN: the file is there but this
             // process may not open it the way it needs to.
             3 or 8 or 14 =>
@@ -588,7 +588,7 @@ public class DataPublishService : IDisposable
             // anyway would ship whatever it actually is to every install.
             11 or 26 =>
                 $"{databasePath} is not a database SQLite can open ({ex.Message}).\n\n" +
-                "Rebuild the database in TarkovDBEditor before publishing.",
+                "Rebuild the database with the steps 'prepare' and 'refresh' before publishing.",
             _ =>
                 $"SQLite refused {databasePath} (error {ex.SqliteErrorCode}: {ex.Message}).\n\n" +
                 "Resolve the error above before publishing.",
@@ -609,7 +609,7 @@ public class DataPublishService : IDisposable
         return
             $"No database to publish.\n\n" +
             $"{sourceDbPath} is missing, and the endpoint {channelDbPath} has none either.\n\n" +
-            "Build the database in TarkovDBEditor before publishing.";
+            "Build the database with the steps 'prepare' and 'refresh' before publishing.";
     }
 
     /// <summary>

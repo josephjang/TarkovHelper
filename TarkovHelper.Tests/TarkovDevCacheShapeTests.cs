@@ -6,9 +6,9 @@ using Microsoft.Data.Sqlite;
 namespace TarkovHelper.Tests;
 
 /// <summary>
-/// A refresh refuses a tarkov.dev cache file that another version of the editor wrote.
+/// A refresh refuses a tarkov.dev cache file that another version of the pipeline wrote.
 /// <para>
-/// The editor keeps its cache files between versions. A field that a file lacks reads as null,
+/// A work directory keeps its cache files between versions. A field that a file lacks reads as null,
 /// and a refresh cannot tell that from a value the game does not have: the file of the version
 /// before the prestige level would publish every gated quest as open to every player.
 /// </para>
@@ -38,7 +38,7 @@ public sealed class TarkovDevCacheShapeTests
         Assert.Equal("2", fixture.ReadQuestColumn("RequiredPrestigeLevel")["Stirrup"]);
         Assert.False(result.Success);
         Assert.Contains("tarkov_dev_quests.json", result.ErrorMessage);
-        Assert.Contains("Cache Tarkov Dev Data", result.ErrorMessage);
+        Assert.Contains("Run the step 'fetch'", result.ErrorMessage);
     }
 
     [Fact]
@@ -64,7 +64,7 @@ public sealed class TarkovDevCacheShapeTests
 
         Assert.False(result.Success);
         Assert.Contains("tarkov_dev_items.json", result.ErrorMessage);
-        Assert.Contains("Cache Tarkov Dev Data", result.ErrorMessage);
+        Assert.Contains("Run the step 'fetch'", result.ErrorMessage);
     }
 
     /// <summary>Sets the file's shape number, or removes it as in a file from before the number.</summary>
