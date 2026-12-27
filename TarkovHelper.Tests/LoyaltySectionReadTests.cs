@@ -90,8 +90,14 @@ public sealed class LoyaltySectionReadTests
             },
             LoyaltySections.InOrder);
         Assert.Equal(Enum.GetValues<LoyaltySection>().Order(), LoyaltySections.InOrder.Order());
-        Assert.Equal(LoyaltySections.InOrder, Enum.GetValues<LoyaltySection>().OrderBy(LoyaltySections.Rank));
     }
+
+    // The map's drawer sorts by this key, and the quest list and the chips read the list itself.
+    [Fact]
+    public void The_sort_key_of_a_section_is_its_position_in_the_order()
+        => Assert.Equal(
+            Enumerable.Range(0, LoyaltySections.InOrder.Count),
+            LoyaltySections.InOrder.Select(LoyaltySections.Rank));
 
     [Fact]
     public void A_set_is_stored_as_the_published_names_in_display_order()
