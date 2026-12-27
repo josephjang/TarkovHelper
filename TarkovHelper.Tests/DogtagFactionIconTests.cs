@@ -8,9 +8,9 @@ using TarkovDBEditor.Services;
 namespace TarkovHelper.Tests;
 
 /// <summary>
-/// The pictures of the two faction dogtags. The wiki's Dogtag picture showed a BEAR and a USEC
-/// tag side by side, so a refresh cuts it in half. The tarkov.dev picture of the same item shows
-/// one tag, and half of that is not a dogtag.
+/// The pictures of the two faction dogtags. No page or game record has one, so a refresh makes
+/// no file for them, even from a Dogtag picture that shows a BEAR and a USEC tag side by side.
+/// The repository holds both files, and the refresh names each one that it does not find.
 /// </summary>
 public sealed class DogtagFactionIconTests
 {
@@ -20,10 +20,11 @@ public sealed class DogtagFactionIconTests
     private const string CopyFrom = "TarkovHelper/Assets/icons";
 
     [Fact]
-    public async Task A_picture_of_one_tag_is_not_cut_and_the_missing_files_are_named()
+    public async Task A_picture_of_two_tags_is_not_cut_and_the_missing_files_are_named()
     {
         using var fixture = FixtureAskingForBothFactions();
-        WriteBasePicture(fixture, width: 64, height: 64);
+        // The size of the wiki picture that an earlier refresh cut in half.
+        WriteBasePicture(fixture, width: 127, height: 64);
 
         var log = await RefreshAndReadLogAsync(fixture);
 
@@ -33,24 +34,10 @@ public sealed class DogtagFactionIconTests
     }
 
     [Fact]
-    public async Task A_picture_of_two_tags_still_gives_one_half_to_each_faction()
-    {
-        using var fixture = FixtureAskingForBothFactions();
-        // The size of the wiki picture: an odd width, so each half is 63 wide.
-        WriteBasePicture(fixture, width: 127, height: 64);
-
-        var log = await RefreshAndReadLogAsync(fixture);
-
-        Assert.Equal((63, 64, Colors.Red), ReadPicture(IconPath(fixture, "dogtag-bear")));
-        Assert.Equal((63, 64, Colors.Blue), ReadPicture(IconPath(fixture, "dogtag-usec")));
-        Assert.Empty(ReportedFiles(log));
-    }
-
-    [Fact]
     public async Task A_faction_file_that_is_there_is_kept_and_only_the_other_one_is_named()
     {
         using var fixture = FixtureAskingForBothFactions();
-        WriteBasePicture(fixture, width: 64, height: 64);
+        Directory.CreateDirectory(IconDir(fixture));
         var copied = new byte[] { 1, 2, 3 };
         File.WriteAllBytes(IconPath(fixture, "dogtag-bear"), copied);
 
@@ -60,32 +47,10 @@ public sealed class DogtagFactionIconTests
         Assert.Equal(new[] { "dogtag-usec.png" }, ReportedFiles(log));
     }
 
-    [Theory]
-    [InlineData(".jpg")]
-    [InlineData(".webp")]
-    public async Task A_base_picture_under_another_extension_is_not_cut(string extension)
-    {
-        // An item icon is always <id>.png. Neither a publish nor the app reads another name.
-        using var fixture = FixtureAskingForBothFactions();
-        WriteBasePicture(fixture, width: 127, height: 64);
-        File.Move(IconPath(fixture, BaseItemId), Path.Combine(IconDir(fixture), BaseItemId + extension));
-
-        var log = await RefreshAndReadLogAsync(fixture);
-
-        Assert.False(File.Exists(IconPath(fixture, "dogtag-bear")));
-        Assert.False(File.Exists(IconPath(fixture, "dogtag-usec")));
-        Assert.Contains(log, line => line.Contains($"Base icon not found for Id: {BaseItemId}"));
-    }
-
-    [Theory]
-    [InlineData(false)]
-    [InlineData(true)]
-    public async Task With_no_readable_base_picture_the_missing_files_are_named(bool damaged)
+    [Fact]
+    public async Task With_no_base_picture_the_missing_files_are_named()
     {
         using var fixture = FixtureAskingForBothFactions();
-        Directory.CreateDirectory(IconDir(fixture));
-        if (damaged)
-            File.WriteAllText(IconPath(fixture, BaseItemId), "not a picture");
 
         var log = await RefreshAndReadLogAsync(fixture);
 
@@ -169,22 +134,5 @@ public sealed class DogtagFactionIconTests
         Directory.CreateDirectory(IconDir(fixture));
         using var stream = File.Create(IconPath(fixture, BaseItemId));
         encoder.Save(stream);
-    }
-
-    /// <summary>The size of a picture and its one color. Fails on a picture with more than one.</summary>
-    private static (int Width, int Height, System.Windows.Media.Color Color) ReadPicture(string path)
-    {
-        using var stream = File.OpenRead(path);
-        var picture = new FormatConvertedBitmap(
-            BitmapFrame.Create(stream, BitmapCreateOptions.None, BitmapCacheOption.OnLoad),
-            PixelFormats.Bgra32, null, 0);
-        var pixels = new byte[picture.PixelWidth * picture.PixelHeight * 4];
-        picture.CopyPixels(pixels, picture.PixelWidth * 4, 0);
-
-        var color = Assert.Single(Enumerable.Range(0, pixels.Length / 4)
-            .Select(i => System.Windows.Media.Color.FromArgb(
-                pixels[i * 4 + 3], pixels[i * 4 + 2], pixels[i * 4 + 1], pixels[i * 4]))
-            .Distinct());
-        return (picture.PixelWidth, picture.PixelHeight, color);
     }
 }
