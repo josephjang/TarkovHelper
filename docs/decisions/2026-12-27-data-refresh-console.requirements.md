@@ -93,10 +93,11 @@ work directory does not have yet.
 - R2: `fetch`, `refresh`, `hideout`, `compare` and `publish` call the same
   service operations as the menu commands that they replace. The table below
   R16 names the step for each command.
-- R3: `prepare` puts the published database of the live data channel into an
-  empty work directory. It also copies the item icons and the hideout icons
+- R3: `prepare` puts the published database of the live data channel into the
+  work directory. It also copies the item icons and the hideout icons
   that the repository holds. It stops without a write when the work directory
-  already has a database.
+  already has a database. An interrupted `prepare` leaves no database, so the
+  maintainer can run it again.
 - R4: A command line with an unknown step or a missing argument runs no step. A
   run stops at the first step that fails. The program then ends with a failure
   code and shows the full message of the failure. `refresh`, `hideout`,

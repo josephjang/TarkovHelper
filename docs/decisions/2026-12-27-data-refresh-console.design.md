@@ -227,15 +227,19 @@ The tests call the class with a work directory and a repository of their own.
 
 ### prepare
 
-`prepare` (R3) does three copies, from the repository to the work directory:
+`prepare` (R3) checks first that the work directory has no `tarkov_data.db`. A
+candidate with corrections by hand is therefore never replaced. It then does
+three copies from the repository to the work directory, in this order:
 
-- `data/v<N>/tarkov_data.db`, the endpoint of the live data format, to
-  `tarkov_data.db`. `DataPublishService.GetLiveDataFormatVersion` gives N.
-- the item icons of `TarkovHelper/Assets/icons` to `wiki_data/icons`
-- the hideout icons of `TarkovHelper/Assets/icons/hideout` to `icons/hideout`
+1. the item icons of `TarkovHelper/Assets/icons` to `wiki_data/icons`
+2. the hideout icons of `TarkovHelper/Assets/icons/hideout` to `icons/hideout`
+3. `data/v<N>/tarkov_data.db`, the endpoint of the live data format, to
+   `tarkov_data.db`. `DataPublishService.GetLiveDataFormatVersion` gives N.
 
-It checks first that the work directory has no `tarkov_data.db`. A candidate
-with corrections by hand is therefore never replaced.
+The database is the last copy, first under a temporary name and then with a
+rename. A work directory with a database therefore has all icons too. After an
+interruption the maintainer runs `prepare` again. It replaces an icon with the
+same name, and it leaves the caches alone.
 
 ### compare and publish
 
@@ -513,7 +517,8 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
   whole chain, see below.
 - R3: Unit. `prepare` on a small repository tree gives a work directory with
   the database and both icon groups. A second `prepare` on that directory
-  fails and changes no file.
+  fails and changes no file. A `prepare` that stops at an icon leaves no
+  database, and the next `prepare` completes.
 - R3, R5: Unit. `prepare` and then `compare` on the same tree report no change
   in any group, and no file of the tree has changed.
 - R6: Unit. `publish` with a changed database and without `--version` fails,
