@@ -446,7 +446,8 @@ pipeline tests runs it.
 - `TarkovHelper.Tests/DataRefreshConsoleTests.cs`,
   `DataRefreshStartStateTests.cs`, `RemovedEditorCommandTests.cs` (new)
 - `TarkovHelper.Tests/DataPublishChannelTests.cs` (the two repairs, the folder
-  of the map files, members without a caller)
+  of the map files, members without a caller, the channel files move to
+  `TestDataChannel.cs`)
 - `TarkovHelper.Tests/TarkovDevJsonClientTests.cs` (a member without a caller)
 - `TarkovHelper.Tests/DogtagFactionIconTests.cs`
 - `TarkovHelper.Tests/QuestIdentityResolverTests.cs` (the path of the overrides
@@ -458,6 +459,8 @@ pipeline tests runs it.
   removed service)
 - `TarkovHelper.Tests/PublishConstraintTests.cs` (comments that name the removed
   service, a member without a caller, the map files of its repository)
+- `TarkovHelper.Tests/TestDataChannel.cs` (new, a published channel endpoint in a
+  test)
 - `TarkovHelper.Tests/TestMapFiles.cs` (new, the map files of a repository in a
   test)
 - `CLAUDE.md`, `AGENTS.md`, `docs/database-update-mechanism.md`,
