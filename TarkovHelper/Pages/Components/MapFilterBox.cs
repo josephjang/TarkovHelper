@@ -112,12 +112,13 @@ public sealed class MapFilterBox : ComboBox
     }
 
     /// <summary>
-    /// Shows an option for each of these maps, after "Any location". An option that stays keeps its
-    /// place in the selection and the focus. A map that is gone leaves the selection.
+    /// Shows an option for each of these maps, by name, after "Any location". An option that stays
+    /// keeps its place in the selection and the focus. A map that is gone leaves the selection.
     /// </summary>
-    /// <param name="maps">The maps, in the same order at every call.</param>
     public void SetMaps(IReadOnlyList<(string Key, string Name)> maps)
     {
+        maps = maps.OrderBy(m => m.Key).ToList();
+
         foreach (var gone in _options.Where(o => !o.IsAnyLocation && maps.All(m => m.Key != o.Key)).ToList())
         {
             if (_list.ItemContainerGenerator.ContainerFromItem(gone) is ListBoxItem { IsKeyboardFocused: true })

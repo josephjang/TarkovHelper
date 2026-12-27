@@ -264,6 +264,18 @@ public sealed class MapFilterBoxTests
         });
 
     [Fact]
+    public void The_same_maps_in_another_order_change_nothing()
+        => Run(filter =>
+        {
+            filter.Box.Select(new[] { "customs", "woods" });
+
+            filter.SetMaps("woods", "shoreline", "customs");
+
+            Assert.Equal(new[] { Any, "customs", "shoreline", "woods" }, filter.Box.OptionKeys);
+            Assert.Equal(new[] { "customs", "woods" }, filter.Box.SelectedKeys);
+        });
+
+    [Fact]
     public void More_options_than_the_screen_holds_scroll_above_clear_and_stay_in_place_on_a_refresh()
         => Run(filter =>
         {
