@@ -267,16 +267,17 @@ off. A header row would stand before it.
 ## Verification
 
 The checks ran on 2026-12-27 with db_version 1.3.1. The deep review of this change
-then changed the code, mostly in `MapPage`. The build and the tests outside the
-E2E category ran again after that. The other results below are from before it,
-unless they say otherwise.
+then changed the code, mostly in `MapPage`. The build, the tests outside the E2E
+category and the E2E tests ran again after that. The other results below are from
+before it, unless they say otherwise.
 
 **Checked**
 
 - **Build and tests.** `dotnet build TarkovHelper.sln` gives no warning. All 2255
   tests outside the E2E category pass, and 157 of them are new.
-- **E2E.** One run of the whole category passes: 56 passed, none failed, 7 of them
-  new. The run skips the two tests of `LegacySmokeE2ETests`, which need a released
+- **E2E.** The whole category passes: 57 passed, none failed, 8 of them new. One
+  new test clicks an objective on Streets of Tarkov and on Ground Zero, and the
+  map moves. The run skips the two tests of `LegacySmokeE2ETests`, which need a released
   build. R3 below has their result.
 - **The tests themselves.** The code was broken on purpose in 108 ways, one at a
   time. A test failed each time. The new tests of the published
