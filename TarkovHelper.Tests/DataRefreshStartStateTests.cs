@@ -288,12 +288,13 @@ public sealed class DataRefreshStartStateTests : IDisposable
         from.CopyTo(to);
     }
 
-    /// <summary>The least of a repository that the steps accept: a channel and the asset folders.</summary>
+    /// <summary>The least of a repository that the steps accept: a channel, the icon folders and the map files.</summary>
     private string NewRepository()
     {
         var root = _temp.NewFolder("repo");
         File.WriteAllText(Path.Combine(root, "TarkovHelper.sln"), "");
         Directory.CreateDirectory(Path.Combine(root, "TarkovHelper", "Assets", "icons", "hideout"));
+        TestMapFiles.WritePublished(root);
 
         var channel = Path.Combine(root, "data", "v1");
         Directory.CreateDirectory(channel);
