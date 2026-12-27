@@ -1920,7 +1920,7 @@ namespace TarkovHelper.Pages
             return new QuestLinkViewModel
             {
                 Task = quest,
-                DisplayName = GetLocalizedNames(quest).DisplayName,
+                DisplayName = _loc.GetQuestName(quest),
                 StatusText = GetStatusText(status, gate, quest, pass),
                 StatusBackground = QuestStatusBrushes.For(status),
             };
