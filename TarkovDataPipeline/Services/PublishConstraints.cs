@@ -143,15 +143,7 @@ namespace TarkovDBEditor.Services
                     new SqliteConnection($"Data Source={databasePath};Mode=ReadOnly");
                 await connection.OpenAsync();
 
-                var storesNormalizedNames =
-                    await ColumnExistsAsync(connection, "Quests", "NormalizedName");
-
-                return new Candidate
-                {
-                    Quests = await ReadQuestsAsync(connection, storesNormalizedNames),
-                    Requirements = await ReadRequirementsAsync(connection),
-                    StoresNormalizedNames = storesNormalizedNames,
-                };
+                return await ReadAsync(connection);
             }
             finally
             {
@@ -159,6 +151,25 @@ namespace TarkovDBEditor.Services
                 // and copy it.
                 SqliteConnection.ClearAllPools();
             }
+        }
+
+        /// <summary>
+        /// The same read over a connection that the caller holds open, for a caller that must
+        /// check the rows of the transaction it is in.
+        /// </summary>
+        public static async Task<Candidate> ReadAsync(SqliteConnection connection)
+        {
+            ArgumentNullException.ThrowIfNull(connection);
+
+            var storesNormalizedNames =
+                await ColumnExistsAsync(connection, "Quests", "NormalizedName");
+
+            return new Candidate
+            {
+                Quests = await ReadQuestsAsync(connection, storesNormalizedNames),
+                Requirements = await ReadRequirementsAsync(connection),
+                StoresNormalizedNames = storesNormalizedNames,
+            };
         }
 
         private static async Task<IReadOnlyList<QuestRow>> ReadQuestsAsync(

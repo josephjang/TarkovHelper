@@ -495,14 +495,23 @@ public class DataPublishService : IDisposable
     /// app reads, not the columns that hold them (see <see cref="PublishConstraints"/>).
     /// </para>
     /// </summary>
-    private static async Task<string?> DescribeUnpublishableDataAsync(string databasePath)
+    /// <param name="databasePath">The candidate, and the name of it in the refusal.</param>
+    /// <param name="heldConnection">
+    /// The connection of <see cref="HoldForReadingAsync"/> on the same file, or null to open
+    /// one. While a held file has a writer that waits to commit, SQLite lets no new reader
+    /// in, so a second connection would wait for that writer and the writer for this publish.
+    /// </param>
+    private static async Task<string?> DescribeUnpublishableDataAsync(
+        string databasePath, SqliteConnection? heldConnection = null)
     {
         if (!File.Exists(databasePath)) return null;
 
         PublishConstraints.Candidate candidate;
         try
         {
-            candidate = await PublishConstraints.ReadAsync(databasePath);
+            candidate = heldConnection == null
+                ? await PublishConstraints.ReadAsync(databasePath)
+                : await PublishConstraints.ReadAsync(heldConnection);
         }
         catch (SqliteException ex)
         {
@@ -563,6 +572,38 @@ public class DataPublishService : IDisposable
         finally
         {
             SqliteConnection.ClearAllPools();
+        }
+    }
+
+    /// <summary>
+    /// Opens a database and holds a read transaction on it. Until the returned connection is
+    /// disposed, other connections can read the file and none can commit to it, so its bytes
+    /// stay the bytes of one transaction. A connection that is only open, such as an idle
+    /// editor, does not stop this.
+    /// <para>
+    /// Throws <see cref="SqliteException"/> when another connection keeps its lock. The
+    /// connection is not pooled, so disposing it closes the file and ends the transaction.
+    /// </para>
+    /// </summary>
+    private static async Task<SqliteConnection> HoldForReadingAsync(string databasePath)
+    {
+        var connection = new SqliteConnection($"Data Source={databasePath};Mode=ReadOnly;Pooling=False");
+        try
+        {
+            await connection.OpenAsync();
+            connection.BeginTransaction(deferred: true);
+
+            // A deferred transaction takes its lock at the first read, not at its start.
+            await using var command = connection.CreateCommand();
+            command.CommandText = "SELECT COUNT(*) FROM sqlite_master";
+            await command.ExecuteScalarAsync();
+
+            return connection;
+        }
+        catch
+        {
+            await connection.DisposeAsync();
+            throw;
         }
     }
 
@@ -1271,15 +1312,16 @@ public class DataPublishService : IDisposable
     }
 
     /// <summary>
-    /// Puts the stamped database on the channel endpoint (streamed, to handle files open
-    /// by other processes). Whichever branch runs, this leaves the endpoint database
+    /// Puts the stamped database on the channel endpoint. The copy is byte for byte, and
+    /// other programs can have the source open but cannot commit to it from the check of the
+    /// data to the end of the copy. Whichever branch runs, this leaves the endpoint database
     /// stamped with the live data format before the manifest hashes it: the app refuses
     /// a payload that carries no stamp, on the stated grounds that every publish writes
     /// one.
     /// <para>
     /// Returns false when the publish must stop, having recorded why. Every refusal here
-    /// happens before the first byte is written, so a tree that fails this step is exactly
-    /// the tree that entered it.
+    /// happens before the first byte of the endpoint is replaced. Only the data format stamp
+    /// can be written before a refusal.
     /// </para>
     /// </summary>
     private async Task<bool> PublishDatabaseAsync(
@@ -1305,28 +1347,39 @@ public class DataPublishService : IDisposable
             // from. Copied even when the bytes are unchanged, so one publish always
             // leaves the endpoint and its documents consistent.
             //
-            // Checked here as well as in the comparison, against the file this step is
-            // actually about to copy: the comparison can be minutes old, and the editor can
-            // write to the same database in between. Nothing has been copied yet, so the
-            // tree is exactly as it was.
-            progress?.Invoke("Checking publish constraints...");
-            var unpublishable = await DescribeUnpublishableDataAsync(sourceDbPath);
-            if (unpublishable != null) return Fail(result, unpublishable);
-
-            // Stamp here, not during the comparison: this is the last moment before the
-            // endpoint bytes are read, and a comparison stays a read-only survey of the
-            // repository.
+            // Stamp here, not during the comparison: a comparison stays a read-only survey.
+            // The stamp is a write, so it comes before the hold below, which no writer passes.
             progress?.Invoke("Stamping data format...");
             var stampFailure = await StampDataFormatAsync(sourceDbPath, comparison.LiveDataFormatVersion);
-            // Nothing has been copied yet, so the tree is exactly as it was.
             if (stampFailure != null) return Fail(result, stampFailure);
+
+            // From here to the end of the copy no other program can commit to the source. The
+            // copy reads raw bytes, so a commit in the middle of it would publish pages of two
+            // transactions, with a digest that matches them.
+            SqliteConnection held;
+            try
+            {
+                held = await HoldForReadingAsync(sourceDbPath);
+            }
+            catch (SqliteException ex)
+            {
+                return Fail(result, DescribeSqliteFailure(sourceDbPath, ex));
+            }
+
+            await using var heldUntilCopied = held;
+
+            // Checked here as well as in the comparison, because the comparison can be minutes
+            // old and the editor can write to the same database in between. The hold makes the
+            // file that is checked the file that is copied.
+            progress?.Invoke("Checking publish constraints...");
+            var unpublishable = await DescribeUnpublishableDataAsync(sourceDbPath, held);
+            if (unpublishable != null) return Fail(result, unpublishable);
 
             progress?.Invoke("Copying database...");
             Directory.CreateDirectory(comparison.ChannelDirPath!);
             await CopyFileWithShareAsync(sourceDbPath, channelDbPath);
             result.CopiedFiles.Add($"{DataChannelDirName}/v{comparison.LiveDataFormatVersion}/{DatabaseFileName}");
             result.FilesCopied++;
-
         }
         else if (!sourceExists)
         {
@@ -1448,7 +1501,8 @@ public class DataPublishService : IDisposable
     }
 
     /// <summary>
-    /// Copy a file using FileShare.ReadWrite to handle files that are open by other processes (like SQLite DB)
+    /// Copy a file using FileShare.ReadWrite to handle files that are open by other processes (like SQLite DB).
+    /// This takes no SQLite lock: the caller keeps writers out with <see cref="HoldForReadingAsync"/>.
     /// </summary>
     private async Task CopyFileWithShareAsync(string sourcePath, string targetPath)
     {
