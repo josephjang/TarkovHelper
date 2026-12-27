@@ -1,4 +1,5 @@
 using System.Globalization;
+using Microsoft.Data.Sqlite;
 using TarkovDBEditor.Services;
 
 namespace DataRefresh;
@@ -229,6 +230,7 @@ public sealed class RefreshSteps
     private async Task RefreshAsync()
     {
         RequireDatabase();
+        await RequireQuestsAsync();
         var log = LogOf(Refresh);
         using var service = new RefreshDataService(_workDirectory);
         var result = await service.RefreshDataAsync(DatabasePath, log);
@@ -406,6 +408,30 @@ public sealed class RefreshSteps
 
         throw new StepFailedException(
             $"The work directory has no database: {DatabasePath}. Run the step '{Prepare}' first.");
+    }
+
+    /// <summary>
+    /// A refresh of a database without quests has the same result as one without a database: each
+    /// quest gets a new key. The services accept it, because the tests build a database from
+    /// nothing.
+    /// </summary>
+    private async Task RequireQuestsAsync()
+    {
+        // Not ReadOnly: a killed run leaves a journal, and SQLite must write to roll it back.
+        await using var connection = new SqliteConnection($"Data Source={DatabasePath};Mode=ReadWrite;Pooling=False");
+        await connection.OpenAsync();
+        await using var command = connection.CreateCommand();
+        command.CommandText = "SELECT COUNT(*) FROM sqlite_master WHERE type = 'table' AND name = 'Quests'";
+        if (Convert.ToInt64(await command.ExecuteScalarAsync()) > 0)
+        {
+            command.CommandText = "SELECT COUNT(*) FROM Quests";
+            if (Convert.ToInt64(await command.ExecuteScalarAsync()) > 0) return;
+        }
+
+        throw new StepFailedException(
+            $"The database has no quests: {DatabasePath}. A refresh would give each quest a new key, and the "
+            + "recorded progress of each renamed quest would be lost. Start from the published database: run the "
+            + $"step '{Prepare}' in a new work directory.");
     }
 
     /// <summary>Prints each message as one line with the time and the step.</summary>
