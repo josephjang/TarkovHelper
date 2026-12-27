@@ -366,24 +366,17 @@ public sealed class QuestDbService
     /// <summary>
     /// Location 문자열을 맵 리스트로 파싱
     /// </summary>
-    private static List<string>? ParseMaps(string? location)
+    internal static List<string>? ParseMaps(string? location)
     {
         if (string.IsNullOrWhiteSpace(location))
             return null;
 
-        // "any" 또는 복수 맵 처리
-        if (location.Equals("any", StringComparison.OrdinalIgnoreCase))
-            return null;
-
-        // 쉼표로 구분된 경우 처리
-        if (location.Contains(','))
-        {
-            return location.Split(',', StringSplitOptions.RemoveEmptyEntries)
-                .Select(m => m.Trim().ToLowerInvariant())
-                .ToList();
-        }
-
-        return new List<string> { location.ToLowerInvariant() };
+        // "any" is not a map. The map filter uses the word for the quests without a map.
+        var maps = location.Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(m => m.ToLowerInvariant())
+            .Where(m => m != "any")
+            .ToList();
+        return maps.Count > 0 ? maps : null;
     }
 
     /// <summary>

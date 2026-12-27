@@ -297,8 +297,9 @@ Persistence, wording and tests:
   A map name cannot hold a comma, because the published location uses the comma
   to separate maps. The value of a released build is therefore already a valid
   value with one name. The option "Any location" is stored as `any`, the word
-  that the database uses for these quests. No map can have that name. The cost
-  is in Risks: an older build does not understand a value with several names.
+  that the database uses for these quests. The quest loader drops the word from
+  a location, so no map can have that name. The cost is in Risks: an older build
+  does not understand a value with several names.
 
 - **D9: The maps stay in the order of their names.** An order by count was
   rejected. The counts change with every filter and with progress, so the

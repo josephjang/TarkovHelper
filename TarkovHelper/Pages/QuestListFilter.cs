@@ -36,7 +36,8 @@ namespace TarkovHelper.Pages
     {
         /// <summary>
         /// The option that stands for the quests without a map. It is the word that the database
-        /// has as their location, so no map can have this name.
+        /// has as their location. The quest loader drops the word from a location, so no map can
+        /// have this name.
         /// </summary>
         public const string AnyLocation = "any";
 
