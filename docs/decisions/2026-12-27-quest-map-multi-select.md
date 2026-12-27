@@ -168,12 +168,14 @@ The closed control and the rest of the tab:
   notice for a quest that the filters hide. The "reset filters" action
   deselects every option.
 - R11: The control works with the keyboard. Tab moves the focus to it. Enter,
-  Space or Alt+Down opens the list of options. The arrow keys move between the
-  options, and Space selects or deselects one. Tab moves the focus from the
-  options to "Clear", and Enter or Space runs it. The focus then goes to the
-  first option, because "Clear" is disabled. Escape closes the list and returns
-  the focus to the control. UI Automation gets the name, the count and the
-  selected state of each option, and whether the list is open.
+  Space or Alt+Down opens the list of options. The list opens with the focus on
+  the first selected option, or on the first option when none is selected. The
+  arrow keys move between the options, and Space selects or deselects one. Tab
+  moves the focus from the options to "Clear", and Enter or Space runs it. The
+  focus then goes to the first option, because "Clear" is disabled. Escape
+  closes the list and returns the focus to the control. UI Automation gets the
+  name, the count and the selected state of each option, and whether the list is
+  open.
 - R12: The control has one fixed width at every selection: 160 units, where
   today's combo box has 120. At the default font size this is enough for "All
   Maps" and "Any location" in the three languages. A longer text, such as a long
@@ -337,8 +339,9 @@ Persistence, wording and tests:
   expanded state. A list box with multiple selection holds the options. It gives
   most of their keyboard and screen reader support. Three parts are new: the
   "Clear" command, the Enter and Space keys that open the list, and some moves
-  of the focus. The focus goes to the first option when the list opens, when the
-  focused option goes and after "Clear". R11 and R15 cover the new parts.
+  of the focus. The focus goes to the first selected option when the list opens,
+  or to the first option when none is selected. It goes to the first option when
+  the focused option goes and after "Clear". R11 and R15 cover the new parts.
 - The wider control moves the point where the filter bar wraps. In a layout run
   the bar kept its height at the minimum and at the default window width. At a
   bar width of 852 it got one more line in English and Korean. Accepted: the bar
