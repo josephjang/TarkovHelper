@@ -62,20 +62,29 @@ public sealed class QuestDetailPaneLinkTests
 
     /// <summary>
     /// An ItemsControl is a stop of the Tab key by default. The player would press Tab and see
-    /// nothing move before each block that lists quests.
+    /// nothing move before each block that has a list, the ones without links included.
     /// </summary>
-    [Theory]
-    [MemberData(nameof(QuestLists))]
-    public void Tab_stops_at_the_links_and_not_at_the_lists_around_them(string list, string block)
+    [Fact]
+    public void Tab_stops_at_the_links_and_not_at_the_lists_around_them()
     {
-        var focusableLists = StaThread.Run(() =>
+        var (lists, stops) = StaThread.Run(() =>
         {
-            var pane = PaneWithOneQuest(list, block);
-            return Descendants<ItemsControl>(pane.Find<FrameworkElement>(block))
-                .Count(items => items.Focusable);
+            // The list of a prerequisite group exists only with a row in the block.
+            var pane = PaneWithOneQuest("PrerequisitesList", "PrerequisitesSectionWrapper");
+            var all = Descendants<ItemsControl>(pane.Root).ToList();
+            string[] Names(IEnumerable<ItemsControl> items) => items.Select(i => i.Name).Order().ToArray();
+            return (Names(all), Names(all.Where(items => items.Focusable)));
         });
 
-        Assert.Equal(0, focusableLists);
+        // The one without a name is the list of the group.
+        Assert.Equal(
+            new[]
+            {
+                "", "AlternativeQuestsList", "FailsWarningList", "NextQuestsList", "PrerequisitesList",
+                "RequiredItemsList", "RequirementsList",
+            },
+            lists);
+        Assert.Empty(stops);
     }
 
     [Theory]
