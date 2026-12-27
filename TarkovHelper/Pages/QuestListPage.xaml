@@ -667,7 +667,7 @@
                                  only while a completion would fail a quest: a warning that is
                                  often false is one that players stop reading. -->
                             <Border x:Name="PnlFailsWarning" Visibility="Collapsed"
-                                    Background="#26FF5722"
+                                    Background="{StaticResource AlternativeQuestBackgroundBrush}"
                                     BorderBrush="{StaticResource AlternativeQuestBrush}" BorderThickness="1"
                                     CornerRadius="4" Padding="10,8" Margin="0,0,0,12">
                                 <StackPanel>
