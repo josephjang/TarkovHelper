@@ -416,8 +416,7 @@ public sealed class MapFilterBoxTests
 
         public Filter()
         {
-            var element = Page().Descendants()
-                .Single(e => e.Attributes().Any(a => a.Name.LocalName == "Name" && a.Value == "MapFilter"));
+            var element = ProfileDrawerFitTests.Named(Page(), "MapFilter");
             ProfileDrawerFitTests.StripEventHandlers(element);
             var root = Parse(MapFilterStyles().Append(element).ToArray());
             Dress(root, AppLanguage.EN, SettingsService.DefaultBaseFontSize);
