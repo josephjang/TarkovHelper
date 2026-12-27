@@ -5,9 +5,10 @@ using TarkovHelper.Models;
 namespace TarkovHelper.Pages
 {
     /// <summary>
-    /// The scrolling part of the quest detail pane: the order of its blocks, and when it goes back
-    /// to the top (2026-12-27-quest-detail-pane.md, R1 to R4). A quest that the player cannot
-    /// start shows first what holds it. Any other quest shows its objectives first.
+    /// The scrolling part of the quest detail pane: the order of its blocks, when it goes back to
+    /// the top, and the keyboard focus after a link (2026-12-27-quest-detail-pane.md, R1 to R4 and
+    /// R12). A quest that the player cannot start shows first what holds it. Any other quest shows
+    /// its objectives first.
     /// </summary>
     internal sealed class QuestDetailBlocks
     {
@@ -75,6 +76,20 @@ namespace TarkovHelper.Pages
         /// quest that the pane showed before.
         /// </summary>
         internal void Clear() => _shownQuest = null;
+
+        /// <summary>
+        /// Opens a quest through a link of the pane. The pane builds its rows again for the quest,
+        /// so the link leaves the window, and WPF then gives the keyboard focus to the window
+        /// itself: the next Tab would start before the pane. This part of the pane takes the focus
+        /// instead. The arrow keys scroll it, and Tab goes to its first stop. A link that opens
+        /// without the focus leaves the focus where it is.
+        /// </summary>
+        internal void OpenFromLink(IInputElement link, Action open)
+        {
+            var hadFocus = link.IsKeyboardFocused;
+            open();
+            if (hadFocus) _scroller.Focus();
+        }
 
         /// <returns>False when the blocks are in this order already.</returns>
         private bool Reorder(IReadOnlyList<string> order)

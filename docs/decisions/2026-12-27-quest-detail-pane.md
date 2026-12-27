@@ -237,7 +237,8 @@ The quests that follow:
   click on a prerequisite does today. The filters stay, a hidden quest shows
   with the notice of `feature-preserve-quest-filters-on-navigation.md`, and a
   collapsed loyalty section opens as R12 of
-  `2026-12-26-quest-loyalty-sections.requirements.md` describes.
+  `2026-12-26-quest-loyalty-sections.requirements.md` describes. After a link
+  opens a quest, the keyboard focus stays in the pane.
 
 <img src="images/2026-12-27-quest-detail-pane-orders.png" width="780"
      alt="Mockup of the two block orders of the detail pane">
