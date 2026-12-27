@@ -101,7 +101,8 @@ that the work directory does not have yet.
   maintainer can run it again. It also records which published database the work
   directory starts from.
 - R4: A command line with an unknown step, a missing argument or a wrong value of an
-  option runs no step. A run stops at the first step that fails. The program then
+  option runs no step. The same holds for a work directory or a repository with a
+  semicolon in its path. A run stops at the first step that fails. The program then
   ends with a failure code and shows the full message of the failure. `refresh`,
   `hideout`, `compare` and `publish` fail when the work directory has no database,
   and the message names `prepare`.

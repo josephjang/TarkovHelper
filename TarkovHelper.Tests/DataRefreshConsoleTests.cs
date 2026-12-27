@@ -43,6 +43,7 @@ public sealed class DataRefreshConsoleTests : IDisposable
     [InlineData("--repo needs a path", "{work}", "prepare", "--repo")]
     [InlineData("Unknown option: --verison", "{work}", "prepare", "--verison", "1.0.11")]
     [InlineData("is not the root of the repository", "{work}", "prepare", "--repo", "{repo}/data")]
+    [InlineData("because the path has a semicolon", "{work}/refresh;1.3", "prepare", "compare")]
     // No step of these command lines uses the option.
     [InlineData("\"1.3/2\" is not a version token", "{work}", "prepare", "compare", "--version", "1.3/2")]
     [InlineData("is not the root of the repository", "{work}", "hideout", "--repo", "{repo}/data")]
@@ -68,6 +69,25 @@ public sealed class DataRefreshConsoleTests : IDisposable
         Assert.Equal(2, run.Code);
         Assert.Contains("No repository found", run.Error);
         Assert.False(Directory.Exists(_work), "a step ran");
+    }
+
+    [Fact]
+    public async Task A_repository_with_a_semicolon_in_its_path_is_refused()
+    {
+        var repo = Path.Combine(_temp.Root, "repo;1.3");
+        Directory.CreateDirectory(Path.Combine(repo, "data"));
+        File.WriteAllText(Path.Combine(repo, "TarkovHelper.sln"), "");
+
+        foreach (var run in new[]
+        {
+            await RunInAsync(_repo, _work, "prepare", "--repo", repo),
+            await RunInAsync(repo, _work, "prepare"),
+        })
+        {
+            Assert.Equal(2, run.Code);
+            Assert.Contains($"cannot open a database below {repo}, because the path has a semicolon", run.Error);
+            Assert.False(Directory.Exists(_work), "a step ran");
+        }
     }
 
     [Fact]
