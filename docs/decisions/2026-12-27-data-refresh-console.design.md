@@ -187,8 +187,8 @@ dotnet run --project tools/DataRefresh -- <work-dir> <step> [<step> ...]
 | `publish` | `CompareAsync`, then `PublishAsync` | the Publish button |
 
 **The work directory** has the layout that the services write today below their
-base path: `tarkov_data.db`, `wiki_data/` with the caches and the item icons,
-`logs/`, and `icons/hideout/`. Each step gives the work directory to the
+base path. It holds `tarkov_data.db`, `wiki_data/` with the caches and the item
+icons, `logs/`, and `icons/hideout/`. Each step gives the work directory to the
 services as the base path. No step uses the base directory of the process for
 data.
 
@@ -356,9 +356,9 @@ alone (TD7).
 
 ### Messages
 
-Each of the 12 messages of the pipeline that name a menu command names the
-step: `fetch` for the caches of the two sources, and `prepare` for a database
-without game ids (R12). The two messages of `DataPublishService` name `prepare` and
+Each of the 12 messages of the pipeline that name a menu command names the step
+(R12). The step is `fetch` for the caches of the two sources, and `prepare` for a
+database without game ids. The two messages of `DataPublishService` name `prepare` and
 `refresh` in place of TarkovDBEditor. `AssertPreviousDatabaseIsBackfilled` keeps its
 check. A database without game ids is not the published database, so the remedy
 is to start from the published one.
@@ -464,7 +464,7 @@ pipeline tests runs it.
   of a window framework in the pipeline. Two other ways were rejected. To
   build the library with WPF keeps a window framework in every program that
   calls the pipeline. An imaging package adds a dependency for a function that
-  a run by the runbook cannot reach: the icon files exist after `prepare`, and
+  a run by the runbook cannot reach. The icon files exist after `prepare`, and
   the function skips a file that exists. A run without the two files names
   them in its report, and the maintainer adds them by hand.
 - **TD4: The move is a commit of its own that changes no line of a moved
@@ -516,7 +516,7 @@ pipeline tests runs it.
   passes, and each quest gets a new key from its current title. Recorded
   progress of a renamed quest would be lost in every install. The comparison
   reports no change, so a wrong path would end with success. A stricter guard
-  in the services was rejected: the tests of the pipeline build a database from
+  in the services was rejected. The tests of the pipeline build a database from
   nothing, and the publish service can repair an endpoint without a source.
 - **TD14: The console program refuses a token that the publish would not
   write.** `PublishAsync` writes the database first and the manifest last. When
@@ -524,7 +524,7 @@ pipeline tests runs it.
   the published token. The new data would then have the old token. An install
   compares only the token, so no install with that token would download the
   data. Two other ways were rejected. A service that uses the new token for each
-  damaged manifest also gives a new token to a repair of unchanged data, and
+  damaged manifest also gives a new token to a repair of unchanged data.
   `DataPublishChannelTests` states that a repair is not a new release. A new
   write order makes the case less frequent and does not remove it.
 - **TD15: The implementation differs from the first design in these points.**
@@ -644,9 +644,10 @@ change as its pull request was opened, before the corrections from the review.
   and the version file, and no icon. The `tools/DataDiff` report shows three added
   quests, one added hideout station and no removed quest.
 - **R9, R10, R11.** The editor ran on a prepared work directory, and its title shows
-  the path. The menus match R9. Every window that stays opens: the dialogs of New
-  Table and Add Column, three windows of the `Debug` menu, four of the `Tools` menu,
-  and the file dialogs of Open Database and Merge Map Markers. The Quest
+  the path. The menus match R9. Every window that stays opens. The check covered the
+  dialogs of New Table and Add Column, and the file dialogs of Open Database and
+  Merge Map Markers. It also covered three windows of the `Debug` menu and four of
+  the `Tools` menu. The Quest
   Requirements Validator shows the item icons of a quest. A path without a file
   gives the message and code 1, and creates no file.
 - **R13.** A test reads the references of both assemblies.

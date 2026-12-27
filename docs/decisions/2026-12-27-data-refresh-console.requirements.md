@@ -17,9 +17,10 @@ stay. The app and the published data do not change.
 
 The reader of this section is the maintainer who runs a data refresh.
 
-A refresh has five steps: collect the game data and the wiki pages, build the
-quests and items, build the hideout data, compare the result with the
-repository, and publish. Each step is a service call. Until now a menu command
+A refresh has five steps. The first collects the game data and the wiki pages.
+The second builds the quests and items, and the third builds the hideout data.
+The fourth compares the result with the repository, and the fifth publishes it.
+Each step is a service call. Until now a menu command
 of TarkovDBEditor made each call, and `docs/database-update-mechanism.md` lists
 the menu commands as the runbook.
 
@@ -81,8 +82,8 @@ next to the executable. The publish window reads the same folder.
 The picture shows a refresh by command. Each arrow has the name of the step
 that moves the data. A dotted arrow is a read without a write. The red arrow is
 the only write to the repository. The arrow with the label `MISSING ICONS` is
-a download in `refresh` and in `hideout`: each step gets the icons that the
-work directory does not have yet.
+a download in `refresh` and in `hideout`. Each of the two steps gets the icons
+that the work directory does not have yet.
 
 ![A data refresh by command](images/2026-12-27-data-refresh-console.refresh-flow.svg)
 
@@ -104,10 +105,11 @@ work directory does not have yet.
   code and shows the full message of the failure. `refresh`, `hideout`,
   `compare` and `publish` fail when the work directory has no database, and the
   message names `prepare`.
-- R5: `compare` writes nothing. It prints what the publish window showed: the
-  change of the database, the published version token, each reason to repair
-  the manifest or the index, and the counts of each file group. It also prints
-  the name of each file that a publish would add or update.
+- R5: `compare` writes nothing. It prints what the publish window showed. That
+  is the change of the database, the published version token, each reason for a
+  repair, and the counts of each file group. A repair is one of the manifest or
+  of the index. `compare` also prints the name of each file that a publish would
+  add or update.
 - R6: `publish` writes the files that the publish window wrote for the same
   work directory and repository. R7 and R8 are the two exceptions. It writes
   nothing when `compare` finds no change. When the database changed, `publish`
@@ -178,7 +180,7 @@ with it.
   `2026-12-26-quest-data-refresh-1-3.md`. D9 rejected a permanent command
   because it would copy the steps of the menu handlers. This change removes
   those handlers, so each step has one caller again. To keep the menus and
-  leave the program outside was rejected: the 1.3 refresh showed that the
+  leave the program outside was rejected. The 1.3 refresh showed that the
   menus are the path that a maintainer does not use.
 - **PD2: A menu command or a window goes only when the console program
   replaces it.** The windows for tables and rows and the Quest Requirements
@@ -204,7 +206,7 @@ with it.
     because the tests of the pipeline run it.
   - `Merge Map Markers` stays in the editor, because it writes map data.
 
-  A step for each of the four was rejected: two have no use, one is a second
+  A step for each of the four was rejected. Two have no use, one is a second
   way to write the quests, and one belongs to the map windows.
 - **PD5: This change repairs the two side effects of the publish.** To leave
   them for a later change was rejected. The first refresh by command would
@@ -223,11 +225,11 @@ with it.
   those pictures over the icons of the repository. A list of copy commands in
   the runbook was rejected, because a missed copy fails without a message.
 - **PD8: The editor takes the database as an argument.** The menu commands
-  wrote the database in the build output of the editor, so the windows of the
-  editor opened the right file without a step. The candidate is now in the
-  work directory. A hint in the runbook to use `File > Open Database` was
-  rejected as the only link: the editor would start on another database, and
-  an edit there reaches no publish.
+  wrote the database in the build output of the editor. The windows of the
+  editor therefore opened the right file without a step. The candidate is now
+  in the work directory. A hint in the runbook to use `File > Open Database`
+  was rejected as the only link. The editor would start on another database,
+  and an edit there reaches no publish.
 - **PD9: `publish` refuses a work directory whose start database is no longer
   the published database.** Another work directory or a merged pull request can
   change the published database after `prepare`. A publish replaces the whole
