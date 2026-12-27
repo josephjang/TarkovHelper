@@ -436,7 +436,9 @@ namespace TarkovDBEditor.Services
                     : $"{part.Name}: cached {part.Count}");
                 return value;
             }
-            catch (OperationCanceledException)
+            // A timeout of the HttpClient is the same exception type without a cancelled token. It
+            // is a failure of this part only, so the general catch below records it.
+            catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
             {
                 throw;
             }
