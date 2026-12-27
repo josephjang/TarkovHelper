@@ -211,8 +211,8 @@ public sealed class QuestOverviewFiltersE2ETests : E2ETestBase
     /// <summary>
     /// R15 of 2026-12-27-quest-map-multi-select.md. The first half is also the only case with the
     /// real mouse on the open list. A press on an option takes the mouse capture from the control,
-    /// and the control has to take it back: the list stays open for the second option, and a click
-    /// outside it still closes it.
+    /// and the control has to take it back. The list then stays open for the second option, and a
+    /// click outside it still closes it.
     /// </summary>
     [E2EFact]
     public void Two_selected_map_options_and_their_list_survive_a_relaunch()
