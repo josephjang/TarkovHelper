@@ -103,6 +103,26 @@ internal sealed class RenderPass
     internal bool IsDone(TarkovTask task) => StatusOf(task).Status == QuestStatus.Done;
 
     /// <summary>
+    /// The mutually exclusive quests of <paramref name="task"/> within this pass, each in exactly
+    /// one of the two lists. ToFail holds the ones that a completion of the quest marks Failed:
+    /// the detail pane warns about them. Others holds the rest, which is a record: they are Done
+    /// or Failed already, or the shown quest is.
+    /// <para>
+    /// ToFail is the plan that the confirmation dialog shows. The plan of a quest that is already
+    /// Done still names the alternatives it could fail, although completing it again changes
+    /// nothing, so that one status is asked here.
+    /// </para>
+    /// </summary>
+    internal (IReadOnlyList<TarkovTask> ToFail, IReadOnlyList<TarkovTask> Others) OtherChoicesOf(
+        TarkovTask task)
+    {
+        var toFail = IsDone(task)
+            ? Array.Empty<TarkovTask>()
+            : Service.GetCompletionCascade(task, Progress).AlternativesToFail;
+        return (toFail, Service.GetAlternativeQuests(task).Except(toFail).ToList());
+    }
+
+    /// <summary>
     /// The Kappa count within this pass - the flagged quests, Collector included, against this
     /// pass's snapshots (see <see cref="QuestGraphService.GetKappaProgress"/>) - or null when the
     /// graph is not built yet. Null is "no reading", never a zero: a painted "0/0" reads as

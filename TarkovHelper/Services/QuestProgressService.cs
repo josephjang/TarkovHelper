@@ -1060,11 +1060,15 @@ namespace TarkovHelper.Services
         /// Used by QuestListPage to decide whether to show QuestCompleteConfirmDialog.
         /// </summary>
         public QuestCompletionCascade GetCompletionCascade(TarkovTask task)
-        {
-            var plan = ComputeCompletionCascade(task, completePrerequisites: true, LookupsFor(Snapshot));
+            => GetCompletionCascade(task, Snapshot);
 
-            return new QuestCompletionCascade(plan);
-        }
+        /// <summary>
+        /// The same preview against a progress snapshot that the caller captured. The detail pane
+        /// warns from it about the quests that a completion fails, beside badges that come from
+        /// the same snapshot.
+        /// </summary>
+        internal QuestCompletionCascade GetCompletionCascade(TarkovTask task, ProgressSnapshot snapshot)
+            => new(ComputeCompletionCascade(task, completePrerequisites: true, LookupsFor(snapshot)));
 
         /// <summary>Raw recorded progress for a key (quest Id or NormalizedName); null when unrecorded.</summary>
         private static QuestStatus? RecordedStatus(ProgressSnapshot snapshot, string key)

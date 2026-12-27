@@ -1576,13 +1576,16 @@ namespace TarkovHelper.Pages
             PrerequisitesSectionWrapper.Visibility =
                 prerequisiteGroups.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
-            // Alternative Quests Section (Mutually Exclusive)
-            var alternativeLinks = _progressService.GetAlternativeQuests(task)
-                .Select(alternative => CreateQuestLinkWithTrader(alternative, pass))
-                .ToList();
-            AlternativeQuestsList.ItemsSource = alternativeLinks;
+            // The other choices: the ones that a completion fails go into the warning below the
+            // action buttons, the rest into the last block.
+            var (toFail, others) = pass.OtherChoicesOf(task);
+            FailsWarningList.ItemsSource =
+                toFail.Select(quest => CreateQuestLinkWithTrader(quest, pass)).ToList();
+            PnlFailsWarning.Visibility = toFail.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            AlternativeQuestsList.ItemsSource =
+                others.Select(quest => CreateQuestLinkWithTrader(quest, pass)).ToList();
             AlternativeQuestsSectionWrapper.Visibility =
-                alternativeLinks.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+                others.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             // Objectives Section
             UpdateObjectivesSection(task);
