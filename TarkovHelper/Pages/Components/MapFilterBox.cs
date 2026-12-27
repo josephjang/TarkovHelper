@@ -171,6 +171,8 @@ public sealed class MapFilterBox : ComboBox
 
         _list.ItemsSource = _options;
         _list.SelectionChanged += (_, _) => ShowSelection();
+        // A list item selects on either button, and an entry of a combo box only on the left one.
+        _list.PreviewMouseRightButtonDown += (_, e) => e.Handled = true;
         _clear.Click += (_, _) => _list.UnselectAll();
         ((Popup)GetTemplateChild("DropDown")).Opened += (_, _) => FocusFirstOption();
     }
