@@ -137,10 +137,10 @@ internal static class QuestRequirementBadge
     /// The short name of an edition as the data spells it, or null for one that the app does not
     /// know. The badge and the Requirements line of the detail pane both show it.
     /// </summary>
-    internal static string? EditionName(string? edition) => edition?.ToLowerInvariant() switch
+    internal static string? EditionName(string? edition) => GameEditions.Parse(edition) switch
     {
-        "eod" or "edge_of_darkness" => "EOD",
-        "unheard" or "the_unheard" => "Unheard",
+        GameEdition.Eod => "EOD",
+        GameEdition.Unheard => "Unheard",
         _ => null,
     };
 

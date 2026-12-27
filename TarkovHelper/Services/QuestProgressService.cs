@@ -706,10 +706,10 @@ namespace TarkovHelper.Services
         /// the quest names no edition, or one that the app does not know: it then gates nothing.
         /// </summary>
         private static bool? OwnsEdition(string? edition, ProfileSettingsSnapshot settings)
-            => edition?.ToLowerInvariant() switch
+            => GameEditions.Parse(edition) switch
             {
-                "eod" or "edge_of_darkness" => settings.HasEodEditionOrDefault,
-                "unheard" or "the_unheard" => settings.HasUnheardEditionOrDefault,
+                GameEdition.Eod => settings.HasEodEditionOrDefault,
+                GameEdition.Unheard => settings.HasUnheardEditionOrDefault,
                 _ => null,
             };
 
