@@ -331,9 +331,10 @@ Removal and wording:
 
 - **D2: A quest that cannot be started is one with the status Locked,
   LevelLocked or Unavailable.** These are the statuses for which the player
-  cannot do the objectives now. Failed is in the other group. A Failed quest has
-  no condition left to meet, and its objectives are the record of what the
-  player did.
+  cannot do the objectives now. The alternative was to put Failed in the same
+  group. It was rejected because a Failed quest has no condition left to meet,
+  and its objectives are the record of what the player did. Revisit if a Failed
+  quest can be started again under a condition that the pane can show.
 
 - **D3: The warning is in the fixed part, below the action buttons, and only
   while a completion would fail a quest.** The maintainer chose the place on
