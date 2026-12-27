@@ -160,6 +160,29 @@ public sealed class MapFilterBoxTests
             Assert.Equal(Any, filter.FocusedOption);
         });
 
+    /// <summary>Windows repeats the key-down of a held key, and the opened list has the focus by then.</summary>
+    [Fact]
+    public void A_held_space_opens_the_list_or_switches_one_option_once()
+        => Run(filter =>
+        {
+            filter.Box.Focus();
+
+            filter.Hold(Key.Space, keyDowns: 6);
+            Assert.True(filter.Box.IsDropDownOpen);
+            Assert.Equal(Any, filter.FocusedOption);
+            Assert.Empty(filter.Box.SelectedKeys);
+            Assert.Equal(0, filter.SelectionChanges);
+            filter.Release(Key.Space);
+
+            filter.Press(Key.Space);
+            Assert.Equal(new[] { Any }, filter.Box.SelectedKeys);
+
+            filter.Hold(Key.Space, keyDowns: 6);
+            filter.Release(Key.Space);
+            Assert.Empty(filter.Box.SelectedKeys);
+            Assert.Equal(2, filter.SelectionChanges);
+        });
+
     [Theory]
     [InlineData(Key.Enter)]
     [InlineData(Key.Space)]
@@ -432,6 +455,22 @@ public sealed class MapFilterBoxTests
             Send(Keyboard.PreviewKeyDownEvent, key);
             Send(Keyboard.PreviewKeyUpEvent, key);
             SetAlt(false);
+            Pump();
+        }
+
+        /// <summary>Each key-down goes to the element that has the focus at that time.</summary>
+        public void Hold(Key key, int keyDowns)
+        {
+            for (var i = 0; i < keyDowns; i++)
+            {
+                Send(Keyboard.PreviewKeyDownEvent, key);
+                Pump();
+            }
+        }
+
+        public void Release(Key key)
+        {
+            Send(Keyboard.PreviewKeyUpEvent, key);
             Pump();
         }
 

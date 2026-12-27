@@ -176,6 +176,16 @@ public sealed class MapFilterBox : ComboBox
     }
 
     /// <summary>
+    /// A held Space acts once. The first key-down opens the list and moves the focus to an option,
+    /// and each repeat would select or deselect that option.
+    /// </summary>
+    protected override void OnPreviewKeyDown(KeyEventArgs e)
+    {
+        if (e.IsRepeat && e.Key == Key.Space) e.Handled = true;
+        base.OnPreviewKeyDown(e);
+    }
+
+    /// <summary>
     /// A ComboBox opens with Alt+Down, and Enter closes it. Here Enter and Space open the list and
     /// never close it. Space on an option, and both keys on Clear, do not come this far.
     /// </summary>
