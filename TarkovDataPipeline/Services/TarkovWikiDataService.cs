@@ -684,48 +684,6 @@ namespace TarkovDBEditor.Services
         }
 
         /// <summary>
-        /// 결과를 JSON 파일로 저장합니다
-        /// </summary>
-        public async Task SaveResultToJsonAsync(
-            WikiItemExportResult result,
-            string outputPath,
-            CancellationToken cancellationToken = default)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-
-            var options = new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-            };
-
-            var json = JsonSerializer.Serialize(result, options);
-            await File.WriteAllTextAsync(outputPath, json, Encoding.UTF8, cancellationToken);
-        }
-
-        /// <summary>
-        /// 카테고리 트리를 JSON 파일로 저장합니다
-        /// </summary>
-        public async Task SaveTreeToJsonAsync(
-            WikiCategoryTree tree,
-            string outputPath,
-            CancellationToken cancellationToken = default)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-
-            var options = new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-            };
-
-            var json = JsonSerializer.Serialize(tree, options);
-            await File.WriteAllTextAsync(outputPath, json, Encoding.UTF8, cancellationToken);
-        }
-
-        /// <summary>
         /// 트리 구조에서 카테고리 구조를 생성합니다
         /// DirectItems가 있는 모든 카테고리를 포함합니다 (Leaf가 아니어도 직접 아이템이 있으면 포함)
         /// </summary>
@@ -865,27 +823,6 @@ namespace TarkovDBEditor.Services
                     CollectAncestors(parent, categoryParents, rootCategory, path, visited);
                 }
             }
-        }
-
-        /// <summary>
-        /// 카테고리 구조를 JSON 파일로 저장합니다
-        /// </summary>
-        public async Task SaveStructureToJsonAsync(
-            WikiCategoryStructure structure,
-            string outputPath,
-            CancellationToken cancellationToken = default)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-
-            var options = new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-            };
-
-            var json = JsonSerializer.Serialize(structure, options);
-            await File.WriteAllTextAsync(outputPath, json, Encoding.UTF8, cancellationToken);
         }
 
         /// <summary>
@@ -1039,27 +976,6 @@ namespace TarkovDBEditor.Services
             }
             var bytes = Convert.FromBase64String(base64);
             return Encoding.UTF8.GetString(bytes);
-        }
-
-        /// <summary>
-        /// 아이템 목록을 JSON 파일로 저장합니다
-        /// </summary>
-        public async Task SaveItemListToJsonAsync(
-            WikiItemList itemList,
-            string outputPath,
-            CancellationToken cancellationToken = default)
-        {
-            Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-
-            var options = new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-            };
-
-            var json = JsonSerializer.Serialize(itemList, options);
-            await File.WriteAllTextAsync(outputPath, json, Encoding.UTF8, cancellationToken);
         }
 
         public void Dispose()

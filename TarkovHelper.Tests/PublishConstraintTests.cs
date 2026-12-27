@@ -10,8 +10,8 @@ namespace TarkovHelper.Tests;
 /// publish that would fail them.
 /// <para>
 /// The refresh checks the same rules over the rows it builds, but the build phase is not the only
-/// way a row reaches the file: a hand edit in the editor's DataGrid, a <c>BsgIdBackfillService</c>
-/// run, or any correction made after a refresh writes straight to the database, and
+/// way a row reaches the file: a hand edit in the editor's DataGrid
+/// or any other correction made after a refresh writes straight to the database, and
 /// <c>DatabaseService</c>'s generic UPDATE can rewrite <c>Quests.Name</c> without
 /// <c>NormalizedName</c>. Everything that reached the file that way used to publish unchecked, and
 /// a desynchronized normalized name un-keys that quest's recorded progress in every install,

@@ -8,7 +8,7 @@ using Microsoft.Data.Sqlite;
 namespace TarkovDBEditor.Services;
 
 /// <summary>
-/// Service for publishing DB updates from TarkovDBEditor to the repository.
+/// Service for publishing DB updates from a work directory to the repository.
 /// Compares files using MD5 hash and copies changed files.
 ///
 /// The database and its version stamp go to the data channel (data/v&lt;N&gt;/), where N is
@@ -53,19 +53,12 @@ public class DataPublishService : IDisposable
     private readonly string _targetBasePath;
     private readonly string _dataChannelPath;
 
-    public DataPublishService()
-        : this(
-            AppDomain.CurrentDomain.BaseDirectory, // TarkovDBEditor Release build output path
-            // Repo root, relative to that build output.
-            Path.GetFullPath(Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "..", "..", "..", "..")))
-    {
-    }
-
     /// <summary>
-    /// Explicit-path overload, used by tests to drive a publish against a throwaway tree
-    /// instead of the real repository. The two publish targets are always derived from
-    /// the repo root, so a test cannot accidentally point them at different trees.
+    /// The two publish targets are always derived from the repo root, so a caller cannot
+    /// accidentally point them at different trees.
     /// </summary>
+    /// <param name="sourceBasePath">The work directory: the database, and the icons beside it.</param>
+    /// <param name="repoRootPath">The repository, or the throwaway tree of a test.</param>
     public DataPublishService(string sourceBasePath, string repoRootPath)
     {
         _sourceBasePath = sourceBasePath;
@@ -74,8 +67,6 @@ public class DataPublishService : IDisposable
         _dataChannelPath = Path.Combine(_repoRootPath, DataChannelDirName);
     }
 
-    public string SourceBasePath => _sourceBasePath;
-    public string TargetBasePath => _targetBasePath;
     public string DataChannelPath => _dataChannelPath;
 
     /// <summary>
@@ -125,7 +116,7 @@ public class DataPublishService : IDisposable
         /// The data format the source database currently declares in its own header, or
         /// null when there is no source database to ask. A publish rewrites this to the
         /// live format, so a value that is not already the live one means the bytes on
-        /// the endpoint will differ from the bytes sitting in the build output now.
+        /// the endpoint will differ from the bytes sitting in the work directory now.
         /// </summary>
         public int? SourceDataFormatStamp { get; set; }
 
@@ -166,21 +157,11 @@ public class DataPublishService : IDisposable
             : null;
 
         /// <summary>
-        /// The token to publish next, suggested by incrementing
-        /// <see cref="PublishedVersion"/>. Computed rather than stored, so it cannot
-        /// contradict the token it is derived from.
-        /// </summary>
-        public string NewVersion =>
-            Version.TryParse(PublishedVersion, out var published)
-                ? $"{published.Major}.{published.Minor}.{published.Build + 1}"
-                : "1.0.0";
-
-        /// <summary>
         /// Why the channel manifest no longer describes the database beside it, or null
         /// when it does. The manifest is what clients trust to decide whether to download
         /// and whether to keep what they downloaded, so a drifted one has to be
-        /// publishable: CI guards it, and a red guard the tool cannot clear leaves no way
-        /// out of the editor.
+        /// publishable: CI guards it, and a red guard the tool cannot clear leaves the
+        /// operator no way out.
         /// </summary>
         public string? ManifestDriftReason { get; set; }
 
@@ -240,12 +221,12 @@ public class DataPublishService : IDisposable
         /// Whether this publish has to rewrite the database endpoint documents: new data,
         /// a manifest that no longer describes the database beside it, or a channel
         /// index that no longer names this endpoint. One
-        /// expression, because the publish gate, the change count and the window all have
+        /// expression, because the publish gate, the change count and the printed report all have
         /// to agree about it.
         /// <para>
         /// An index repair rides along here rather than counting on its own: the publish
         /// repairs the index in the same step as the manifest, and folding it in keeps
-        /// the gate, the count, the database section's icon and the confirm dialog saying
+        /// the gate, the count and the report saying
         /// the same thing. It costs nothing, because an index-only repair re-copies
         /// byte-identical bytes and <see cref="ResolvePublishVersion"/> still keeps the
         /// token while <see cref="DbChanged"/> is false.
@@ -271,33 +252,15 @@ public class DataPublishService : IDisposable
         /// to keep in either of its documents: reverting to the operator's suggestion
         /// while the manifest still names a token would move the channel's version
         /// history backwards and re-issue tokens clients have already seen.
+        /// <para>
+        /// The database's bytes changing is not the same as its data changing: a commit
+        /// records itself in the file header and can move pages around. The operator can
+        /// therefore request <see cref="PublishedVersion"/> for a changed database, and no
+        /// install then downloads rows it already has.
+        /// </para>
         /// </summary>
         public string ResolvePublishVersion(string requestedVersion) =>
             DbChanged ? requestedVersion : PublishedVersion ?? requestedVersion;
-
-        /// <summary>
-        /// Whether the operator can choose to republish these bytes under the token the
-        /// channel already serves, i.e. whether the window offers "keep current version".
-        /// <para>
-        /// The database's bytes changing is not the same as its data changing: a commit
-        /// records itself in the file header and can move pages around, so an editor
-        /// session that writes and leaves the data as it found it (a re-import of
-        /// unchanged cached data) still leaves a byte-different database holding the same
-        /// rows. <see cref="DbChanged"/> compares bytes, so it says changed. A token
-        /// bumped for that makes every install in the field download a multi-megabyte
-        /// database it already has, because a client decides on the token alone. Passing
-        /// <see cref="PublishedVersion"/> to
-        /// <see cref="DataPublishService.PublishAsync"/> republishes the bytes and leaves
-        /// the token where it is.
-        /// </para>
-        /// <para>
-        /// Offered only when the database really is being replaced and the endpoint has a
-        /// token to keep: with <see cref="DbChanged"/> false the token is kept anyway
-        /// (see <see cref="ResolvePublishVersion"/>), and with nothing published anywhere
-        /// there is no token to keep, so the operator's own suggestion is all there is.
-        /// </para>
-        /// </summary>
-        public bool CanKeepPublishedVersion => DbChanged && PublishedVersion != null;
     }
 
     public class FileChangeInfo
@@ -342,9 +305,6 @@ public class DataPublishService : IDisposable
 
         /// <summary>Whether this group has anything to publish at all.</summary>
         public bool HasChanges => ChangeCount > 0;
-
-        /// <summary>Every file the group holds on the source side, changed or not.</summary>
-        public int Total => Added + Updated + Unchanged;
     }
 
     /// <summary>
@@ -353,7 +313,7 @@ public class DataPublishService : IDisposable
     /// they are four rows here rather than four near-identical methods, and a fifth is one
     /// row plus the field that holds its comparison.
     /// </summary>
-    /// <param name="Label">Names the group in the window's progress line.</param>
+    /// <param name="Label">Names the group in the progress line.</param>
     /// <param name="SourceRelativePath">
     /// Below the source of the database, or below the repo root for a group that
     /// <paramref name="FromRepository"/> marks.
@@ -404,14 +364,14 @@ public class DataPublishService : IDisposable
     }
 
     /// <summary>
-    /// Compare the source (TarkovDBEditor build output) against everything a publish
+    /// Compare the source (the work directory) against everything a publish
     /// would write: the live data-channel endpoint for the database, its manifest and
     /// version stamp, and TarkovHelper/Assets for everything that ships inside app
     /// releases. The legacy database files in Assets are intentionally outside this
     /// publish flow.
     ///
     /// This is a read-only survey. Nothing here writes to the repository or to the source
-    /// database, so opening the publish window, or refreshing it, cannot itself become a
+    /// database, so a comparison cannot itself become a
     /// change to publish.
     /// </summary>
     public async Task<ComparisonResult> CompareAsync(Action<string>? progress = null)
@@ -495,7 +455,7 @@ public class DataPublishService : IDisposable
     /// Reads the data format a database declares in its own header, using SQLite's
     /// user_version: the 32-bit slot SQLite reserves for the application and never reads
     /// itself. Opened read-only, because a comparison must not be able to modify the
-    /// build output it is only reporting on.
+    /// source it is only reporting on.
     /// </summary>
     private static async Task<int> ReadDataFormatStampAsync(string databasePath)
     {
@@ -521,8 +481,8 @@ public class DataPublishService : IDisposable
     /// <para>
     /// This is the last gate a byte passes. The refresh checks the same rules over the rows
     /// it built (<c>RefreshGuards.AssertPublishConstraints</c>), but the build phase is not
-    /// the only way a row reaches the file: a hand edit in the editor's DataGrid, a
-    /// <c>BsgIdBackfillService</c> run, or any correction made after a refresh writes
+    /// the only way a row reaches the file: a hand edit in the editor's DataGrid or any
+    /// other correction made after a refresh writes
     /// straight to the database, and <c>DatabaseService</c>'s generic UPDATE can rewrite
     /// <c>Quests.Name</c> without <c>NormalizedName</c>. That desynchronization un-keys the
     /// quest's recorded progress in every install, silently, and cannot be repaired after
@@ -565,8 +525,8 @@ public class DataPublishService : IDisposable
 
     /// <summary>
     /// Writes the live data format version into a database's own header, whether that is
-    /// the build output about to be copied to the endpoint or the endpoint copy itself
-    /// when there is no build output to publish from. A published database then carries
+    /// the source about to be copied to the endpoint or the endpoint copy itself
+    /// when there is no source to publish from. A published database then carries
     /// its contract with it, so a client can check what it downloaded against what it can
     /// read without having to trust the manifest that came alongside, and every published
     /// database is stamped before it is hashed.
@@ -615,7 +575,7 @@ public class DataPublishService : IDisposable
         ex.SqliteErrorCode switch
         {
             // SQLITE_BUSY / SQLITE_LOCKED: another connection holds the file. The editor
-            // itself is one, since it opens this very database from its build output.
+            // is one, when it is open on this very database.
             5 or 6 =>
                 $"{databasePath} is in use by another connection ({ex.Message}).\n\n" +
                 "Close the editor's other database windows and any external SQLite tool, then retry.",
@@ -725,7 +685,7 @@ public class DataPublishService : IDisposable
         }
 
         // The preflight: what the operator is about to publish is checked against the rules
-        // every installed build reads by, before the window offers a Publish button at all.
+        // every installed build reads by, before a publish can start at all.
         // PublishDatabaseAsync checks the file it is actually copying as well, because a
         // comparison can go stale between the two.
         var unpublishable = await DescribeUnpublishableDataAsync(sourceDbPath);
@@ -760,8 +720,7 @@ public class DataPublishService : IDisposable
 
     /// <summary>
     /// Reads the token the channel endpoint publishes. Reading only: the token to publish
-    /// next follows from this one, so <see cref="ComparisonResult.NewVersion"/> derives it
-    /// rather than storing a second copy that could disagree.
+    /// next comes from the operator, see <see cref="ComparisonResult.ResolvePublishVersion"/>.
     /// </summary>
     private async Task ReadVersionInfo(ComparisonResult result)
     {
@@ -784,7 +743,7 @@ public class DataPublishService : IDisposable
     /// header has to be the one the manifest declares, or every client refuses the
     /// payload as one no publish produced. CI asserts exactly this about the committed
     /// repository, so without the check here a drifted endpoint would be a red build with
-    /// the Publish button disabled and no way to clear it from the editor.
+    /// nothing to publish and no way to clear it with this tool.
     ///
     /// Runs after <c>ReadVersionInfo</c>, whose token the manifest has to agree with.
     /// </summary>
@@ -951,8 +910,8 @@ public class DataPublishService : IDisposable
     /// for it, and how a current build learns its endpoint is still published, so an
     /// index that names the wrong format (or cannot be read at all) is as broken as a
     /// drifted manifest. CI asserts the same thing about the committed repository, and
-    /// without the check here that red build would come with the Publish button disabled
-    /// and no way to clear it from the editor.
+    /// without the check here that red build would come with nothing to publish
+    /// and no way to clear it with this tool.
     /// <para>
     /// Compares the parsed fields rather than the rendered bytes: index.json is committed
     /// with CRLF and this repository has no .gitattributes, so a byte comparison would
@@ -1300,7 +1259,7 @@ public class DataPublishService : IDisposable
 
     /// <summary>
     /// Records a refusal on <paramref name="result"/>: not successful, why, and the same
-    /// why in the list the window shows beneath it. Returns false, so a step that refuses
+    /// why in the list of errors. Returns false, so a step that refuses
     /// reads as one statement at every site and cannot report half of a failure.
     /// </summary>
     private static bool Fail(PublishResult result, string message)
@@ -1342,13 +1301,13 @@ public class DataPublishService : IDisposable
         var sourceExists = File.Exists(sourceDbPath);
         if (sourceExists && comparison.DbWillPublish)
         {
-            // New data or a drifted endpoint document, with a build output to publish
+            // New data or a drifted endpoint document, with a source to publish
             // from. Copied even when the bytes are unchanged, so one publish always
             // leaves the endpoint and its documents consistent.
             //
             // Checked here as well as in the comparison, against the file this step is
             // actually about to copy: the comparison can be minutes old, and the editor can
-            // write to its own build output in between. Nothing has been copied yet, so the
+            // write to the same database in between. Nothing has been copied yet, so the
             // tree is exactly as it was.
             progress?.Invoke("Checking publish constraints...");
             var unpublishable = await DescribeUnpublishableDataAsync(sourceDbPath);
@@ -1371,7 +1330,7 @@ public class DataPublishService : IDisposable
         }
         else if (!sourceExists)
         {
-            // No build output to publish from, so the endpoint copy is the database this
+            // No source to publish from, so the endpoint copy is the database this
             // publish describes (the refusal above guarantees it is there): it is the one
             // that has to be stamped.
             progress?.Invoke("Checking publish constraints...");
@@ -1427,7 +1386,7 @@ public class DataPublishService : IDisposable
     private async Task WriteManifestAsync(ComparisonResult comparison, string newVersion, PublishResult result)
     {
         // Guaranteed to exist: the publish refuses up front unless the database is either
-        // on the endpoint already or copyable from the build output.
+        // on the endpoint already or copyable from the source.
         var databasePath = Path.Combine(comparison.ChannelDirPath!, DatabaseFileName);
 
         var manifest = new

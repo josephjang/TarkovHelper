@@ -191,49 +191,9 @@ namespace TarkovDBEditor.Services
         }
 
         /// <summary>
-        /// A tolerant status read for the UI: counts and ages, with an unreadable file
-        /// reported as absent rather than thrown. The pipeline uses the Load methods below,
-        /// which are not tolerant.
-        /// <para>
-        /// "Cached at" is the file's last write time, not the <c>cachedAt</c> field inside it,
-        /// because a part upstream reports unchanged is re-stamped rather than rewritten: the
-        /// question the age answers is "when did we last confirm this is current".
-        /// </para>
-        /// </summary>
-        public TarkovDevCacheInfo GetCacheInfo()
-        {
-            var info = new TarkovDevCacheInfo();
-
-            info.ItemsCachedAt = TryGetWriteTime(_items.Path);
-            info.ItemsCount = TryCount(_items.Path, json =>
-                JsonSerializer.Deserialize<TarkovDevItemsCache>(json)?.Items?.Count ?? 0);
-
-            info.QuestsCachedAt = TryGetWriteTime(_quests.Path);
-            info.QuestsCount = TryCount(_quests.Path, json =>
-                JsonSerializer.Deserialize<TarkovDevQuestsCache>(json)?.Quests?.Count ?? 0);
-
-            info.HideoutCachedAt = TryGetWriteTime(_hideout.Path);
-            info.HideoutCount = TryCount(_hideout.Path, json =>
-                JsonSerializer.Deserialize<TarkovDevHideoutCache>(json)?.Stations?.Count ?? 0);
-
-            info.TradersCachedAt = TryGetWriteTime(_traders.Path);
-            info.TradersCount = TryCount(_traders.Path, json =>
-                JsonSerializer.Deserialize<TarkovDevTradersCache>(json)?.Traders?.Count ?? 0);
-
-            return info;
-        }
-
-        /// <summary>
-        /// When the task cache was last confirmed current: the quests file's last write time,
-        /// the same value <see cref="GetCacheInfo"/> reports as
-        /// <see cref="TarkovDevCacheInfo.QuestsCachedAt"/>, and null when there is no quests
-        /// cache file. See that method's remarks for why the write time is the answer rather
-        /// than the <c>cachedAt</c> field inside the file.
-        /// <para>
-        /// Separate from <see cref="GetCacheInfo"/> because the refresh wants this timestamp and
-        /// nothing else, while the counts <see cref="GetCacheInfo"/> gathers alongside it cost a
-        /// full read and deserialization of every cache file, the items one being about 16 MB.
-        /// </para>
+        /// When the task cache was last confirmed current: the quests file's last write time, and
+        /// null when there is no quests cache file. Not the <c>cachedAt</c> field inside the file,
+        /// because a part upstream reports unchanged is re-stamped rather than rewritten.
         /// </summary>
         public DateTime? GetQuestsCacheVerifiedAt() => TryGetWriteTime(_quests.Path);
 
@@ -246,18 +206,6 @@ namespace TarkovDBEditor.Services
             catch (IOException)
             {
                 return null;
-            }
-        }
-
-        private static int TryCount(string path, Func<string, int> count)
-        {
-            try
-            {
-                return File.Exists(path) ? count(File.ReadAllText(path)) : 0;
-            }
-            catch (Exception ex) when (ex is IOException or JsonException or UnauthorizedAccessException)
-            {
-                return 0;
             }
         }
 
@@ -427,7 +375,6 @@ namespace TarkovDBEditor.Services
                 return _jsonClient.FetchHideoutAsync(items.Values, traders, conditional, progress, cancellationToken);
             }, progress, cancellationToken);
 
-            result.CachedAt = DateTime.Now;
             return result;
         }
 
@@ -520,172 +467,6 @@ namespace TarkovDBEditor.Services
             return localizedName == englishName ? null : localizedName;
         }
 
-        /// <summary>
-        /// Annotates the debug export <c>wiki_items.json</c> with the cached tarkov.dev item
-        /// data and writes the two difference lists beside it. Reads the cache, never the
-        /// network, so this export describes exactly the data a refresh would use.
-        /// </summary>
-        public async Task<EnrichmentResult> EnrichWikiItemsAsync(
-            string wikiItemsPath,
-            string outputPath,
-            string missingOutputPath,
-            string devOnlyOutputPath,
-            Action<string>? progress = null,
-            CancellationToken cancellationToken = default)
-        {
-            progress?.Invoke("Loading wiki_items.json...");
-
-            var wikiJson = await File.ReadAllTextAsync(wikiItemsPath, cancellationToken);
-            var wikiItemList = JsonSerializer.Deserialize<WikiItemList>(wikiJson);
-
-            if (wikiItemList?.Items == null)
-            {
-                throw new InvalidOperationException($"Failed to load {wikiItemsPath}");
-            }
-
-            progress?.Invoke($"Loaded {wikiItemList.Items.Count} wiki items");
-
-            var devItems = await LoadCachedItemsAsync(cancellationToken);
-            if (devItems == null || devItems.Count == 0)
-            {
-                throw new InvalidOperationException(
-                    "tarkov.dev item cache is empty or missing. Run 'Debug > Cache Tarkov Dev Data' first.");
-            }
-
-            progress?.Invoke($"Matching {wikiItemList.Items.Count} wiki items against {devItems.Count} cached tarkov.dev items...");
-
-            var enrichedItems = new List<EnrichedWikiItem>();
-            var missingItems = new List<MissingDevItem>();
-            var matchedWikiLinks = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-            var matchedCount = 0;
-
-            foreach (var wikiItem in wikiItemList.Items)
-            {
-                var decodedWikiLink = TarkovDevJsonClient.NormalizeWikiLink(wikiItem.WikiPageLink);
-
-                var enriched = new EnrichedWikiItem
-                {
-                    Id = wikiItem.Id,
-                    Name = wikiItem.Name,
-                    WikiPageLink = decodedWikiLink,
-                    IconUrl = wikiItem.IconUrl,
-                    Category = wikiItem.Category,
-                    Categories = wikiItem.Categories
-                };
-
-                if (!string.IsNullOrEmpty(decodedWikiLink) &&
-                    devItems.TryGetValue(decodedWikiLink, out var devItem))
-                {
-                    enriched.BsgId = devItem.BsgId;
-                    enriched.NameEN = devItem.NameEN;
-                    enriched.NameKO = devItem.NameKO;
-                    enriched.NameJA = devItem.NameJA;
-                    enriched.ShortNameEN = devItem.ShortNameEN;
-                    enriched.ShortNameKO = devItem.ShortNameKO;
-                    enriched.ShortNameJA = devItem.ShortNameJA;
-                    matchedWikiLinks.Add(decodedWikiLink);
-                    matchedCount++;
-                }
-                else
-                {
-                    enriched.NameEN = wikiItem.Name;
-                    enriched.NameKO = wikiItem.Name;
-                    enriched.NameJA = wikiItem.Name;
-
-                    missingItems.Add(new MissingDevItem
-                    {
-                        WikiId = wikiItem.Id,
-                        WikiName = wikiItem.Name,
-                        WikiPageLink = decodedWikiLink,
-                        Category = wikiItem.Category,
-                        Categories = wikiItem.Categories
-                    });
-                }
-
-                enrichedItems.Add(enriched);
-            }
-
-            var devOnlyItems = new List<DevOnlyItem>();
-            foreach (var kvp in devItems)
-            {
-                if (matchedWikiLinks.Contains(kvp.Key))
-                    continue;
-
-                devOnlyItems.Add(new DevOnlyItem
-                {
-                    BsgId = kvp.Value.BsgId,
-                    WikiLink = kvp.Value.WikiLink,
-                    NameEN = kvp.Value.NameEN,
-                    NameKO = kvp.Value.NameKO,
-                    NameJA = kvp.Value.NameJA,
-                    ShortNameEN = kvp.Value.ShortNameEN,
-                    ShortNameKO = kvp.Value.ShortNameKO,
-                    ShortNameJA = kvp.Value.ShortNameJA
-                });
-            }
-
-            progress?.Invoke($"Matched {matchedCount}/{wikiItemList.Items.Count} items. Wiki missing: {missingItems.Count}, Dev only: {devOnlyItems.Count}");
-
-            var enrichedResult = new EnrichedWikiItemList
-            {
-                ExportedAt = DateTime.UtcNow,
-                TotalItems = enrichedItems.Count,
-                MatchedItems = matchedCount,
-                MissingItems = missingItems.Count,
-                DevOnlyItems = devOnlyItems.Count,
-                Items = enrichedItems
-            };
-
-            var options = new JsonSerializerOptions
-            {
-                WriteIndented = true,
-                Encoder = System.Text.Encodings.Web.JavaScriptEncoder.UnsafeRelaxedJsonEscaping,
-                DefaultIgnoreCondition = JsonIgnoreCondition.WhenWritingNull
-            };
-
-            Directory.CreateDirectory(Path.GetDirectoryName(outputPath)!);
-            var enrichedJson = JsonSerializer.Serialize(enrichedResult, options);
-            await File.WriteAllTextAsync(outputPath, enrichedJson, Encoding.UTF8, cancellationToken);
-            progress?.Invoke($"Saved enriched items to: {outputPath}");
-
-            if (missingItems.Count > 0)
-            {
-                var missingResult = new MissingDevItemList
-                {
-                    ExportedAt = DateTime.UtcNow,
-                    TotalMissing = missingItems.Count,
-                    Items = missingItems
-                };
-                var missingJson = JsonSerializer.Serialize(missingResult, options);
-                await File.WriteAllTextAsync(missingOutputPath, missingJson, Encoding.UTF8, cancellationToken);
-                progress?.Invoke($"Saved wiki-only items to: {missingOutputPath}");
-            }
-
-            if (devOnlyItems.Count > 0)
-            {
-                var devOnlyResult = new DevOnlyItemList
-                {
-                    ExportedAt = DateTime.UtcNow,
-                    TotalDevOnly = devOnlyItems.Count,
-                    Items = devOnlyItems
-                };
-                var devOnlyJson = JsonSerializer.Serialize(devOnlyResult, options);
-                await File.WriteAllTextAsync(devOnlyOutputPath, devOnlyJson, Encoding.UTF8, cancellationToken);
-                progress?.Invoke($"Saved dev-only items to: {devOnlyOutputPath}");
-            }
-
-            return new EnrichmentResult
-            {
-                TotalItems = enrichedItems.Count,
-                MatchedCount = matchedCount,
-                MissingCount = missingItems.Count,
-                DevOnlyCount = devOnlyItems.Count,
-                OutputPath = outputPath,
-                MissingOutputPath = missingOutputPath,
-                DevOnlyOutputPath = devOnlyOutputPath
-            };
-        }
-
         public void Dispose()
         {
             if (_ownsJsonClient)
@@ -722,174 +503,9 @@ namespace TarkovDBEditor.Services
         public string? GridImageLink { get; set; }
     }
 
-    /// <summary>
-    /// A Wiki item annotated with tarkov.dev data (the <c>wiki_items.json</c> debug export).
-    /// </summary>
-    public class EnrichedWikiItem
-    {
-        [JsonPropertyName("id")]
-        public string Id { get; set; } = "";
-
-        [JsonPropertyName("name")]
-        public string Name { get; set; } = "";
-
-        [JsonPropertyName("bsgId")]
-        public string? BsgId { get; set; }
-
-        [JsonPropertyName("nameEN")]
-        public string? NameEN { get; set; }
-
-        [JsonPropertyName("nameKO")]
-        public string? NameKO { get; set; }
-
-        [JsonPropertyName("nameJA")]
-        public string? NameJA { get; set; }
-
-        [JsonPropertyName("shortNameEN")]
-        public string? ShortNameEN { get; set; }
-
-        [JsonPropertyName("shortNameKO")]
-        public string? ShortNameKO { get; set; }
-
-        [JsonPropertyName("shortNameJA")]
-        public string? ShortNameJA { get; set; }
-
-        [JsonPropertyName("wikiPageLink")]
-        public string WikiPageLink { get; set; } = "";
-
-        [JsonPropertyName("iconUrl")]
-        public string? IconUrl { get; set; }
-
-        [JsonPropertyName("category")]
-        public string Category { get; set; } = "";
-
-        [JsonPropertyName("categories")]
-        public List<string> Categories { get; set; } = new();
-    }
-
-    public class EnrichedWikiItemList
-    {
-        [JsonPropertyName("exportedAt")]
-        public DateTime ExportedAt { get; set; }
-
-        [JsonPropertyName("totalItems")]
-        public int TotalItems { get; set; }
-
-        [JsonPropertyName("matchedItems")]
-        public int MatchedItems { get; set; }
-
-        [JsonPropertyName("missingItems")]
-        public int MissingItems { get; set; }
-
-        [JsonPropertyName("devOnlyItems")]
-        public int DevOnlyItems { get; set; }
-
-        [JsonPropertyName("items")]
-        public List<EnrichedWikiItem> Items { get; set; } = new();
-    }
-
-    /// <summary>A wiki item with no tarkov.dev counterpart.</summary>
-    public class MissingDevItem
-    {
-        [JsonPropertyName("wikiId")]
-        public string WikiId { get; set; } = "";
-
-        [JsonPropertyName("wikiName")]
-        public string WikiName { get; set; } = "";
-
-        [JsonPropertyName("wikiPageLink")]
-        public string WikiPageLink { get; set; } = "";
-
-        [JsonPropertyName("category")]
-        public string Category { get; set; } = "";
-
-        [JsonPropertyName("categories")]
-        public List<string> Categories { get; set; } = new();
-    }
-
-    public class MissingDevItemList
-    {
-        [JsonPropertyName("exportedAt")]
-        public DateTime ExportedAt { get; set; }
-
-        [JsonPropertyName("totalMissing")]
-        public int TotalMissing { get; set; }
-
-        [JsonPropertyName("items")]
-        public List<MissingDevItem> Items { get; set; } = new();
-    }
-
-    public class EnrichmentResult
-    {
-        public int TotalItems { get; set; }
-        public int MatchedCount { get; set; }
-        public int MissingCount { get; set; }
-        public int DevOnlyCount { get; set; }
-        public string OutputPath { get; set; } = "";
-        public string MissingOutputPath { get; set; } = "";
-        public string DevOnlyOutputPath { get; set; } = "";
-    }
-
-    /// <summary>A tarkov.dev item with no wiki page in the crawl.</summary>
-    public class DevOnlyItem
-    {
-        [JsonPropertyName("bsgId")]
-        public string BsgId { get; set; } = "";
-
-        [JsonPropertyName("wikiLink")]
-        public string WikiLink { get; set; } = "";
-
-        [JsonPropertyName("nameEN")]
-        public string NameEN { get; set; } = "";
-
-        [JsonPropertyName("nameKO")]
-        public string? NameKO { get; set; }
-
-        [JsonPropertyName("nameJA")]
-        public string? NameJA { get; set; }
-
-        [JsonPropertyName("shortNameEN")]
-        public string? ShortNameEN { get; set; }
-
-        [JsonPropertyName("shortNameKO")]
-        public string? ShortNameKO { get; set; }
-
-        [JsonPropertyName("shortNameJA")]
-        public string? ShortNameJA { get; set; }
-    }
-
-    public class DevOnlyItemList
-    {
-        [JsonPropertyName("exportedAt")]
-        public DateTime ExportedAt { get; set; }
-
-        [JsonPropertyName("totalDevOnly")]
-        public int TotalDevOnly { get; set; }
-
-        [JsonPropertyName("items")]
-        public List<DevOnlyItem> Items { get; set; } = new();
-    }
-
     #endregion
 
     #region Cache Models
-
-    public class TarkovDevCacheInfo
-    {
-        public DateTime? ItemsCachedAt { get; set; }
-        public int ItemsCount { get; set; }
-        public DateTime? QuestsCachedAt { get; set; }
-        public int QuestsCount { get; set; }
-        public DateTime? HideoutCachedAt { get; set; }
-        public int HideoutCount { get; set; }
-        public DateTime? TradersCachedAt { get; set; }
-        public int TradersCount { get; set; }
-
-        public bool HasItemsCache => ItemsCachedAt.HasValue;
-        public bool HasQuestsCache => QuestsCachedAt.HasValue;
-        public bool HasHideoutCache => HideoutCachedAt.HasValue;
-        public bool HasTradersCache => TradersCachedAt.HasValue;
-    }
 
     /// <summary>What one cache part did on a refill.</summary>
     public class TarkovDevCachePart
@@ -926,16 +542,12 @@ namespace TarkovDBEditor.Services
         public const string HideoutPart = "Hideout";
         public const string TradersPart = "Traders";
 
-        public DateTime CachedAt { get; set; }
-
         public TarkovDevCachePart Items { get; } = new(ItemsPart);
         public TarkovDevCachePart Quests { get; } = new(QuestsPart);
         public TarkovDevCachePart Hideout { get; } = new(HideoutPart);
         public TarkovDevCachePart Traders { get; } = new(TradersPart);
 
         public IReadOnlyList<TarkovDevCachePart> Parts => new[] { Items, Quests, Hideout, Traders };
-
-        public bool AllSucceeded => Parts.All(p => p.Success);
     }
 
     /// <summary>What the four tarkov.dev cache files have in common.</summary>

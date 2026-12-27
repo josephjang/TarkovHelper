@@ -846,7 +846,7 @@ public sealed class TarkovDevJsonClientTests
 
         using (var service = new TarkovDevDataService(NewCacheDir(), client))
         {
-            Assert.True(service.GetCacheInfo().QuestsCount == 0);
+            Assert.Null(service.GetQuestsCacheVerifiedAt());
         }
 
         Assert.NotNull(await client.FetchTasksAsync(conditional: false));

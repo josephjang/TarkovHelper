@@ -105,7 +105,7 @@ public sealed class PublishedDataContentTests
     // A Shooter Born in Heaven -> Shooter Born in Heaven, keeping the key its progress is under.
     [InlineData("5c0bde0986f77479cf22c2f8", "Shooter Born in Heaven", "a-shooter-born-in-heaven")]
     // No Questions Asked -> Special Order. The one rename no snapshot could supply an ID for,
-    // carried by BsgIdBackfillService.HandBridgedQuestIds.
+    // carried by a repair by hand before the 1.1 refresh.
     [InlineData("68ee1c18b4e5bc9a68018cd7", "Special Order", "no-questions-asked")]
     public void A_renamed_quest_keeps_the_normalized_name_its_progress_is_filed_under(
         string bsgId, string name, string normalizedName)

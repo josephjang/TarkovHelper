@@ -134,18 +134,6 @@ namespace TarkovDBEditor.Services
         }
 
         /// <summary>
-        /// 캐시 통계 정보
-        /// </summary>
-        public (int totalCached, int withIcon, int withContent, int withRevision) GetCacheStats()
-        {
-            var total = _pageCache.Count;
-            var withIcon = _pageCache.Values.Count(p => !string.IsNullOrEmpty(p.IconUrl));
-            var withContent = _pageCache.Values.Count(p => !string.IsNullOrEmpty(p.PageContent));
-            var withRevision = _pageCache.Values.Count(p => p.RevisionId.HasValue);
-            return (total, withIcon, withContent, withRevision);
-        }
-
-        /// <summary>
         /// 캐시된 페이지 콘텐츠 가져오기 (없으면 null)
         /// </summary>
         public string? GetCachedPageContent(string pageName)

@@ -1864,7 +1864,7 @@ public class QuestRequiredItemViewModel : INotifyPropertyChanged
     /// </summary>
     private string? EffectiveItemId => !string.IsNullOrEmpty(ItemId) ? ItemId : MatchedItemId;
 
-    // 아이템 아이콘 경로 (wiki_data/icons/{ItemId}.png)
+    // 아이템 아이콘 경로 (열려 있는 DB 옆의 wiki_data/icons/{ItemId}.png)
     public string? ItemIconPath
     {
         get
@@ -1873,7 +1873,8 @@ public class QuestRequiredItemViewModel : INotifyPropertyChanged
             if (string.IsNullOrEmpty(effectiveId))
                 return null;
 
-            var basePath = System.IO.Path.Combine(AppDomain.CurrentDomain.BaseDirectory, "wiki_data", "icons");
+            var databaseDir = System.IO.Path.GetDirectoryName(DatabaseService.Instance.DatabasePath) ?? "";
+            var basePath = System.IO.Path.Combine(databaseDir, "wiki_data", "icons");
             var extensions = new[] { ".png", ".jpg", ".jpeg", ".gif", ".webp" };
 
             foreach (var ext in extensions)

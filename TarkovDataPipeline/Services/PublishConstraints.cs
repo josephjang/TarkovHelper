@@ -15,7 +15,7 @@ namespace TarkovDBEditor.Services
     /// (<c>DataPublishService</c>, which is the last gate a byte passes).
     /// <para>
     /// Both are needed because the build phase is not the only way a row reaches the file. A
-    /// hand edit in the editor's DataGrid, a <see cref="BsgIdBackfillService"/> run, or any
+    /// hand edit in the editor's DataGrid or any other
     /// correction made after a refresh writes straight to the database through
     /// <c>DatabaseService</c>'s generic UPDATE, which can rewrite <c>Quests.Name</c> without
     /// <c>NormalizedName</c> and desynchronize the two. That desynchronization un-keys the
