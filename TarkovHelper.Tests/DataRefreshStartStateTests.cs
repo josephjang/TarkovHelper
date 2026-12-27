@@ -4,11 +4,13 @@ namespace TarkovHelper.Tests;
 
 /// <summary>
 /// What the steps of a data refresh do with a work directory that is not a fresh copy of the
-/// published state: files that a killed run left. <see cref="DataRefreshConsoleTests"/> covers the
-/// command line and the usual order of the steps.
+/// published state: files that a killed run left, and a database that changed.
+/// <see cref="DataRefreshConsoleTests"/> covers the command line and the usual order of the steps.
 /// </summary>
 public sealed class DataRefreshStartStateTests : IDisposable
 {
+    private const string PublishedVersion = "1.0.10";
+
     private readonly TempStoreRoot _temp = new("datarefresh-start");
     private readonly string _repo;
     private readonly string _work;
@@ -69,6 +71,43 @@ public sealed class DataRefreshStartStateTests : IDisposable
 
     #endregion
 
+    #region publish
+
+    [Theory]
+    [InlineData(PublishedVersion, true)]
+    [InlineData("1.0.11", false)]
+    public async Task Publish_of_a_changed_database_says_before_it_writes_that_the_version_stays(
+        string version, bool stays)
+    {
+        Assert.Equal(0, (await RunAsync(_work, "prepare")).Code);
+        TestSqlite.BuildDatabaseAt(WorkDatabase, "INSERT INTO Items VALUES ('bolts', 'Bolts')");
+
+        var run = await RunAsync(_work, "publish", "--version", version);
+
+        Assert.True(run.Code == 0, run.Error);
+        TestFiles.AssertSameBytes(WorkDatabase, PublishedDatabase);
+        var notice = run.Output.IndexOf(
+            $"The version stays {PublishedVersion} although the database changed. "
+            + "Installs that have this version do not download the new database.", StringComparison.Ordinal);
+        Assert.Equal(stays, notice >= 0);
+        Assert.True(notice < run.Output.IndexOf("Copying database...", StringComparison.Ordinal), run.Output);
+    }
+
+    [Fact]
+    public async Task Publish_without_a_changed_database_does_not_say_that_the_version_stays()
+    {
+        Assert.Equal(0, (await RunAsync(_work, "prepare")).Code);
+        File.WriteAllText(Path.Combine(_work, "icons", "hideout", "station.png"), "a new picture");
+
+        var run = await RunAsync(_work, "publish", "--version", PublishedVersion);
+
+        Assert.True(run.Code == 0, run.Error);
+        Assert.Contains("Published version", run.Output);
+        Assert.DoesNotContain("The version stays", run.Output);
+    }
+
+    #endregion
+
     #region Fixture
 
     private string PublishedDatabase => Path.Combine(_repo, "data", "v1", "tarkov_data.db");
@@ -94,6 +133,7 @@ public sealed class DataRefreshStartStateTests : IDisposable
         TestSqlite.BuildDatabaseAt(
             Path.Combine(channel, "tarkov_data.db"),
             "CREATE TABLE Items (Id TEXT PRIMARY KEY, Name TEXT NOT NULL); PRAGMA user_version = 1;");
+        File.WriteAllText(Path.Combine(channel, "db_version.txt"), PublishedVersion);
         return root;
     }
 
