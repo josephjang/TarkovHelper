@@ -167,6 +167,34 @@ public sealed class MapSectionsE2ETests : E2ETestBase
     }
 
     /// <summary>
+    /// A click on an objective centers the map on it, also on a map whose published name is not its
+    /// key ("Streets of Tarkov" is the key "StreetsOfTarkov"). The app saves the view when it
+    /// closes, so a map that did not move leaves the seeded position here.
+    /// </summary>
+    [E2EFact]
+    public void A_click_on_an_objective_centers_a_map_with_another_published_name()
+    {
+        foreach (var mapKey in new[] { "StreetsOfTarkov", "GroundZero" })
+        {
+            var configDir = NewQuietConfigDir(mapKey);
+            E2EDb.SeedSetting(configDir, "map.lastZoomLevel", "1.5");
+            E2EDb.SeedSetting(configDir, "map.lastTranslateX", "-251");
+            E2EDb.SeedSetting(configDir, "map.lastTranslateY", "41");
+            E2EDb.SeedProfileSetting(
+                configDir, ProfileService.PvpProfileId, SettingsService.KeyPlayerLevel, "30");
+
+            using var app = LaunchMaximized(configDir);
+            OpenMap(app);
+            var rows = app.GetTextsAndCheckBoxes(DrawerList);
+            app.ClickElement(rows.SkipWhile(row => row.Current.ControlType != ControlType.CheckBox).Skip(1).First());
+            app.CloseAndWaitForExit();
+
+            var view = (E2EDb.ReadSetting(configDir, "map.lastTranslateX"), E2EDb.ReadSetting(configDir, "map.lastTranslateY"));
+            Assert.True(view != ("-251", "41"), $"the click did not move the map {mapKey}");
+        }
+    }
+
+    /// <summary>
     /// R5: a database without the column. The grouping switch, the headers and the chips are gone,
     /// and the stored selection limits nothing and stays for later.
     /// </summary>
