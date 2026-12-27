@@ -118,7 +118,7 @@ work directory does not have yet.
   publishes has an item for the file. `compare` and `publish` name each icon
   file that they leave out for this reason.
 - R8: A publish leaves `data/index.json` as it is, byte for byte, when the
-  index already names the live data format.
+  comparison finds no reason to repair it.
 - R9: The editor no longer has the eight menu commands that the table below
   R16 marks as removed. The window of `Publish DB Update` goes with its
   command.
