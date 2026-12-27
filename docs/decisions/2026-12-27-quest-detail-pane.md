@@ -138,6 +138,8 @@ Six smaller defects are in the same pane:
 - A guide for a quest, or a jump from a quest to the Map tab. The two removed
   elements gave neither (D7). Each needs its own proposal: a guide needs
   published data, and a jump needs a decision about the map filters.
+- Localizing the trader names outside the pane: the trader filter and the Items
+  tab (D13).
 - Blocks that the user can collapse or reorder.
 - The detail panes of the Items, Collector and Hideout tabs.
 
@@ -295,6 +297,10 @@ Removal and wording:
   | Block title | Other choices | 다른 선택 | 他の選択肢 |
   | Block badge | Mutually exclusive | 상호 배타 | 相互排他 |
 
+- R18: Every trader name in the pane is the name in the app's language, as in
+  the Requirements lines today: the trader of the quest and the traders in the
+  warning and in Other Choices. A trader without a name in that language keeps
+  the English name.
 - R15: Automated tests cover these:
   - the block order of R1 for each of the six statuses
   - the two cases of R5 and R6
@@ -386,6 +392,12 @@ Removal and wording:
   condition is then explained on one side of the pair and not on the other. The
   words differ: in Next Quests the shown quest is the condition, and in
   Prerequisites the listed quest is.
+
+- **D13: The pane shows localized trader names.** The maintainer chose this on
+  2026-12-27, after the design review. Leaving the English names was rejected.
+  The pane then gives one trader two names, "Skier" in the fixed part and
+  "스키어" in Requirements. The cost is that the trader filter of the tab and the
+  Items tab still use the English names. Revisit when those change.
 
 - **D10: The scroll position resets on another quest and on a change of the block
   order.** Resetting on every refresh was rejected. A progress event from the
