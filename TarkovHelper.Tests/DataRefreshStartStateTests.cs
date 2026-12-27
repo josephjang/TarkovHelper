@@ -5,8 +5,8 @@ namespace TarkovHelper.Tests;
 
 /// <summary>
 /// What the steps of a data refresh do with a work directory that is not a fresh copy of the
-/// published state: files that a killed run left, a database without quests, and a database that
-/// changed.
+/// published state: files that a killed run left, a database without quests, a database that
+/// changed, and a copy of a database that is no longer the published one.
 /// <see cref="DataRefreshConsoleTests"/> covers the command line and the usual order of the steps.
 /// </summary>
 public sealed class DataRefreshStartStateTests : IDisposable
@@ -168,12 +168,88 @@ public sealed class DataRefreshStartStateTests : IDisposable
         Assert.DoesNotContain("The version stays", run.Output);
     }
 
+    [Fact]
+    public async Task Publish_refuses_to_replace_a_database_that_was_published_after_prepare()
+    {
+        var other = _temp.NewFolder("other");
+        Assert.Equal(0, (await RunAsync(_work, "prepare")).Code);
+        Assert.Equal(0, (await RunAsync(other, "prepare")).Code);
+        TestSqlite.BuildDatabaseAt(
+            Path.Combine(other, "tarkov_data.db"), "INSERT INTO Items VALUES ('nuts', 'Corrected by hand')");
+        Assert.Equal(0, (await RunAsync(other, "publish", "--version", "1.0.11")).Code);
+        TestSqlite.BuildDatabaseAt(WorkDatabase, "INSERT INTO Items VALUES ('bolts', 'Bolts')");
+        var before = ChannelFiles();
+
+        var run = await RunAsync(_work, "publish", "--version", "1.0.12");
+
+        Assert.Equal(1, run.Code);
+        Assert.Contains("is no longer the one that this work directory started from", run.Error);
+        Assert.Contains("Run the step 'prepare' in a new work directory", run.Error);
+        Assert.Equal(before, ChannelFiles());
+        TestFiles.AssertSameBytes(Path.Combine(other, "tarkov_data.db"), PublishedDatabase);
+    }
+
+    [Fact]
+    public async Task Publish_can_run_again_from_the_work_directory_that_published_last()
+    {
+        Assert.Equal(0, (await RunAsync(_work, "prepare")).Code);
+        foreach (var (item, version) in new[] { ("bolts", "1.0.11"), ("nuts", "1.0.12"), ("wires", "1.0.13") })
+        {
+            TestSqlite.BuildDatabaseAt(WorkDatabase, $"INSERT INTO Items VALUES ('{item}', '{item}')");
+
+            var run = await RunAsync(_work, "publish", "--version", version);
+
+            Assert.True(run.Code == 0, run.Error);
+            TestFiles.AssertSameBytes(WorkDatabase, PublishedDatabase);
+        }
+    }
+
+    [Fact]
+    public async Task Publish_refuses_a_work_directory_without_a_record_of_its_start_database()
+    {
+        Assert.Equal(0, (await RunAsync(_work, "prepare")).Code);
+        File.Delete(Path.Combine(_work, "start_database.sha256"));
+        TestSqlite.BuildDatabaseAt(WorkDatabase, "INSERT INTO Items VALUES ('bolts', 'Bolts')");
+        var before = ChannelFiles();
+
+        var run = await RunAsync(_work, "publish", "--version", "1.0.11");
+
+        Assert.Equal(1, run.Code);
+        Assert.Contains("has no record of the published database that it started from", run.Error);
+        Assert.Contains("Run the step 'prepare' in a new work directory", run.Error);
+        Assert.Equal(before, ChannelFiles());
+    }
+
+    /// <summary>
+    /// A person makes the folder of a new data format, see the data channel design. The first
+    /// publish into it replaces no database, so it can lose nothing.
+    /// </summary>
+    [Fact]
+    public async Task Publish_fills_the_empty_folder_of_a_new_data_format()
+    {
+        Assert.Equal(0, (await RunAsync(_work, "prepare")).Code);
+        var later = Path.Combine(_repo, "data", "v2");
+        Directory.CreateDirectory(later);
+
+        var run = await RunAsync(_work, "publish", "--version", "2.0.0");
+
+        Assert.True(run.Code == 0, run.Error);
+        TestFiles.AssertSameBytes(WorkDatabase, Path.Combine(later, "tarkov_data.db"));
+    }
+
     #endregion
 
     #region Fixture
 
     private string PublishedDatabase => Path.Combine(_repo, "data", "v1", "tarkov_data.db");
     private string WorkDatabase => Path.Combine(_work, "tarkov_data.db");
+
+    /// <summary>Every file of the data channel with the digest of its content.</summary>
+    private List<string> ChannelFiles() => Directory
+        .EnumerateFiles(Path.Combine(_repo, "data"), "*", SearchOption.AllDirectories)
+        .Order(StringComparer.Ordinal)
+        .Select(path => $"{path} {TestDigest.Sha256Hex(path)}")
+        .ToList();
 
     private async Task<(int Code, string Output, string Error)> RunAsync(params string[] args)
     {
