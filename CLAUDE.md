@@ -30,7 +30,9 @@ dotnet run --project TarkovHelper/TarkovHelper.csproj
 | Project | Description |
 |---------|-------------|
 | **TarkovHelper** | Main WPF application for tracking quests, hideouts, items |
-| **TarkovDBEditor** | Database editor tool for managing tarkov_data.db (see `TarkovDBEditor/CLAUDE.md` for details) |
+| **TarkovDataPipeline** | Library that downloads the game data, builds tarkov_data.db and publishes it (see `TarkovDataPipeline/CLAUDE.md` for details) |
+| **TarkovDBEditor** | Database editor tool for viewing and correcting tarkov_data.db (see `TarkovDBEditor/CLAUDE.md` for details) |
+| **tools/DataRefresh** | Console tool that runs the steps of a data refresh with TarkovDataPipeline (procedure in `docs/database-update-mechanism.md`) |
 | **tools/DataDiff** | Console tool that compares two published databases into the markdown report a regeneration is reviewed against |
 
 ## Documentation & Change Proposals

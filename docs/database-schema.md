@@ -1,6 +1,6 @@
 # TarkovHelper Database Schema
 
-TarkovDBEditor에서 생성/관리하는 SQLite 데이터베이스 스키마 문서입니다.
+TarkovDataPipeline이 생성하고 TarkovDBEditor에서 확인하고 고치는 SQLite 데이터베이스의 스키마 문서입니다.
 TarkovHelper 앱에서 이 DB를 읽어 퀘스트, 아이템, 하이드아웃, 맵 마커 등의 데이터를 활용합니다.
 
 ---

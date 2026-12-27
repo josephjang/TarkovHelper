@@ -19,7 +19,7 @@ TarkovHelper는 두 가지 자동 업데이트 채널을 가집니다:
 
 ```
 ┌─────────────────────────────────────────────────────────────────────────┐
-│                        TarkovDBEditor (별도 도구)                        │
+│                    tools/DataRefresh (별도 콘솔 도구)                    │
 │  ┌─────────────┐   ┌──────────────┐   ┌─────────────────────────────┐  │
 │  │ tarkov.dev  │ → │  Wiki 캐시   │ → │  tarkov_data.db 생성/갱신   │  │
 │  │    API      │   │   저장       │   │                             │  │
@@ -59,13 +59,15 @@ TarkovHelper는 두 가지 자동 업데이트 채널을 가집니다:
 
 ## 데이터 흐름
 
-### 1. TarkovDBEditor에서 데이터 수집
+### 1. TarkovDataPipeline에서 데이터 수집
 
-TarkovDBEditor는 다음 소스에서 데이터를 수집합니다:
+`TarkovDataPipeline`은 데이터를 수집하고 DB를 만들고 발행하는 라이브러리입니다. 콘솔 프로그램
+`tools/DataRefresh`가 이 라이브러리를 실행합니다. 편집기(`TarkovDBEditor`)는 만들어진 DB를 사람이
+확인하고 고칠 때 사용합니다. 라이브러리는 다음 소스에서 데이터를 수집합니다:
 
 #### tarkov.dev JSON API (json.tarkov.dev)
 
-`TarkovDBEditor/Services/TarkovDevJsonClient.cs`가 읽습니다. GraphQL 엔드포인트는
+`TarkovDataPipeline/Services/TarkovDevJsonClient.cs`가 읽습니다. GraphQL 엔드포인트는
 2026-07-22경부터 "GraphQL server unavailable"만 돌려주며, 관리자들이 가리키는 대체
 경로가 이 JSON API입니다(tarkov.dev 프론트엔드도 같은 것을 씁니다).
 
@@ -81,23 +83,23 @@ GET https://json.tarkov.dev/regular/hideout    # 하이드아웃 스테이션
 번역 대상 문자열은 데이터 파일에 `"<taskId> name"` 같은 **키**로만 들어 있어 옆의
 로케일 파일에서 찾아야 합니다.
 
-캐시 파일은 `wiki_data/cache/tarkov_dev_*.json`이며, 파일마다 모양 번호(`shape`)가 있습니다.
-지금 편집기가 읽는 모양의 온전한 캐시 파일이 있을 때만
+캐시 파일은 작업 디렉터리의 `wiki_data/cache/tarkov_dev_*.json`이며, 파일마다 모양 번호(`shape`)가 있습니다.
+지금 파이프라인이 읽는 모양의 온전한 캐시 파일이 있을 때만
 `wiki_data/cache/tarkov_dev_etags.json`에 저장된 ETag로 조건부 요청을 보냅니다. 데이터 파일과
 로케일 파일이 모두 304면 기존 캐시를 그대로 두고, 하나라도 바뀌면 그룹 전체를 다시
 읽습니다(304에는 본문이 없으므로). 캐시 파일이 없거나 손상되었거나 모양이 다르면 조건 없이
 전체를 다시 받습니다. 새로고침은 손상된 파일과 모양이 다른 파일을 읽지 않고 멈추며,
-`Debug > Cache Tarkov Dev Data`를 실행하라고 알려 줍니다.
+`fetch` 단계를 실행하라고 알려 줍니다.
 
 빈 응답은 성공이 아니라 **실패**입니다. 200에 오류 본문이 실려 와 빈 집합으로 파싱되고
 그것이 캐시를 `{}`로 덮어쓴 것이 2026년 1월 재생성의 원인이었고, 그 뒤 7개월 동안
 퍼블리시된 모든 퀘스트와 아이템의 `BsgId`가 NULL이었습니다.
 
 #### Wiki 데이터 캐싱
-- `TarkovDBEditor/Services/WikiCacheService.cs`: Wiki 페이지 캐싱
-- `TarkovDBEditor/Services/WikiQuestService.cs`: Wiki 퀘스트 파싱
-- `TarkovDBEditor/Services/MediaWikiExportClient.cs`: 페이지 본문을 가져오는 요청
-- 캐시 위치: `TarkovDBEditor/wiki_data/`
+- `TarkovDataPipeline/Services/WikiCacheService.cs`: Wiki 페이지 캐싱
+- `TarkovDataPipeline/Services/WikiQuestService.cs`: Wiki 퀘스트 파싱
+- `TarkovDataPipeline/Services/MediaWikiExportClient.cs`: 페이지 본문을 가져오는 요청
+- 캐시 위치: 작업 디렉터리의 `wiki_data/`
 
 페이지 본문은 `api.php`의 export
 (`action=query&export=1&exportnowrap=1&titles=...`)로 받아옵니다.
@@ -124,58 +126,135 @@ JSON API가 담당합니다. 어느 쪽이 이기는지는
 
 ### 2. DB 파일 생성/업데이트
 
-**핵심 서비스**: `TarkovDBEditor/Services/RefreshDataService.cs`
+**핵심 서비스**: `TarkovDataPipeline/Services/RefreshDataService.cs`
 
 ```csharp
-public async Task<RefreshResult> RefreshDataFromCacheAsync(
+public async Task<RefreshResult> RefreshDataAsync(
     string databasePath,
-    TarkovDevDataService? tarkovDevService = null,
-    WikiCacheService? wikiCacheService = null,
     Action<string>? progress = null,
     CancellationToken cancellationToken = default)
 {
-    // 1. 기존 DB에서 Items 로드
-    // 2. 기존 Quests 행 로드 (정체성 승계의 근거)
-    // 3. 캐시된 Quests 로드 + QuestIdentityResolver로 정체성 결정
-    // 4. DB 업데이트 (Quests, Requirements, TraderRequirements, Objectives 등)
-    // 5. Traders 업데이트
+    // 1. 기존 Quests, Items 행 로드 (정체성 승계의 근거)
+    // 2. 기존 DB의 외부 ID와 tarkov.dev 캐시 확인 (문제가 있으면 여기서 중단)
+    // 3. Wiki에서 아이템 목록 수집, 없는 아이콘 다운로드
+    // 4. 캐시된 Quests 로드 + QuestIdentityResolver로 정체성 결정
+    // 5. DB 업데이트 (Items, Quests, Requirements, TraderRequirements, Objectives 등)
+    // 6. Traders 업데이트
 }
 ```
 
 #### 재생성 절차 (운영자 런북)
 
-전체 절차와 각 단계의 기대값은
-`docs/decisions/feature-quest-data-1-1-refresh.spec.md`의 "Regeneration procedure
-(operator runbook)"에 있습니다. 요약:
+이 절은 재생성 절차 전체를 설명합니다. 모든 명령은 저장소 루트에서 실행합니다. 데이터를 만들고
+발행하는 단계는 `tools/DataRefresh`가 실행합니다.
 
-1. 퍼블리시된 `data/v1/tarkov_data.db`를 편집기 작업 DB로 복사한다(승계와 승인 상태는
-   현재 배포본 기준으로 계산되어야 하므로).
-2. `Debug > Backfill external IDs from snapshot...`로 1.0.7 스냅샷의 `BsgId`를 채운다.
-   **이 단계를 건너뛰면 새로고침이 시작을 거부합니다.** 외부 ID가 없으면 1.1에서
-   이름이 바뀐 퀘스트 91개가 새 키를 받고, 설치된 모든 빌드에서 그 진행 상황이
-   떨어져 나갑니다.
-3. `Debug > Cache Tarkov Dev Data` (tasks, items, traders, hideout).
-4. `Debug > Export Wiki Quests` (위키 크롤; `api.php` export).
-5. `Debug > Fetch Wiki Data` (아이템 + 아이콘 + 퀘스트 + 트레이더, 한 트랜잭션).
-   실행하기 전에 `TarkovHelper/Assets/icons`의 아이콘을 `wiki_data/icons`에 복사한다.
-   이미 있는 아이콘은 다시 받지 않습니다. 게임 기록이 있는 아이템의 그림 링크가
-   끊어져 있거나 받은 내용이 그림이 아니면 실행이 DB를 쓰기 전에 멈추고, 직접 넣을
-   파일의 이름을 알려 줍니다.
-   그림이 없는 아이템이 10개를 넘으면 오류 창에는 10개만 나오고, 전체 목록과 링크는 실행 로그에 있습니다.
-6. `Debug > Refresh Hideout Data`.
-7. `dotnet run --project tools/DataDiff -- data/v1/tarkov_data.db <후보.db>
-   --icons TarkovHelper/Assets/icons --log wiki_data/logs/refresh_<ts>.json --out report.md`
-   로 비교 리포트를 만들고 검토한다. Windows PowerShell 5.1에서 `>`로 저장하면 한국어와
-   일본어 이름이 깨질 수 있으므로 `--out`을 사용합니다. 이 리포트가 퍼블리시 전에 읽는 산출물이며,
-   퍼블리시 PR에 첨부합니다. `Map positions` 절에서 옮겨지거나 문구가 바뀌거나
-   지도가 바뀌거나 없어진 위치를 하나씩 확인하고, 잘못된 위치는 후보 DB에서 고칩니다.
-   없어진 위치의 좌표는 실행 로그의 `[POSITION Dropped]` 줄에 남아 있습니다.
-   `Loyalty sections` 절에서는 섹션별 개수와 퀘스트마다의 섹션을 확인합니다.
-   `Loyalty sections against the JSON API` 절에 나온 퀘스트는 위키 페이지를 고쳐야 바로잡힙니다.
-8. 테스트 스위트를 후보 DB로 돌린다. 레거시 스모크(`LegacySmokeE2ETests`)는
-   `data/v1`을 읽는 배포 빌드(v2026.8.0 이후)마다 한 번씩 돌린다. 빌드 폴더는
-   `TARKOVHELPER_LEGACY_APP_DIR`로, 후보 DB는 `TARKOVHELPER_CANDIDATE_DB`로 지정한다.
-9. `Tools > Publish DB Update`.
+```powershell
+dotnet run --project tools/DataRefresh -- <work-dir> <step> [<step> ...] [--version <token>] [--repo <path>]
+```
+
+`<work-dir>`는 작업 디렉터리입니다. 후보 DB, 캐시, 아이콘, 로그가 모두 이 디렉터리에 생깁니다.
+Git이 작업 파일을 새 파일로 표시하지 않도록 저장소 밖의 새 디렉터리를 사용하는 것이 좋습니다.
+아래 예시는 `D:\tarkov-refresh`를 사용합니다. 한 명령에 단계를 여러 개 적으면 적은 순서대로
+실행하고, 실패한 단계에서 멈춥니다. `--repo`는 저장소 밖에서 실행할 때 저장소 루트를 지정합니다.
+
+| 단계 | 하는 일 | 이 단계가 대신하는 이전 편집기 메뉴 |
+|---|---|---|
+| `prepare` | 발행된 DB와 아이콘을 작업 디렉터리로 복사합니다. | 없음 (손으로 하던 복사) |
+| `fetch` | 게임 데이터와 위키 퀘스트 페이지를 캐시에 받습니다. | `Debug > Cache Tarkov Dev Data`, `Debug > Export Wiki Quests` |
+| `refresh` | 아이템, 퀘스트, 트레이더를 DB에 쓰고 없는 아이콘을 받습니다. | `Debug > Fetch Wiki Data` |
+| `hideout` | 하이드아웃 데이터를 DB에 쓰고 없는 아이콘을 받습니다. | `Debug > Refresh Hideout Data` |
+| `compare` | 발행하면 바뀔 파일을 출력합니다. 아무것도 쓰지 않습니다. | `Tools > Publish DB Update` 창의 비교 |
+| `publish` | 다시 비교한 뒤 바뀐 파일을 저장소에 씁니다. | `Tools > Publish DB Update` 창의 Publish 버튼 |
+
+이전 메뉴 `Debug > Export Wiki Item Categories`, `Debug > Refresh Data (from Cache)`,
+`Debug > Backfill external IDs from snapshot`은 대신하는 단계 없이 없어졌습니다.
+
+프로그램은 모든 단계가 끝나면 코드 0으로, 단계가 실패하면 코드 1로 끝납니다. 명령줄이 잘못되었으면
+아무 단계도 실행하지 않고 코드 2로 끝납니다.
+
+1. **후보 DB를 만듭니다.**
+
+   ```powershell
+   dotnet run --project tools/DataRefresh -- D:\tarkov-refresh prepare fetch refresh hideout compare
+   ```
+
+   - `prepare`는 `data/v<N>/tarkov_data.db`를 복사합니다. 퀘스트의 키와 사람이 승인한 상태를
+     현재 배포본에서 이어받아야 하기 때문입니다. 작업 디렉터리에 DB가 이미 있으면 `prepare`가
+     실패합니다. 사람이 고친 후보 DB를 덮어쓰지 않기 위한 동작입니다.
+   - `fetch`는 게임 데이터의 일부라도 받지 못하면 실패합니다. 이때 이전 캐시 파일은 그대로
+     남습니다. 원인을 해결한 뒤 `fetch`부터 다시 실행합니다.
+   - `refresh`는 외부 ID(`BsgId`)가 없는 DB를 거부합니다. 외부 ID가 없으면 이름이 바뀐 퀘스트가
+     새 키를 받고, 설치된 모든 빌드에서 그 퀘스트의 진행 상황이 떨어져 나가기 때문입니다. 이
+     오류가 나면 새 작업 디렉터리에서 `prepare`부터 시작합니다.
+   - 이미 있는 아이콘은 다시 받지 않습니다. 게임 기록이 있는 아이템의 그림 링크가 끊어져 있거나
+     받은 내용이 그림이 아니면 `refresh`가 DB를 쓰기 전에 멈추고, 작업 디렉터리의
+     `wiki_data/icons`에 직접 넣을 파일의 이름을 알려 줍니다. 그림이 없는 아이템이 10개를 넘으면
+     오류 메시지에는 10개만 나오고, 전체 목록과 링크는 실행 로그에 있습니다.
+
+   단계가 실패하면 원인을 해결하고 그 단계부터 다시 실행합니다. 예를 들어 `refresh`가 실패했으면
+   `refresh hideout compare`를 실행합니다.
+
+2. **비교 리포트를 만들고 검토합니다.**
+
+   ```powershell
+   dotnet run --project tools/DataDiff -- data/v1/tarkov_data.db D:\tarkov-refresh\tarkov_data.db `
+       --icons D:\tarkov-refresh\wiki_data\icons `
+       --log D:\tarkov-refresh\wiki_data\logs\refresh_<ts>.json `
+       --out D:\tarkov-refresh\report.md
+   ```
+
+   Windows PowerShell 5.1에서 `>`로 저장하면 한국어와 일본어 이름이 깨질 수 있으므로 `--out`을
+   사용합니다. 이 리포트가 퍼블리시 전에 읽는 산출물이며, 퍼블리시 PR에 첨부합니다.
+
+   - `Map positions` 절에서는 옮겨지거나 문구가 바뀌거나 지도가 바뀌거나 없어진 위치를 하나씩
+     확인합니다. 없어진 위치의 좌표는 실행 로그의 `[POSITION Dropped]` 줄에 남아 있습니다.
+   - `Loyalty sections` 절에서는 섹션별 개수와 퀘스트마다의 섹션을 확인합니다.
+     `Loyalty sections against the JSON API` 절에 나온 퀘스트는 위키 페이지를 고쳐야 바로잡힙니다.
+
+3. **잘못된 값을 편집기에서 고칩니다.** 고칠 값이 없으면 이 단계를 건너뜁니다.
+
+   ```powershell
+   dotnet run --project TarkovDBEditor -- D:\tarkov-refresh\tarkov_data.db
+   ```
+
+   편집기는 첫 번째 인자로 받은 DB를 열고, 창 제목에 그 경로를 표시합니다. 인자가 없으면 편집기의
+   빌드 출력에 있는 DB를 엽니다. 고친 뒤에는 편집기를 닫고, 비교 리포트를 다시 만들어 확인합니다.
+
+4. **배포된 빌드가 후보 DB를 읽는지 확인합니다.** 레거시 스모크(`LegacySmokeE2ETests`)를
+   `data/v1`을 읽는 배포 빌드(v2026.8.0 이후)마다 한 번씩 실행합니다. 빌드 폴더는
+   `TARKOVHELPER_LEGACY_APP_DIR`로, 후보 DB는 `TARKOVHELPER_CANDIDATE_DB`로 지정합니다.
+
+   ```powershell
+   $env:TARKOVHELPER_LEGACY_APP_DIR = '<압축을 푼 릴리즈 폴더>'
+   $env:TARKOVHELPER_CANDIDATE_DB = 'D:\tarkov-refresh\tarkov_data.db'
+   dotnet test TarkovHelper.Tests -c Release --filter "FullyQualifiedName~LegacySmokeE2ETests"
+   ```
+
+5. **저장소에 발행합니다.**
+
+   ```powershell
+   dotnet run --project tools/DataRefresh -- D:\tarkov-refresh compare
+   dotnet run --project tools/DataRefresh -- D:\tarkov-refresh publish --version <token>
+   ```
+
+   DB가 바뀌었으면 `--version`이 필요합니다. 같은 토큰을 유지하려면 `compare`가 출력하는 발행된
+   토큰을 그대로 지정합니다. DB가 바뀌지 않았으면 토큰도 바뀌지 않으므로 `--version`을 생략합니다.
+   후보 DB의 `Items`에 없는 아이템의 아이콘은 새로 발행하지 않으며, 그 이름을 `left out` 줄에
+   출력합니다.
+
+   `publish`가 중간에 멈추면 새 DB는 `data/v<N>/`에 있는데 매니페스트는 이전 DB를 설명하는 상태가
+   될 수 있습니다. 이 상태에서 다시 실행하면 `publish`는 새 DB를 이전 토큰으로 발행하지 않고
+   실패합니다. Git으로 `data/`와 `TarkovHelper/Assets`를 되돌린 다음 같은 명령을 다시 실행합니다.
+
+6. **발행한 파일로 테스트를 실행합니다.** 발행된 DB의 내용과 스키마를 검사하는 테스트는
+   `data/v<N>/`을 읽으므로, `publish`가 끝난 뒤에 실행합니다.
+
+   ```powershell
+   dotnet build TarkovHelper.sln -c Release
+   dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
+   ```
+
+7. **발행한 파일을 커밋합니다.** 방법은 아래 "개발자 워크플로우" 절에 있습니다.
 
 ### 3. 앱 릴리즈 패키징
 
@@ -424,7 +503,7 @@ digest를 정확히 고정합니다.
 1. 새 디렉터리 `data/v<N+1>/`를 만들고 새 데이터를 넣습니다 (도구가 아니라 사람이, 앱의 pin을
    올리는 같은 PR에서).
 2. 이하 format 엔드포인트에는 더 이상 쓰지 않습니다. **덧붙이지도 고치지도 않습니다.**
-3. `data/index.json`의 `currentDataFormatVersion`가 새 값을 가리킵니다 (발행 도구가 매번 자동으로 씀).
+3. `data/index.json`의 `currentDataFormatVersion`가 새 값을 가리킵니다 (값이 다르면 발행 도구가 자동으로 고칩니다).
 
 뒤에 남은 빌드는 자기 pin과 `currentDataFormatVersion`를 비교해서 스스로 알아냅니다. 그래서 지나간
 엔드포인트 디렉터리는 **다시는 수정되지 않고**, bump 시점에 사람이 손으로 표시를 덧붙이는 단계도
@@ -530,15 +609,13 @@ WHERE MapName = @MapName
 **DB만 갱신** (앱 릴리즈 불필요):
 
 ```
-1. TarkovDBEditor 실행 → "Refresh Data"
-   - tarkov.dev API에서 최신 데이터 가져옴
-   - Wiki 데이터 캐시 업데이트
-   - tarkov_data.db 업데이트
-2. Map Editor에서 마커 편집 (필요시)
-3. Data Publish 창에서 publish
+1. `tools/DataRefresh`의 prepare, fetch, refresh, hideout, compare 단계를 실행
+   - 명령과 검토할 내용은 위의 "재생성 절차 (운영자 런북)" 절에 있음
+2. 작업 디렉터리의 DB를 편집기로 열어 마커나 값을 수정 (필요시)
+3. `tools/DataRefresh`의 publish 단계를 실행
    - DB, manifest.json, db_version.txt를 live format(`data/v<N>/`, 저장소에 있는 가장 높은
      v 디렉터리)에 씀
-   - `data/index.json`의 currentDataFormat를 갱신
+   - `data/index.json`은 없거나 내용이 틀렸을 때만 씀
    - `TarkovHelper/Assets/`의 레거시 DB와 db_version.txt는 건드리지 않음
    - 아이콘/맵/설정은 기존대로 Assets/에만 (앱 릴리즈로 배포되는 자산)
 4. **복사된 엔드포인트 파일을 한 커밋에 함께** main에 커밋/push
@@ -589,10 +666,18 @@ WHERE MapName = @MapName
 - `Services/UserDataDbService.cs` - 사용자 데이터 관리
 - `Services/MigrationService.cs` - 버전 마이그레이션
 
-### TarkovDBEditor
+### TarkovDataPipeline
 - `Services/RefreshDataService.cs` - 데이터 새로고침
+- `Services/HideoutDataService.cs` - 하이드아웃 데이터 새로고침
 - `Services/TarkovDevDataService.cs` - API 연동
 - `Services/WikiCacheService.cs` - Wiki 캐싱
+- `Services/DataPublishService.cs` - 발행된 데이터와의 비교와 발행
+
+### tools/DataRefresh
+- `Program.cs` - 명령줄 해석
+- `RefreshSteps.cs` - 재생성 단계
+
+### TarkovDBEditor
 - `Services/MapMarkerService.cs` - 맵 마커 관리
 - `Services/DatabaseService.cs` - DB 코어 서비스
 

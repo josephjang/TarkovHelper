@@ -4,6 +4,8 @@
   repository guidance.
 - Before changing files under `TarkovHelper/`, also read and follow
   `TarkovHelper/CLAUDE.md`.
+- Before changing files under `TarkovDataPipeline/` or `tools/DataRefresh/`, also
+  read and follow `TarkovDataPipeline/CLAUDE.md`.
 - Before changing files under `TarkovDBEditor/`, also read and follow
   `TarkovDBEditor/CLAUDE.md`.
 - More specific project guidance overrides repository-wide guidance when the
