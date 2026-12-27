@@ -49,6 +49,12 @@ the objectives before the prerequisites. 98 quests have both a prerequisite and
 required items. For each of them the prerequisites come after the item rows and
 after the objectives.
 
+Three conditions have no line in the pane at all: the game edition, the prestige
+level and the faction. They make a quest Unavailable, and 52 quests have one of
+them: 13 an edition, 3 a prestige level and 36 a faction. A player at level 15
+without the EOD edition who opens Airmail reads one line in Requirements, the
+level, in the color of a met requirement. Only the badge "EOD" names the cause.
+
 **Does this quest fail another quest?** 12 quests have other choices. Completing
 one of them marks the others Failed, and the game does not let the player undo
 that choice. The pane states this in its last block.
@@ -150,6 +156,12 @@ Block order:
   A block without content does not show, as today.
 - R2: The Kappa quests block of the Collector quest comes directly after
   Prerequisites in both orders.
+- R16: Requirements also shows a line for the edition that the quest needs or
+  excludes, for its prestige level and for its faction. The order of the lines
+  is the order in which `QuestProgressService.GetStatus` checks the conditions:
+  edition, prestige level, faction, player level, Scav karma, trader loyalty.
+  The color of a line says whether the condition is met, by the same rule that
+  `GetStatus` applies.
 - R3: When the status of the shown quest changes, the block order changes in the
   same refresh as the status badge.
 - R4: When the pane changes to another quest, it shows that quest from the top.
@@ -244,6 +256,10 @@ Removal and wording:
   | Block title | Required Items | 필요 아이템 | 必要アイテム |
   | Item kinds | Hand over, Required, Optional | 제출, 필요, 선택 | 納品, 必要, 任意 |
   | Block title | Requirements | 요구 조건 | 必要条件 |
+  | Requirement line (new) | Edition: EOD | 에디션: EOD | エディション: EOD |
+  | Requirement line (new) | Not for the Unheard edition | Unheard 에디션은 진행할 수 없음 | Unheardエディションは対象外 |
+  | Requirement line (new) | Prestige 2 (Current: 0) | 프레스티지 2 (현재: 0) | プレステージ 2 (現在: 0) |
+  | Requirement line (new) | Faction: BEAR | 진영: BEAR | 陣営: BEAR |
   | Block title | Prerequisites | 선행 퀘스트 | 先行クエスト |
   | Group label | OR group | OR 그룹 | ORグループ |
   | Block title (new) | Next quests | 후속 퀘스트 | 後続クエスト |
@@ -324,6 +340,14 @@ Removal and wording:
   waits for two sets of quests: its prerequisites and the Kappa quests.
   `feature-kappa-collector-1-1.md` keeps the two sets apart, so they stay two
   blocks, one after the other.
+
+- **D11: Requirements lists every condition that can make a quest
+  Unavailable.** The maintainer chose this on 2026-12-27, after the design
+  review. Leaving the badge as the only place was rejected. The first goal is
+  that a blocked quest shows first what holds it, and 27 of the 36 faction
+  quests have neither a line in Requirements nor a prerequisite. The DSP decode
+  count is the one condition of `GetStatus` that gets no line, because no quest
+  in the published database has it.
 
 - **D10: The scroll position resets on another quest only.** Resetting on every
   refresh was rejected. A progress event from the game log would then move the
