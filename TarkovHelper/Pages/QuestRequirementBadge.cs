@@ -115,14 +115,7 @@ internal static class QuestRequirementBadge
             }
 
             case QuestGate.RequiredEdition:
-            {
-                var requiredEdition = task.RequiredEdition?.ToLowerInvariant();
-                if (requiredEdition == "eod" || requiredEdition == "edge_of_darkness")
-                    return "EOD";
-                if (requiredEdition == "unheard" || requiredEdition == "the_unheard")
-                    return "Unheard";
-                return null;
-            }
+                return EditionName(task.RequiredEdition);
 
             case QuestGate.ExcludedEdition:
                 // The player owns an edition the quest bars, so neither edition name would be
@@ -133,15 +126,32 @@ internal static class QuestRequirementBadge
                 return $"P.{task.RequiredPrestigeLevel}";
 
             case QuestGate.Faction:
-            {
-                var faction = task.Faction?.ToLowerInvariant();
-                if (faction == "bear") return "BEAR";
-                if (faction == "usec") return "USEC";
-                return null;
-            }
+                return FactionName(task.Faction);
 
             default:
                 return null;
         }
     }
+
+    /// <summary>
+    /// The short name of an edition as the data spells it, or null for one that the app does not
+    /// know. The badge and the Requirements line of the detail pane both show it.
+    /// </summary>
+    internal static string? EditionName(string? edition) => edition?.ToLowerInvariant() switch
+    {
+        "eod" or "edge_of_darkness" => "EOD",
+        "unheard" or "the_unheard" => "Unheard",
+        _ => null,
+    };
+
+    /// <summary>
+    /// The name of a faction as the game writes it, or null for one that the app does not know.
+    /// Shared like <see cref="EditionName"/>.
+    /// </summary>
+    internal static string? FactionName(string? faction) => faction?.ToLowerInvariant() switch
+    {
+        "bear" => "BEAR",
+        "usec" => "USEC",
+        _ => null,
+    };
 }

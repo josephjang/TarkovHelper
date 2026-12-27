@@ -40,6 +40,8 @@ public class LocalizationHeaderStringsTests
         // partial but are checked by the same completeness rule, and the loyalty line arrived
         // beside two English literals that moved here with it
         // (feature-quest-loyalty-gating.spec.md).
+        "RequirementEditionFormat", "RequirementExcludedEditionFormat", "RequirementPrestigeFormat",
+        "RequirementFactionFormat",
         "RequirementLevelFormat", "RequirementScavKarmaFormat", "RequirementLoyaltyFormat",
         // Quest detail Kappa section and the Kappa quest list window
         // (feature-kappa-collector-1-1.spec.md, Design 4): one count, one label, app-wide.
@@ -71,6 +73,8 @@ public class LocalizationHeaderStringsTests
         "HeaderUpdateForDataTooltipFormat",
         "SettingsCurrentVersionFormat", "SettingsUpdateToFormat", "TimeMinutesAgoFormat",
         "ProfileResetTargetFormat", "ProfileResetSuccessFormat", "ProfileResetConfirmButtonFormat",
+        "RequirementEditionFormat", "RequirementExcludedEditionFormat", "RequirementPrestigeFormat",
+        "RequirementFactionFormat",
         "RequirementLevelFormat", "RequirementScavKarmaFormat", "RequirementLoyaltyFormat",
         "KappaCountFormat", "KappaQuestListTitle", "CollectorStatsFormat",
     };
@@ -84,6 +88,10 @@ public class LocalizationHeaderStringsTests
         from language in new[] { AppLanguage.EN, AppLanguage.KO, AppLanguage.JA }
         from key in new[]
         {
+            ("RequirementEditionFormat", 1),
+            ("RequirementExcludedEditionFormat", 1),
+            ("RequirementPrestigeFormat", 2),
+            ("RequirementFactionFormat", 1),
             ("RequirementLevelFormat", 2),
             ("RequirementScavKarmaFormat", 3),
             ("RequirementLoyaltyFormat", 3),

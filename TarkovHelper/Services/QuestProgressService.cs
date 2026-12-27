@@ -681,46 +681,37 @@ namespace TarkovHelper.Services
         private static QuestGate? UnmetEditionGate(
             TarkovTask task, ProfileSettingsSnapshot settings)
         {
-            // Check required edition (EOD and Unheard are independent)
-            if (!string.IsNullOrEmpty(task.RequiredEdition))
-            {
-                var requiredEdition = task.RequiredEdition.ToLowerInvariant();
-
-                // EOD edition requirement - only EOD checkbox matters
-                if (requiredEdition == "eod" || requiredEdition == "edge_of_darkness")
-                {
-                    if (!settings.HasEodEditionOrDefault)
-                        return QuestGate.RequiredEdition;
-                }
-                // Unheard edition requirement - only Unheard checkbox matters
-                else if (requiredEdition == "unheard" || requiredEdition == "the_unheard")
-                {
-                    if (!settings.HasUnheardEditionOrDefault)
-                        return QuestGate.RequiredEdition;
-                }
-            }
-
-            // Check excluded edition
-            if (!string.IsNullOrEmpty(task.ExcludedEdition))
-            {
-                var excludedEdition = task.ExcludedEdition.ToLowerInvariant();
-
-                // Excluded from EOD edition
-                if (excludedEdition == "eod" || excludedEdition == "edge_of_darkness")
-                {
-                    if (settings.HasEodEditionOrDefault)
-                        return QuestGate.ExcludedEdition;
-                }
-                // Excluded from Unheard edition
-                else if (excludedEdition == "unheard" || excludedEdition == "the_unheard")
-                {
-                    if (settings.HasUnheardEditionOrDefault)
-                        return QuestGate.ExcludedEdition;
-                }
-            }
-
+            if (!IsRequiredEditionMet(task, settings)) return QuestGate.RequiredEdition;
+            if (!IsExcludedEditionMet(task, settings)) return QuestGate.ExcludedEdition;
             return null;
         }
+
+        /// <summary>
+        /// Whether the account owns the edition the quest requires. The first of the two rules
+        /// behind <see cref="UnmetEditionGate"/>, on its own so that the detail pane colors the
+        /// line of this edition by it.
+        /// </summary>
+        internal static bool IsRequiredEditionMet(TarkovTask task, ProfileSettingsSnapshot settings)
+            => OwnsEdition(task.RequiredEdition, settings) ?? true;
+
+        /// <summary>
+        /// Whether the account does not own the edition the quest bars. The second of the two
+        /// rules behind <see cref="UnmetEditionGate"/>.
+        /// </summary>
+        internal static bool IsExcludedEditionMet(TarkovTask task, ProfileSettingsSnapshot settings)
+            => !(OwnsEdition(task.ExcludedEdition, settings) ?? false);
+
+        /// <summary>
+        /// Whether the account owns the named edition. EOD and Unheard are independent. Null when
+        /// the quest names no edition, or one that the app does not know: it then gates nothing.
+        /// </summary>
+        private static bool? OwnsEdition(string? edition, ProfileSettingsSnapshot settings)
+            => edition?.ToLowerInvariant() switch
+            {
+                "eod" or "edge_of_darkness" => settings.HasEodEditionOrDefault,
+                "unheard" or "the_unheard" => settings.HasUnheardEditionOrDefault,
+                _ => null,
+            };
 
         /// <summary>
         /// Check if prestige level requirement is met for the quest

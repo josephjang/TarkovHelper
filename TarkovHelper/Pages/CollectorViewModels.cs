@@ -41,7 +41,7 @@ namespace TarkovHelper.Pages
         public QuestStatus Status { get; }
 
         /// <summary>
-        /// One line per condition the data carries for Collector, in badge order: the player
+        /// One line per condition the data carries for Collector, in badge order: today the player
         /// level, the Scav karma, then one per trader loyalty row. The first unmet line is the
         /// condition the badge names.
         /// </summary>

@@ -52,11 +52,11 @@ namespace TarkovHelper.Pages
     /// One line in the detail pane's Requirements section: what the quest asks for against what
     /// the profile carries, in the unmet colour while it is not satisfied.
     /// <para>
-    /// One shape for every requirement kind - player level, Scav karma and each trader loyalty
-    /// row - so the section is one list bound to one ItemsControl. The level and karma lines used
-    /// to be named TextBlocks with their own inline if/else, their own visibility bool and their
-    /// own copy of the "met" rule, which is what made adding loyalty a third mechanism and grew
-    /// the section wrapper's visibility a term at a time.
+    /// One shape for every requirement kind - edition, prestige level, faction, player level, Scav
+    /// karma and each trader loyalty row - so the section is one list bound to one ItemsControl.
+    /// The level and karma lines used to be named TextBlocks with their own inline if/else, their
+    /// own visibility bool and their own copy of the "met" rule, which is what made adding loyalty
+    /// a third mechanism and grew the section wrapper's visibility a term at a time.
     /// </para>
     /// </summary>
     public class RequirementLineViewModel
@@ -66,9 +66,11 @@ namespace TarkovHelper.Pages
 
         /// <summary>
         /// The lines one quest shows under Requirements, against the values
-        /// <paramref name="settings"/> carries: the player level, the Scav karma, then one per
-        /// trader the quest names. Empty when it carries none of them, which is what collapses
-        /// the section.
+        /// <paramref name="settings"/> carries: the edition it needs, the edition it bars, the
+        /// prestige level, the faction, the player level, the Scav karma, then one per trader the
+        /// quest names. Empty when it carries none of them, which is what collapses the section.
+        /// The DSP decode count is the one condition of the status walk without a line, because no
+        /// published quest has it (2026-12-27-quest-detail-pane.md, D11).
         /// <para>
         /// The order is the badge's own precedence order, so the first unmet line here is the
         /// requirement <c>QuestRequirementBadge</c> names and the top of the list and the badge
@@ -108,6 +110,41 @@ namespace TarkovHelper.Pages
                 DisplayText = text,
                 Foreground = isMet ? brushes.Met : brushes.Unmet,
             });
+
+            // An edition that the app does not know gates nothing, so it has no name and no line.
+            if (QuestRequirementBadge.EditionName(task.RequiredEdition) is { } requiredEdition)
+            {
+                Add(
+                    string.Format(loc.RequirementEditionFormat, requiredEdition),
+                    QuestProgressService.IsRequiredEditionMet(task, settings));
+            }
+
+            if (QuestRequirementBadge.EditionName(task.ExcludedEdition) is { } excludedEdition)
+            {
+                Add(
+                    string.Format(loc.RequirementExcludedEditionFormat, excludedEdition),
+                    QuestProgressService.IsExcludedEditionMet(task, settings));
+            }
+
+            if (task.RequiredPrestigeLevel.HasValue && task.RequiredPrestigeLevel.Value > 0)
+            {
+                Add(
+                    string.Format(
+                        loc.RequirementPrestigeFormat,
+                        task.RequiredPrestigeLevel.Value, settings.PrestigeLevelOrDefault),
+                    QuestProgressService.IsPrestigeLevelRequirementMet(task, settings));
+            }
+
+            if (!string.IsNullOrEmpty(task.Faction))
+            {
+                // Unlike an unknown edition, an unknown faction does bar the quest, so its line
+                // shows the name that the data gives.
+                Add(
+                    string.Format(
+                        loc.RequirementFactionFormat,
+                        QuestRequirementBadge.FactionName(task.Faction) ?? task.Faction),
+                    QuestProgressService.IsFactionRequirementMet(task, settings));
+            }
 
             if (task.RequiredLevel.HasValue && task.RequiredLevel.Value > 0)
             {

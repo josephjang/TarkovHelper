@@ -719,10 +719,11 @@
                                                Margin="0,0,0,8"/>
                                     <Border Background="{StaticResource BackgroundDarkBrush}"
                                             CornerRadius="4" Padding="12" Margin="0,0,0,16">
-                                        <!-- One line per requirement the quest carries: the player
-                                             level, the Scav karma, then one per trader loyalty
-                                             row. In the badge's own precedence order, so the
-                                             first unmet line is the one the badge names. -->
+                                        <!-- One line per requirement the quest carries: edition,
+                                             prestige level, faction, player level, Scav karma,
+                                             then one per trader loyalty row. In the badge's own
+                                             precedence order, so the first unmet line is the one
+                                             the badge names. -->
                                         <ItemsControl x:Name="RequirementsList">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
