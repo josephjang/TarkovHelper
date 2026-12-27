@@ -388,7 +388,7 @@ public sealed class MapSectionsTests
 
     /// <summary>R16.</summary>
     [Fact]
-    public void The_hint_names_each_section_that_has_markers_left_and_a_click_adds_it()
+    public void The_hint_names_each_section_that_has_unfinished_markers_and_a_click_adds_it()
     {
         var counts = Counts((LoyaltySection.Main, 1), (LoyaltySection.LL3, 6));
         var selected = Select(LoyaltySection.LL1, LoyaltySection.LL2);
@@ -397,7 +397,7 @@ public sealed class MapSectionsTests
 
         Assert.True(filter.ShowsHint);
         Assert.Equal(
-            "The selected sections have no markers left on this map. These sections have some:", filter.Hint);
+            "The selected sections have no unfinished markers on this map. These sections have some:", filter.Hint);
         Assert.Equal(new[] { "Add LL3 (6 quests)", "Add Main tasks (1 quest)" }, filter.Offers.Select(o => o.Text));
 
         // The click: the section joins the selection, and with it the hint is gone.
@@ -410,12 +410,49 @@ public sealed class MapSectionsTests
     }
 
     [Fact]
-    public void The_hint_stands_alone_when_no_section_has_markers_left()
+    public void The_hint_stands_alone_when_no_section_has_unfinished_markers()
     {
         var filter = Filter(Select(LoyaltySection.LL1), Counts());
 
-        Assert.Equal("The selected sections have no markers left on this map.", filter.Hint);
+        Assert.Equal("The selected sections have no unfinished markers on this map.", filter.Hint);
         Assert.Empty(filter.Offers);
+    }
+
+    /// <summary>
+    /// R16: the hint counts unfinished objectives, whatever the setting that hides completed ones
+    /// says. With the setting off the map still draws markers, so the text must not deny them.
+    /// </summary>
+    [Theory]
+    [InlineData(true, 0)]
+    [InlineData(false, 2)]
+    public void The_hint_speaks_of_unfinished_markers_whether_completed_ones_are_drawn_or_not(bool hide, int drawn)
+    {
+        var (markers, counts) = StaThread.Run(() =>
+        {
+            var (manager, canvas) = Manager(
+                new Quest("done", LoyaltySection.LL1, DoneObjectives: new[] { "a", "b" }),
+                new Quest("open", LoyaltySection.LL3));
+            manager.SetHideCompletedObjectives(hide);
+            manager.SetSelectedSections(Select(LoyaltySection.LL1));
+            manager.RefreshMarkers();
+            return (canvas.Children.Count, manager.UnfinishedQuestsBySection!);
+        });
+
+        var filter = Filter(Select(LoyaltySection.LL1), counts);
+
+        Assert.Equal(drawn, markers);
+        Assert.Contains("no unfinished markers", filter.Hint);
+        Assert.Equal(new[] { LoyaltySection.LL3 }, filter.Offers.Select(o => o.Section));
+    }
+
+    /// <summary>R16: the Korean and Japanese texts say "unfinished" too.</summary>
+    [Theory]
+    [InlineData(AppLanguage.KO, "이 맵에는 선택한 섹션의 미완료 마커가 없습니다.", " 미완료 마커가 있는 섹션:")]
+    [InlineData(AppLanguage.JA, "選択したセクションの未完了のマーカーは、このマップにありません。", "未完了のマーカーがあるセクション:")]
+    public void The_hint_says_unfinished_in_every_language(AppLanguage language, string hint, string namesSections)
+    {
+        Assert.Equal(hint, LocalizationService.GetMapSectionHint(language, namesSections: false));
+        Assert.Equal(hint + namesSections, LocalizationService.GetMapSectionHint(language, namesSections: true));
     }
 
     [Theory]

@@ -208,9 +208,11 @@ quest that has a position on the selected map. Today's markers use the same rule
   and a restart.
 - R16: When chips are selected and none of their sections has an unfinished map
   objective, the drawer shows a hint. It says that the selected sections have no
-  markers left on this map. It names each section that has some, and one click on
-  a name adds that section to the selection. The text says "markers" because a
-  quest can have work on the map without a known position.
+  unfinished markers on this map. It names each section that has some, and one
+  click on a name adds that section to the selection. The text says "markers"
+  because a quest can have work on the map without a known position. It says
+  "unfinished" because the map still draws completed markers when the user does
+  not hide them.
 - R17: The drawer list shows the section of each quest. It orders quests by
   section before its existing order.
 - R18: In the drawer list, the section selection combines with the status

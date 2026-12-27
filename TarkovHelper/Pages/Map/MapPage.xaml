@@ -291,7 +291,7 @@
                         </StackPanel>
                     </Border>
 
-                    <!-- Hint: the selected sections have no markers left on this map (DataContext: MapSectionFilter) -->
+                    <!-- Hint: the selected sections have no unfinished markers on this map (DataContext: MapSectionFilter) -->
                     <Border x:Name="SectionHintPanel" Grid.Row="1" Margin="12,12,12,0" Padding="10"
                             CornerRadius="4" BorderThickness="1" BorderBrush="{StaticResource AccentBrush}"
                             Visibility="{Binding ShowsHint, Converter={StaticResource BoolToVisibilityConverter}}">
