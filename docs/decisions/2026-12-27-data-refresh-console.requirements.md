@@ -84,7 +84,7 @@ the only write to the repository. The arrow with the label `MISSING ICONS` is
 a download in `refresh` and in `hideout`: each step gets the icons that the
 work directory does not have yet.
 
-![A data refresh by command](diagrams/2026-12-27-data-refresh-console.refresh-flow.svg)
+![A data refresh by command](images/2026-12-27-data-refresh-console.refresh-flow.svg)
 
 - R1: The repository holds a console program with the steps `prepare`, `fetch`,
   `refresh`, `hideout`, `compare` and `publish`. One command line names a work

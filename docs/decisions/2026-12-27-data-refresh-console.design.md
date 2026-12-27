@@ -4,7 +4,7 @@ Product Requirements: [Data refresh console](2026-12-27-data-refresh-console.req
 
 ## Summary
 
-Fourteen service files of TarkovDBEditor hold the pipeline from collection to
+Fifteen service files of TarkovDBEditor hold the pipeline from collection to
 publish. They move, without a changed line, into a new class library,
 `TarkovDataPipeline`, that targets `net8.0`. A new console project,
 `tools/DataRefresh`, calls the library. The editor and the tests refer to the
@@ -17,7 +17,7 @@ condition on the write of the channel index.
 
 - The moved files keep their namespaces (TD2).
 - The content of the moved files gets no other cleanup. `RefreshDataService`
-  stays one file of 5,514 lines.
+  stays one file of 5,619 lines.
 - `DatabaseService` and the other services of the editor stay as they are. The
   windows that stay still use the singleton.
 - The editor windows get no automated UI test. The repository has no harness
@@ -26,23 +26,23 @@ condition on the write of the channel index.
 
 ## Context
 
-Verified at commit `050a300` of the default branch. The analysis used no
+Verified at commit `e9eed9e` of the default branch. The analysis used no
 uncommitted change.
 
 **Projects.** The solution has TarkovHelper (the app), TarkovDBEditor (a WPF
 and Windows Forms program), TarkovHelper.Tests and `tools/DataDiff` (a console
-program for `net8.0`). The test project refers to the editor project. 21 test
+program for `net8.0`). The test project refers to the editor project. 22 test
 files use the namespace `TarkovDBEditor.Services`, and one test file,
 `EditorMapFilterTests`, uses two view models of the editor.
 
-**The pipeline files.** 15 of the 26 files in `TarkovDBEditor/Services` form
-the pipeline. They have 17,390 lines.
+**The pipeline files.** 16 of the 27 files in `TarkovDBEditor/Services` form
+the pipeline. They have 17,744 lines.
 
 | Part | Files |
 |---|---|
 | Sources | `TarkovDevJsonClient`, `TarkovDevDataService`, `MediaWikiExportClient`, `TarkovWikiDataService`, `WikiCacheService`, `WikiQuestService` |
 | Identity | `QuestIdentityResolver`, `WikiQuestIdentity`, `QuestNormalizedName`, `BsgIdBackfillService` |
-| Build | `RefreshDataService`, `HideoutDataService`, `ObjectivePositionCarryOver` |
+| Build | `RefreshDataService`, `HideoutDataService`, `ObjectivePositionCarryOver`, `QuestLoyaltySections` |
 | Publish | `PublishConstraints`, `DataPublishService` |
 
 None of them uses `DatabaseService.Instance`. Each service that reads or writes
@@ -107,7 +107,7 @@ The name of each is the `Items.Id` of a row in the published database, plus
 `.png`. The folder `hideout` below it holds 26 icons.
 
 **Messages and tests that name a menu.** The pipeline names a menu command in
-11 messages, in `RefreshDataService`, `HideoutDataService` and
+12 messages, in `RefreshDataService`, `HideoutDataService` and
 `TarkovDevDataService`. One of them gives the name without its menu. Two
 messages of `DataPublishService` tell the maintainer to build the database in
 TarkovDBEditor. Two messages of `MainWindow` name `Debug > Refresh
@@ -125,7 +125,7 @@ referred to it too, from outside the repository.
 The picture shows the projects after this change. An arrow points from a
 project to a project that it refers to.
 
-![Project references after the change](diagrams/2026-12-27-data-refresh-console.projects.svg)
+![Project references after the change](images/2026-12-27-data-refresh-console.projects.svg)
 
 `TarkovDataPipeline` holds the pipeline. It refers to `Microsoft.Data.Sqlite`
 and to nothing else. Its target framework has no window framework, which gives
@@ -142,7 +142,7 @@ still to the editor.
 
 ### What moves
 
-- 14 of the 15 pipeline files move to `TarkovDataPipeline/Services`.
+- 15 of the 16 pipeline files move to `TarkovDataPipeline/Services`.
   `BsgIdBackfillService` does not move. It goes (TD11).
 - `TableSchema.cs` and `MapConfig.cs` move to `TarkovDataPipeline/Models`.
 - `quest-match-overrides.json` moves to `TarkovDataPipeline/Resources/Data`.
@@ -274,7 +274,7 @@ message of the step names the reason for the repair and the two ways to go on:
 - When the published token is right and only the manifest is damaged, the
   maintainer gives the published token.
 
-![What the publish step decides](diagrams/2026-12-27-data-refresh-console.publish-flow.svg)
+![What the publish step decides](images/2026-12-27-data-refresh-console.publish-flow.svg)
 
 The third question is the version rule of the table.
 
@@ -345,8 +345,8 @@ alone (TD7).
 
 ### Messages
 
-Each of the 11 messages of the pipeline that name a menu command names the
-step: `fetch` for the two caches, and `prepare` for a database without game
+Each of the 12 messages of the pipeline that name a menu command names the
+step: `fetch` for the caches of the two sources, and `prepare` for a database without game
 ids (R12). The two messages of `DataPublishService` name `prepare` and `refresh`
 in place of TarkovDBEditor. `AssertPreviousDatabaseIsBackfilled` keeps its
 check. A database without game ids is not the published database, so the remedy
@@ -391,7 +391,7 @@ pipeline tests runs it.
 ### Files touched
 
 - `TarkovDataPipeline/TarkovDataPipeline.csproj` (new)
-- `TarkovDataPipeline/Services/` (14 files, moved from
+- `TarkovDataPipeline/Services/` (15 files, moved from
   `TarkovDBEditor/Services/`)
 - `TarkovDataPipeline/Models/TableSchema.cs`, `MapConfig.cs` (moved)
 - `TarkovDataPipeline/Resources/Data/quest-match-overrides.json` (moved)
@@ -440,7 +440,7 @@ pipeline tests runs it.
   console program.
 - **TD2: The moved files keep the namespaces `TarkovDBEditor.Services` and
   `TarkovDBEditor.Models`.** A rename to the name of the library was rejected
-  for this change. It would change the `using` lines of 21 test files and of
+  for this change. It would change the `using` lines of 22 test files and of
   each editor file that uses a moved model. It would also end the property
   that the move changes no line. The cost is a library whose namespaces name
   the editor. Revisit with the decision on the map windows, which settles how
