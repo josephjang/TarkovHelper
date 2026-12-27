@@ -200,25 +200,24 @@ namespace TarkovHelper.Services
         }
 
         /// <summary>
-        /// Check if the text contains the optional marker pattern.
+        /// The optional marker in the three spellings of the published data, with the spaces
+        /// after it: (''Optional''), (Optional) and ''(Optional)''.
+        /// </summary>
+        private static readonly Regex OptionalMarker =
+            new(@"(?:''\(Optional\)''|\(''Optional''\)|\(Optional\))\s*");
+
+        /// <summary>
+        /// Check if the text contains the optional marker, in any of its spellings.
         /// </summary>
         /// <param name="text">Text to check</param>
-        /// <returns>True if optional pattern is found</returns>
-        public static bool IsOptional(string text)
-        {
-            var optionalPattern = @"\(''Optional''\)\s*";
-            return Regex.IsMatch(text, optionalPattern);
-        }
+        /// <returns>True if the marker is found</returns>
+        public static bool IsOptional(string text) => OptionalMarker.IsMatch(text);
 
         /// <summary>
         /// Remove the optional marker from text.
         /// </summary>
         /// <param name="text">Text with optional marker</param>
         /// <returns>Cleaned text</returns>
-        public static string RemoveOptionalMarker(string text)
-        {
-            var optionalPattern = @"\(''Optional''\)\s*";
-            return Regex.Replace(text, optionalPattern, "").Trim();
-        }
+        public static string RemoveOptionalMarker(string text) => OptionalMarker.Replace(text, "").Trim();
     }
 }
