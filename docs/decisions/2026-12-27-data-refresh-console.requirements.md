@@ -105,7 +105,8 @@ that the work directory does not have yet.
   semicolon in its path. A run stops at the first step that fails. The program then
   ends with a failure code and shows the full message of the failure. `refresh`,
   `hideout`, `compare` and `publish` fail when the work directory has no database,
-  and the message names `prepare`.
+  and the message names `prepare`. `refresh` fails in the same way when the database
+  has no quests.
 - R5: `compare` writes nothing. It prints what the publish window showed. That
   is the change of the database, the published version token, each reason for a
   repair, and the counts of each file group. A repair is one of the manifest or
