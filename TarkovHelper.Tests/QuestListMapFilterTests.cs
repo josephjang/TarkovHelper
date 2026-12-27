@@ -64,7 +64,8 @@ public sealed class QuestListMapFilterTests : IDisposable
 
     /// <summary>
     /// The page repopulates the filter without a filter pass of its own: a pass in the middle would
-    /// store the half-built state. Such a pass throws here, because the page has no list.
+    /// store the half-built state. Such a pass throws here, because the page is built without its
+    /// constructor and has no localization service.
     /// </summary>
     [Fact]
     public void A_database_update_drops_only_the_selected_map_that_is_gone()
