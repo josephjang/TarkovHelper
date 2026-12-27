@@ -80,7 +80,7 @@ public sealed class QuestDetailPaneNextQuestsTests
     {
         var row = NextQuestsOf(Quest("shown"), new[] { "shown", "next" }, Quest("next", On("shown"))).Single();
 
-        Assert.True(row.HasBullet);
+        Assert.Equal(QuestLinkLead.Bullet, row.Lead);
         Assert.Equal(string.Empty, row.TraderSuffix);
     }
 

@@ -76,7 +76,8 @@ internal sealed class QuestDetailPaneMarkup
 
     /// <summary>A row of the pane for a quest with this name.</summary>
     internal static QuestLinkViewModel Link(
-        string name, string statusText = "Locked", string trader = "", bool hasBullet = false, string note = "")
+        string name, string statusText = "Locked", string trader = "",
+        QuestLinkLead lead = QuestLinkLead.None, string note = "")
         => new()
         {
             Task = new TarkovTask { Name = name, NormalizedName = name },
@@ -84,7 +85,7 @@ internal sealed class QuestDetailPaneMarkup
             StatusText = statusText,
             StatusBackground = QuestStatusBrushes.Locked,
             TraderName = trader,
-            HasBullet = hasBullet,
+            Lead = lead,
             Note = note,
         };
 
