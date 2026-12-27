@@ -118,10 +118,6 @@ public sealed class MapFilterBox : ComboBox
     /// <param name="maps">The maps, in the same order at every call.</param>
     public void SetMaps(IReadOnlyList<(string Key, string Name)> maps)
     {
-        // A location that mixes "Any" with a map gives a map of that name. "Any location" has the
-        // same key, and the counts need each key once.
-        maps = maps.Where(m => m.Key != QuestMapOptions.AnyLocation).ToList();
-
         foreach (var gone in _options.Where(o => !o.IsAnyLocation && maps.All(m => m.Key != o.Key)).ToList())
         {
             if (_list.ItemContainerGenerator.ContainerFromItem(gone) is ListBoxItem { IsKeyboardFocused: true })
