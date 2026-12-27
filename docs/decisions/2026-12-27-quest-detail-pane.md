@@ -178,8 +178,8 @@ that fits its window.
 
 The warning:
 
-- R5: The fixed part of the pane shows a warning between the quest name and the
-  action buttons when both of these hold:
+- R5: The fixed part of the pane shows a warning directly below the action
+  buttons when both of these hold:
   - The shown quest is not Done.
   - Completing it would mark at least one of its other choices Failed. That is
     an other choice that is neither Done nor Failed.
@@ -296,11 +296,15 @@ Removal and wording:
   no condition left to meet, and its objectives are the record of what the
   player did.
 
-- **D3: The warning is in the fixed part, and only while a completion would fail
-  a quest.** Two alternatives were considered. The first is to make the block
+- **D3: The warning is in the fixed part, below the action buttons, and only
+  while a completion would fail a quest.** The maintainer chose the place on
+  2026-12-27, after the design review. Three alternatives were considered. A
+  place above the buttons was in the first draft. It was rejected because it
+  moves Mark Complete down on the quests that have a warning, and out of view in
+  a very low window. The second is to make the block
   the first one of the scrolling part. It was rejected because the Mark Complete
   button is in the fixed part, and the warning must stay beside it when the
-  player scrolls. The second is to show the warning for every quest that has
+  player scrolls. The third is to show the warning for every quest that has
   other choices. It was rejected because the sentence is false for a Done quest
   and for a quest whose other choices are all Done or Failed. A warning that is
   often false is one that users stop reading. For the same reason the warning
@@ -369,9 +373,12 @@ Removal and wording:
   item rows are also on the Items tab. Revisit if users report that they miss
   the items of such a quest.
 - The warning makes the fixed part higher for the 12 quests that have other
-  choices. At the minimum window height of 400 the scrolling part of those
-  quests gets small. Accepted: the warning is two rows at most with the current
-  data.
+  choices, by about 75 to 95 units. At the minimum window height of 400 the
+  fixed part already takes the whole pane for every quest, so the scrolling part
+  and the warning are out of view there. In a window a little higher, only those
+  12 quests lose the scrolling part. Accepted: the warning has two rows at most
+  with the current data, and the buttons keep their place because the warning is
+  below them.
 - A person has not checked the Korean and Japanese texts of R14 against the
   game's own words. The Japanese strings of the app already name a prerequisite
   in two ways (先行クエスト and 前提クエスト). Check the table before the
