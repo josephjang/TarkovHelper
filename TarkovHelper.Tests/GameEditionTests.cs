@@ -7,8 +7,8 @@ namespace TarkovHelper.Tests;
 
 /// <summary>
 /// The editions that the quest data names. The status walk decides by them whether a quest is
-/// barred, and the pane decides by them whether it shows a line, so each edition needs both an
-/// ownership rule and a name.
+/// barred, and the pane decides by them whether it shows a line. Each edition therefore needs
+/// both an ownership rule and a name.
 /// </summary>
 public sealed class GameEditionTests
 {

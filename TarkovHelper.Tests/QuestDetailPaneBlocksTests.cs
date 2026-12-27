@@ -12,7 +12,7 @@ namespace TarkovHelper.Tests;
 /// <summary>
 /// The order of the detail pane's blocks and its scroll position
 /// (2026-12-27-quest-detail-pane.md, R1 to R4). The pane had one order, with the required items
-/// first for a quest that the player cannot start, and it kept the scroll position of the quest
+/// first for a quest that the player cannot start. It also kept the scroll position of the quest
 /// before.
 /// </summary>
 // Each case joins an STA thread to lay the markup out.

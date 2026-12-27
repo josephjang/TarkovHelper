@@ -20,7 +20,7 @@ public static class GameEditions
     /// one that the app does not know.
     /// <para>
     /// The only place that lists the spellings. The status walk and the name that the pane shows
-    /// both read it, so a quest is never barred by an edition that the pane cannot name.
+    /// both read it. A quest is therefore never barred by an edition that the pane cannot name.
     /// </para>
     /// </summary>
     public static GameEdition? Parse(string? edition) => edition?.ToLowerInvariant() switch

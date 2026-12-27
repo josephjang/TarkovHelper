@@ -4,7 +4,7 @@
 
 The Quests tab shows the selected quest in a detail pane at the right of the
 list. Today the pane puts its content in one fixed order for every quest. This
-change orders the content by the status of the quest: what holds the quest comes
+change orders the content by the status of the quest. What holds the quest comes
 first when the quest cannot be started, and what to do comes first otherwise.
 The warning that completing a quest fails another quest moves to the fixed top
 part, below the action buttons. The objectives show in full, every row wraps,
@@ -45,8 +45,8 @@ after the objectives.
 
 Three conditions have no line in the pane at all: the game edition, the prestige
 level and the faction. They make a quest Unavailable, and 52 quests have one of
-them: 13 an edition, 3 a prestige level and 36 a faction. A player at level 15
-without the EOD edition who opens Airmail reads one line in Requirements, the
+them: 13 an edition, 3 a prestige level and 36 a faction. Take a player at level
+15 without the EOD edition who opens Airmail. Requirements shows one line, the
 level, in the color of a met requirement. Only the badge "EOD" names the cause.
 
 **Does this quest fail another quest?** 12 quests have other choices. Completing
@@ -67,10 +67,10 @@ a fixed width of 260 units, the default `maxWidth` of
 `WikiMarkupHelper.CreateRichTextBlockWithoutBullet`. At that width 918 of the
 1,339 objectives need more than one line, and the objectives of 59 quests do not
 fit in the box. The fixed width also ignores the width of the pane. At the
-default width of 350 units, 60 quests have an objective whose end is cut off,
-and 192 when the pane shows its own scrollbar. The user can drag the pane down to
-250 units, and there almost every quest has one. In a wider pane the text still
-wraps at 260 units.
+default width of 350 units, 60 quests have an objective whose end is cut off.
+When the pane shows its own scrollbar, 192 quests have one. The user can drag
+the pane down to 250 units, and there almost every quest has one. In a wider
+pane the text still wraps at 260 units.
 
 **What does this quest lead to?** The app knows the answer and does not show it.
 `QuestDbService.BuildLeadsToReferences` fills `TarkovTask.LeadsTo` on every
@@ -91,7 +91,7 @@ Six smaller defects are in the same pane:
   "Prerequisites" and "Mark Complete" beside a localized quest name. The
   Requirements lines and the Kappa block are already localized.
 - A prerequisite row does not say what the prerequisite must be. 22 of the 188
-  rows need something other than completion, or accept something besides it: 19
+  rows need something other than completion, or accept something besides it. 19
   need that the player accepts the quest, one needs that it fails, and two accept
   completion or failure. Hot Wheels - Let's Try Again is Locked while its only
   prerequisite, Hot Wheels, shows Done, because Hot Wheels must fail.
@@ -106,8 +106,8 @@ Six smaller defects are in the same pane:
 - A player who opens any other quest sees first what to do and what to bring.
 - A player learns that completing a quest fails another quest before the click,
   and without scrolling.
-- A player reads every objective in full with one scrollbar, and every other text
-  and badge of the pane too, at every width of the pane.
+- A player reads every objective in full with one scrollbar, at every width of
+  the pane. The same is true of every other text and badge of the pane.
 - A player sees which quests a quest leads to, and opens any quest that the pane
   names with one click.
 - A Korean or Japanese user reads the pane's own texts in the app's language.
@@ -208,10 +208,10 @@ The objectives:
 - R8: The Objectives block shows every objective of the quest. It has no height
   limit and no scrollbar of its own. The pane has one vertical scrollbar.
 - R9: Every text in the pane wraps at the width of the pane, at every width from
-  the minimum of 250 units: the objectives, the item rows, the quest rows, the
-  requirement lines and the fixed part. No text and no badge is cut off. The
-  checkbox and the "Optional" badge of an objective stay, and so does the line
-  through the text of an objective that the player checks.
+  the minimum of 250 units. This covers the objectives, the item rows, the quest
+  rows, the requirement lines and the fixed part. No text and no badge is cut
+  off. The checkbox and the "Optional" badge of an objective stay, and so does
+  the line through the text of an objective that the player checks.
 
 The quests that follow:
 
@@ -296,9 +296,9 @@ Removal and wording:
   | Block badge | Mutually Exclusive | 상호 배타적 | 相互排他 |
 
 - R18: Every trader name in the pane is the name in the app's language, as in
-  the Requirements lines today: the trader of the quest and the traders in the
-  warning and in Other Choices. A trader without a name in that language keeps
-  the English name.
+  the Requirements lines today. This covers the trader of the quest and the
+  traders in the warning and in Other Choices. A trader without a name in that
+  language keeps the English name.
 - R15: Automated tests cover these:
   - the block order of R1 for each of the six statuses
   - the position after another quest, after a new block order and after any other
@@ -398,8 +398,8 @@ Removal and wording:
 - **D11: Requirements lists every condition that can make a quest
   Unavailable.** The maintainer chose this on 2026-12-27, after the design
   review. Leaving the badge as the only place was rejected. The first goal is
-  that a blocked quest shows first what holds it, and 27 of the 36 faction
-  quests have neither a line in Requirements nor a prerequisite. The DSP decode
+  that a blocked quest shows first what holds it. 27 of the 36 faction quests
+  have neither a line in Requirements nor a prerequisite. The DSP decode
   count is the one condition of `GetStatus` that gets no line, because no quest
   in the published database has it.
 
@@ -429,19 +429,19 @@ Removal and wording:
   the items of such a quest.
 - The warning makes the fixed part higher for the 12 quests that have other
   choices, by about 75 to 95 units. At the minimum window height of 400 the
-  fixed part already takes the whole pane for every quest, so the scrolling part
-  and the warning are out of view there. In a window a little higher, only those
-  12 quests lose the scrolling part. Accepted: the warning has two rows at most
-  with the current data, and the buttons keep their place because the warning is
-  below them.
+  fixed part already takes the whole pane for every quest. The scrolling part
+  and the warning are therefore out of view there. In a window a little higher,
+  only those 12 quests lose the scrolling part. Accepted: the warning has two
+  rows at most with the current data, and the buttons keep their place because
+  the warning is below them.
 - A person has not checked the Korean and Japanese texts of R14 against the
   game's own words. The Japanese strings of the app already name a prerequisite
   in two ways (先行クエスト and 前提クエスト). Check the table before the
   release.
 - Problem states how many quests have objectives that do not fit. Those numbers
   come from a measurement outside the app, with the app's fonts, its styles and
-  its text code at the default font size, in English. Nobody counted them in the
-  running app.
+  its text code. It used the default font size and English. Nobody counted them
+  in the running app.
 - A row in Next Quests can read as "this quest opens that quest" although the
   listed quest waits for more (D5). Accepted: the badge of the row shows its
   real status.

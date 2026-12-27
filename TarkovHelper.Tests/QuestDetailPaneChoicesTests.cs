@@ -9,7 +9,7 @@ namespace TarkovHelper.Tests;
 /// <summary>
 /// Where the detail pane shows a quest's other choices, the quests that fail when it is completed
 /// (2026-12-27-quest-detail-pane.md, R5 to R7). The pane used to say in its last block that a
-/// completion fails all of them, also when they were Done, or when the shown quest was.
+/// completion fails all of them. It said so also when they were Done, or when the shown quest was.
 /// </summary>
 public sealed class QuestDetailPaneChoicesTests
 {
@@ -89,7 +89,7 @@ public sealed class QuestDetailPaneChoicesTests
     }
 
     /// <summary>
-    /// The rule for every combination of the three statuses that progress records: each other
+    /// The rule for every combination of the three statuses that progress records. Each other
     /// choice is in exactly one place, and the warning lists what the confirmation dialog would
     /// list as failed.
     /// </summary>

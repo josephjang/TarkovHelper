@@ -21,8 +21,8 @@ namespace TarkovHelper.Tests;
 
 /// <summary>
 /// The width of the detail pane (2026-12-27-quest-detail-pane.md, R8 and R9). Its objectives
-/// wrapped at a fixed 260 units inside a box of 200 units with its own scrollbar, and its other
-/// rows did not wrap at all, so a narrow pane cut the badge off first.
+/// wrapped at a fixed 260 units inside a box of 200 units with its own scrollbar. Its other rows
+/// did not wrap at all, so a narrow pane cut the badge off first.
 /// </summary>
 // Each case joins an STA thread to lay the markup out.
 [Collection(SchedulingSensitiveCollection.Name)]
@@ -30,9 +30,9 @@ public sealed class QuestDetailPaneFitTests
 {
     /// <summary>
     /// Every kind of row at the smallest width of the pane, in every language and at every font
-    /// size of the settings, with the pane's own scrollbar taking its part of the width. The names
-    /// of quests, items and traders are the widest ones that the app shows from the published data
-    /// in each language, with the English name where the data has no translation.
+    /// size of the settings. The pane's own scrollbar takes its part of the width. The names of
+    /// quests, items and traders are the widest ones that the app shows from the published data in
+    /// each language. Where the data has no translation, that is the English name.
     /// </summary>
     [Theory]
     [MemberData(nameof(QuestListFitTests.LanguagesAndFontSizes), MemberType = typeof(QuestListFitTests))]
@@ -102,7 +102,7 @@ public sealed class QuestDetailPaneFitTests
     }
 
     /// <summary>
-    /// The check for cut-off rows must be able to fail: the row form that the pane had before, one
+    /// The check for cut-off rows must be able to fail. The row form that the pane had before, one
     /// horizontal StackPanel, loses its badge in it.
     /// </summary>
     [Fact]

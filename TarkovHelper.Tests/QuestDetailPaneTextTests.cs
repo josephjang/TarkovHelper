@@ -8,7 +8,7 @@ namespace TarkovHelper.Tests;
 
 /// <summary>
 /// The words of the quest detail pane (2026-12-27-quest-detail-pane.md, R14 and R18). The pane
-/// used to write English literals beside a localized quest name, and to name a trader in English
+/// used to write English literals beside a localized quest name. It also named a trader in English
 /// above a Requirements line that named the same trader in Korean.
 /// </summary>
 public sealed class QuestDetailPaneTextTests
@@ -145,10 +145,11 @@ public sealed class QuestDetailPaneTextTests
     }
 
     /// <summary>
-    /// The three moments at which the words must be right: the first time the tab opens, before a
-    /// quest is selected; a language change while the tab shows; and a return to the tab after a
-    /// change that the unsubscribed page did not hear. The first and the last are the same event,
-    /// and only its first statement comes before both the early return and the first await.
+    /// The words must be right at three moments. The first is when the tab opens for the first
+    /// time, before a quest is selected. The second is a language change while the tab shows. The
+    /// third is a return to the tab after a change that the unsubscribed page did not hear. The
+    /// first and the third are the same event, and only its first statement comes before both the
+    /// early return and the first await.
     /// </summary>
     [Fact]
     public void The_texts_are_written_when_the_tab_opens_and_when_the_language_changes()

@@ -76,7 +76,7 @@ public sealed class QuestRequirementLinesTests
     }
 
     // The edition, the prestige level and the faction make a quest Unavailable, and the pane had
-    // no line for them: a player without the EOD edition read one met line on Airmail, the level.
+    // no line for them. A player without the EOD edition read one met line on Airmail, the level.
 
     [Theory]
     [InlineData("EOD", false, false, false)]
