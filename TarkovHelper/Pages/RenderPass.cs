@@ -109,8 +109,9 @@ internal sealed class RenderPass
     /// or Failed already, or the shown quest is.
     /// <para>
     /// ToFail is the plan that the confirmation dialog shows. The plan of a quest that is already
-    /// Done still names the alternatives it could fail, although completing it again changes
-    /// nothing, so that one status is asked here.
+    /// Done still names its open alternatives, and applying that plan would mark them Failed. The
+    /// pane offers no completion for a Done quest, so there is nothing to warn about, and this
+    /// method leaves them out of ToFail.
     /// </para>
     /// </summary>
     internal (IReadOnlyList<TarkovTask> ToFail, IReadOnlyList<TarkovTask> Others) OtherChoicesOf(

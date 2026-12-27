@@ -61,7 +61,7 @@ public sealed class QuestDetailPaneChoicesTests
     [Fact]
     public void A_done_quest_has_no_warning_although_a_choice_is_still_open()
     {
-        // Completing it again changes nothing, but its plan still names the open choice.
+        // Its plan still names the open choice, but the pane offers no completion for a Done quest.
         var (toFail, others) = ChoicesFor(("shown-id", QuestStatus.Done), ("first-id", QuestStatus.Failed));
 
         Assert.Empty(toFail);
