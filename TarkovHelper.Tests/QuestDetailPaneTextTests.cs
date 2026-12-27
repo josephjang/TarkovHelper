@@ -38,6 +38,7 @@ public sealed class QuestDetailPaneTextTests
     [InlineData("QuestDetailRequirements", "Requirements", "요구 조건", "必要条件")]
     [InlineData("QuestDetailPrerequisites", "Prerequisites", "선행 퀘스트", "先行クエスト")]
     [InlineData("QuestDetailOrGroup", "OR Group", "OR 그룹", "ORグループ")]
+    [InlineData("QuestDetailNextQuests", "Next Quests", "후속 퀘스트", "後続クエスト")]
     [InlineData("QuestDetailFailsWarning", "Completing this quest fails these quests:", "이 퀘스트를 완료하면 아래 퀘스트가 실패 처리됩니다.", "このクエストを完了すると、以下のクエストは失敗になります。")]
     [InlineData("QuestDetailOtherChoices", "Other Choices", "다른 선택", "他の選択肢")]
     [InlineData("QuestDetailMutuallyExclusive", "Mutually Exclusive", "상호 배타적", "相互排他")]
@@ -68,6 +69,33 @@ public sealed class QuestDetailPaneTextTests
         Assert.Equal(english, TestLocalization.WithLanguage(AppLanguage.EN).GetQuestItemKind(kind));
         Assert.Equal(korean, TestLocalization.WithLanguage(AppLanguage.KO).GetQuestItemKind(kind));
         Assert.Equal(japanese, TestLocalization.WithLanguage(AppLanguage.JA).GetQuestItemKind(kind));
+    }
+
+    /// <summary>
+    /// The two blocks give one condition in two ways: in Next Quests the shown quest is the
+    /// condition, and in Prerequisites the listed quest is.
+    /// </summary>
+    [Theory]
+    [InlineData(PrerequisiteCondition.Accepted, AppLanguage.EN, "after this quest is accepted", "met when accepted")]
+    [InlineData(PrerequisiteCondition.Accepted, AppLanguage.KO, "이 퀘스트를 수락한 뒤", "수락하면 충족")]
+    [InlineData(PrerequisiteCondition.Accepted, AppLanguage.JA, "このクエストの受注後", "受注で達成")]
+    [InlineData(PrerequisiteCondition.Failed, AppLanguage.EN, "after this quest fails", "met when failed")]
+    [InlineData(PrerequisiteCondition.Failed, AppLanguage.KO, "이 퀘스트가 실패한 뒤", "실패하면 충족")]
+    [InlineData(PrerequisiteCondition.Failed, AppLanguage.JA, "このクエストの失敗後", "失敗で達成")]
+    [InlineData(PrerequisiteCondition.CompletedOrFailed, AppLanguage.EN, "after this quest is completed or failed", "met when completed or failed")]
+    [InlineData(PrerequisiteCondition.CompletedOrFailed, AppLanguage.KO, "이 퀘스트를 완료하거나 실패한 뒤", "완료하거나 실패하면 충족")]
+    [InlineData(PrerequisiteCondition.CompletedOrFailed, AppLanguage.JA, "このクエストの完了または失敗後", "完了または失敗で達成")]
+    // The plain completion is what a reader expects, so it has no words.
+    [InlineData(PrerequisiteCondition.Completed, AppLanguage.EN, "", "")]
+    [InlineData(PrerequisiteCondition.Completed, AppLanguage.KO, "", "")]
+    [InlineData(PrerequisiteCondition.Completed, AppLanguage.JA, "", "")]
+    public void Every_note_has_its_approved_words_in_each_language(
+        PrerequisiteCondition condition, AppLanguage language, string nextQuest, string prerequisite)
+    {
+        var loc = TestLocalization.WithLanguage(language);
+
+        Assert.Equal(nextQuest, loc.GetNextQuestNote(condition));
+        Assert.Equal(prerequisite, loc.GetPrerequisiteNote(condition));
     }
 
     #endregion

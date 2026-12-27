@@ -548,6 +548,50 @@ public partial class LocalizationService
         _ => "OR Group"
     };
 
+    /// <summary>Heads the quests that have the shown quest as a prerequisite.</summary>
+    public string QuestDetailNextQuests => CurrentLanguage switch
+    {
+        AppLanguage.KO => "후속 퀘스트",
+        AppLanguage.JA => "後続クエスト",
+        _ => "Next Quests"
+    };
+
+    /// <summary>
+    /// The note of a row in Next Quests, where the shown quest is the condition. Empty for a plain
+    /// completion, which is what a reader expects without a note.
+    /// </summary>
+    public string GetNextQuestNote(PrerequisiteCondition condition) => (condition, CurrentLanguage) switch
+    {
+        (PrerequisiteCondition.Accepted, AppLanguage.KO) => "이 퀘스트를 수락한 뒤",
+        (PrerequisiteCondition.Accepted, AppLanguage.JA) => "このクエストの受注後",
+        (PrerequisiteCondition.Accepted, _) => "after this quest is accepted",
+        (PrerequisiteCondition.Failed, AppLanguage.KO) => "이 퀘스트가 실패한 뒤",
+        (PrerequisiteCondition.Failed, AppLanguage.JA) => "このクエストの失敗後",
+        (PrerequisiteCondition.Failed, _) => "after this quest fails",
+        (PrerequisiteCondition.CompletedOrFailed, AppLanguage.KO) => "이 퀘스트를 완료하거나 실패한 뒤",
+        (PrerequisiteCondition.CompletedOrFailed, AppLanguage.JA) => "このクエストの完了または失敗後",
+        (PrerequisiteCondition.CompletedOrFailed, _) => "after this quest is completed or failed",
+        _ => string.Empty
+    };
+
+    /// <summary>
+    /// The note of a row in Prerequisites, where the listed quest is the condition. Empty as in
+    /// <see cref="GetNextQuestNote"/>.
+    /// </summary>
+    public string GetPrerequisiteNote(PrerequisiteCondition condition) => (condition, CurrentLanguage) switch
+    {
+        (PrerequisiteCondition.Accepted, AppLanguage.KO) => "수락하면 충족",
+        (PrerequisiteCondition.Accepted, AppLanguage.JA) => "受注で達成",
+        (PrerequisiteCondition.Accepted, _) => "met when accepted",
+        (PrerequisiteCondition.Failed, AppLanguage.KO) => "실패하면 충족",
+        (PrerequisiteCondition.Failed, AppLanguage.JA) => "失敗で達成",
+        (PrerequisiteCondition.Failed, _) => "met when failed",
+        (PrerequisiteCondition.CompletedOrFailed, AppLanguage.KO) => "완료하거나 실패하면 충족",
+        (PrerequisiteCondition.CompletedOrFailed, AppLanguage.JA) => "完了または失敗で達成",
+        (PrerequisiteCondition.CompletedOrFailed, _) => "met when completed or failed",
+        _ => string.Empty
+    };
+
     /// <summary>Stands above the quests that the completion of the shown quest fails.</summary>
     public string QuestDetailFailsWarning => CurrentLanguage switch
     {

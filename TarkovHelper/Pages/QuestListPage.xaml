@@ -181,9 +181,10 @@
         </Style>
 
         <!-- A row of the detail pane that names a quest: the name, the trader where the block
-             gives one, and the status badge. The badge goes to the next line when it does not fit
-             beside the name. A list of these rows sets Focusable to False, or the list itself is
-             a stop of the Tab key before its first link. -->
+             gives one, the status badge, and a note below them where the row has one. The badge
+             goes to the next line when it does not fit beside the name. A list of these rows sets
+             Focusable to False, or the list itself is a stop of the Tab key before its first
+             link. -->
         <DataTemplate x:Key="QuestLinkRow" DataType="{x:Type pages:QuestLinkViewModel}">
             <DockPanel Margin="0,2">
                 <TextBlock DockPanel.Dock="Left" Text="OR " Foreground="#2196F3" FontWeight="Bold"
@@ -192,18 +193,23 @@
                 <TextBlock DockPanel.Dock="Left" Text="&#x2022; "
                            Foreground="{StaticResource TextSecondaryBrush}"
                            Visibility="{Binding BulletVisibility}"/>
-                <WrapPanel>
-                    <TextBlock FontSize="{DynamicResource FontSizeXSmall}" TextWrapping="Wrap"
-                               Margin="0,0,8,0"><Hyperlink Style="{StaticResource QuestLink}"
-                                   Click="QuestLink_Click"><Run Text="{Binding DisplayName, Mode=OneWay}"/></Hyperlink><Run
-                                   Text="{Binding TraderSuffix, Mode=OneWay}" FontSize="{DynamicResource FontSizeTiny}"
-                                   Foreground="{StaticResource TextSecondaryBrush}"/></TextBlock>
-                    <Border Padding="4,1" CornerRadius="2" VerticalAlignment="Center"
-                            Background="{Binding StatusBackground}">
-                        <TextBlock Text="{Binding StatusText}" FontSize="{DynamicResource FontSizeTiny}"
-                                   Foreground="White" TextWrapping="Wrap"/>
-                    </Border>
-                </WrapPanel>
+                <StackPanel>
+                    <WrapPanel>
+                        <TextBlock FontSize="{DynamicResource FontSizeXSmall}" TextWrapping="Wrap"
+                                   Margin="0,0,8,0"><Hyperlink Style="{StaticResource QuestLink}"
+                                       Click="QuestLink_Click"><Run Text="{Binding DisplayName, Mode=OneWay}"/></Hyperlink><Run
+                                       Text="{Binding TraderSuffix, Mode=OneWay}" FontSize="{DynamicResource FontSizeTiny}"
+                                       Foreground="{StaticResource TextSecondaryBrush}"/></TextBlock>
+                        <Border Padding="4,1" CornerRadius="2" VerticalAlignment="Center"
+                                Background="{Binding StatusBackground}">
+                            <TextBlock Text="{Binding StatusText}" FontSize="{DynamicResource FontSizeTiny}"
+                                       Foreground="White" TextWrapping="Wrap"/>
+                        </Border>
+                    </WrapPanel>
+                    <TextBlock Text="{Binding Note}" FontSize="{DynamicResource FontSizeTiny}"
+                               Foreground="{StaticResource TextSecondaryBrush}" TextWrapping="Wrap"
+                               Visibility="{Binding NoteVisibility}"/>
+                </StackPanel>
             </DockPanel>
         </DataTemplate>
 
@@ -892,6 +898,19 @@
                                                 </DataTemplate>
                                             </ItemsControl.ItemTemplate>
                                         </ItemsControl>
+                                    </Border>
+                                </StackPanel>
+
+                                <!-- Next Quests Section: the quests that have the shown quest as
+                                     a prerequisite. -->
+                                <StackPanel x:Name="NextQuestsSectionWrapper" Visibility="Collapsed">
+                                    <TextBlock x:Name="TxtNextQuestsHeader" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
+                                               Foreground="{StaticResource TextPrimaryBrush}"
+                                               Margin="0,0,0,8"/>
+                                    <Border Background="{StaticResource BackgroundDarkBrush}"
+                                            CornerRadius="4" Padding="12" Margin="0,0,0,16">
+                                        <ItemsControl x:Name="NextQuestsList" Focusable="False"
+                                                      ItemTemplate="{StaticResource QuestLinkRow}"/>
                                     </Border>
                                 </StackPanel>
 

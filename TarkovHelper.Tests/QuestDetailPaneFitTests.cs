@@ -50,7 +50,12 @@ public sealed class QuestDetailPaneFitTests
         Assert.Empty(cutOff);
         // The case is about nothing unless every kind of row is really there.
         Assert.All(
-            new[] { "FIR", "OR ", LongestItem(language), LongestQuest(language), "Done", "BEAR", "100%" },
+            new[]
+            {
+                "FIR", "OR ", LongestItem(language), LongestQuest(language), "Done", "BEAR", "100%",
+                TestLocalization.WithLanguage(language).GetNextQuestNote(PrerequisiteCondition.CompletedOrFailed),
+                TestLocalization.WithLanguage(language).GetPrerequisiteNote(PrerequisiteCondition.CompletedOrFailed),
+            },
             expected => Assert.Contains(texts, text => text.Contains(expected, StringComparison.Ordinal)));
     }
 
@@ -328,7 +333,7 @@ public sealed class QuestDetailPaneFitTests
 
         pane.Show("PrerequisitesSectionWrapper");
         Text("TxtPrerequisitesHeader", loc.QuestDetailPrerequisites);
-        var second = Link(quest, loyaltyBadge);
+        var second = Link(quest, loyaltyBadge, note: loc.GetPrerequisiteNote(PrerequisiteCondition.CompletedOrFailed));
         second.IsOrItem = true;
         Rows("PrerequisitesList",
             new PrerequisiteGroupViewModel { Items = { Link(quest, "Done", hasBullet: true) } },
@@ -337,6 +342,12 @@ public sealed class QuestDetailPaneFitTests
                 GroupId = 1, OrGroupLabel = loc.QuestDetailOrGroup,
                 Items = { Link(quest, "Locked", hasBullet: true), second },
             });
+
+        pane.Show("NextQuestsSectionWrapper");
+        Text("TxtNextQuestsHeader", loc.QuestDetailNextQuests);
+        Rows("NextQuestsList",
+            Link(quest, loyaltyBadge, hasBullet: true),
+            Link(quest, "Active", hasBullet: true, note: loc.GetNextQuestNote(PrerequisiteCondition.CompletedOrFailed)));
 
         pane.Show("AlternativeQuestsSectionWrapper");
         Text("TxtOtherChoicesHeader", loc.QuestDetailOtherChoices);

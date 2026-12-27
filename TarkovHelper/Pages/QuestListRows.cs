@@ -104,10 +104,7 @@ namespace TarkovHelper.Pages
             IReadOnlySet<LoyaltySection> collapsed,
             AppLanguage language)
         {
-            var ordered = filtered.OrderBy(vm =>
-                unlockRank.TryGetValue(vm.Task.NormalizedName ?? string.Empty, out var rank)
-                    ? rank
-                    : int.MaxValue);
+            var ordered = filtered.OrderBy(vm => RankOf(vm.Task, unlockRank));
 
             if (sectionCounts == null) return ordered.ToList<object>();
 
@@ -126,5 +123,14 @@ namespace TarkovHelper.Pages
             }
             return rows;
         }
+
+        /// <summary>
+        /// A quest's place in the flat list, the last one for a quest without a rank. The Next
+        /// Quests block of the detail pane sorts by it too, so both show one order.
+        /// </summary>
+        internal static int RankOf(TarkovTask quest, IReadOnlyDictionary<string, int> unlockRank)
+            => unlockRank.TryGetValue(quest.NormalizedName ?? string.Empty, out var rank)
+                ? rank
+                : int.MaxValue;
     }
 }
