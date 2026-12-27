@@ -3,8 +3,9 @@ using TarkovDBEditor.Services;
 namespace DataRefresh;
 
 /// <summary>
-/// The command line of a data refresh. It checks every argument before the first step runs, and
-/// the steps themselves are in <see cref="RefreshSteps"/>.
+/// The command line of a data refresh. It checks every argument before the first step runs, also
+/// the value of an option that no given step uses. A valid option without a use is accepted. The
+/// steps themselves are in <see cref="RefreshSteps"/>.
 /// <code>dotnet run --project tools/DataRefresh -- &lt;work-dir&gt; &lt;step&gt; [&lt;step&gt; ...]</code>
 /// </summary>
 public static class Program
@@ -89,22 +90,19 @@ public static class Program
         }
 
         string? repositoryRoot = null;
-        if (steps.Any(RefreshSteps.NeedsRepository))
+        if (repository != null)
         {
-            if (repository != null)
-            {
-                repositoryRoot = Path.GetFullPath(repository, currentDirectory);
-                if (!IsRepositoryRoot(repositoryRoot))
-                    return Fail($"{repositoryRoot} is not the root of the repository.");
-            }
-            else
-            {
-                repositoryRoot = FindRepositoryRoot(currentDirectory);
-                if (repositoryRoot == null)
-                    return Fail(
-                        $"No repository found from {currentDirectory} upwards. "
-                        + "Run the program inside the repository, or give its root with --repo.");
-            }
+            repositoryRoot = Path.GetFullPath(repository, currentDirectory);
+            if (!IsRepositoryRoot(repositoryRoot))
+                return Fail($"{repositoryRoot} is not the root of the repository.");
+        }
+        else if (steps.Any(RefreshSteps.NeedsRepository))
+        {
+            repositoryRoot = FindRepositoryRoot(currentDirectory);
+            if (repositoryRoot == null)
+                return Fail(
+                    $"No repository found from {currentDirectory} upwards. "
+                    + "Run the program inside the repository, or give its root with --repo.");
         }
 
         var workDirectory = Path.GetFullPath(positional[0], currentDirectory);
