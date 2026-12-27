@@ -45,7 +45,7 @@ namespace TarkovHelper.Pages
         private bool _isUnloaded = false;
         private string? _pendingQuestSelection = null;
         private TarkovTask? _currentDetailTask = null;
-        // The order and the scroll position of the detail pane's blocks.
+        // The detail pane's blocks: their order, their scroll position, and the focus after a link.
         private readonly QuestDetailBlocks _detailBlocks;
         /// <summary>
         /// The pass the statuses cached on the rows were produced under - captured by
@@ -1935,10 +1935,10 @@ namespace TarkovHelper.Pages
         private void QuestLink_Click(object sender, RoutedEventArgs e)
         {
             // A Hyperlink is a FrameworkContentElement, not a FrameworkElement.
-            if (sender is FrameworkContentElement { DataContext: QuestLinkViewModel link }
-                && link.Task.NormalizedName is { } questNormalizedName)
+            if (sender is FrameworkContentElement { DataContext: QuestLinkViewModel row } link
+                && row.Task.NormalizedName is { } questNormalizedName)
             {
-                SelectQuestInternal(questNormalizedName);
+                _detailBlocks.OpenFromLink(link, () => SelectQuestInternal(questNormalizedName));
             }
         }
 

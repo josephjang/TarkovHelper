@@ -2,7 +2,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Documents;
 using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Media;
+using System.Windows.Threading;
 using TarkovHelper.Models;
 using TarkovHelper.Pages;
 using TarkovHelper.Services;
@@ -12,6 +14,7 @@ using static TarkovHelper.Tests.QuestListFitTests;
 using Cursors = System.Windows.Input.Cursors;
 using KeyEventArgs = System.Windows.Input.KeyEventArgs;
 using Rectangle = System.Windows.Shapes.Rectangle;
+using TextBox = System.Windows.Controls.TextBox;
 
 namespace TarkovHelper.Tests;
 
@@ -139,8 +142,113 @@ public sealed class QuestDetailPaneLinkTests
 
         var page = SourceGuards.Read("TarkovHelper", "Pages", "QuestListPage.xaml.cs");
         Assert.Matches(
-            @"SelectQuestInternal\(\w+\);", SourceGuards.MemberBody(page, "void QuestLink_Click("));
+            @"_detailBlocks\.OpenFromLink\(\w+, \(\) => SelectQuestInternal\(\w+\)\);",
+            SourceGuards.MemberBody(page, "void QuestLink_Click("));
     }
+
+    #region The focus after a link
+
+    /// <summary>
+    /// The link that opened a quest is gone with the rows of the quest before. The focus went to
+    /// the window then, and the next Tab reached the first control before the pane.
+    /// </summary>
+    [Theory]
+    [MemberData(nameof(QuestLists))]
+    public void After_a_link_opens_a_quest_the_focus_stays_in_the_pane(string list, string block)
+        => InWindow(list, block, (pane, blocks, link, _, source) =>
+        {
+            link.Click += (_, _) => blocks.OpenFromLink(link, () => ShowOtherQuest(pane, blocks, list));
+            Assert.True(link.Focus());
+
+            link.RaiseEvent(new KeyEventArgs(Keyboard.PrimaryDevice, source, 0, Key.Enter)
+            {
+                RoutedEvent = Keyboard.KeyDownEvent,
+            });
+
+            var scroller = pane.Find<ScrollViewer>("DetailScrollViewer");
+            Assert.Same(scroller, FocusedElement());
+            Assert.DoesNotContain(link, LinksIn(pane.Root));
+            // What Tab does. The first stop of this pane is the only prerequisite.
+            Assert.True(scroller.MoveFocus(new TraversalRequest(FocusNavigationDirection.Next)));
+            Assert.Same(LinksIn(pane.Find<ItemsControl>("PrerequisitesList")).Single(), FocusedElement());
+        });
+
+    /// <summary>
+    /// A selection in the list, a progress event and a navigation from another tab show a quest
+    /// without a link, and a screen reader opens a link without the focus on it.
+    /// </summary>
+    [Theory]
+    [InlineData(false)]
+    [InlineData(true)]
+    public void A_quest_that_opens_in_another_way_takes_no_focus(bool throughLink)
+        => InWindow("NextQuestsList", "NextQuestsSectionWrapper", (pane, blocks, link, elsewhere, _) =>
+        {
+            Assert.True(elsewhere.Focus());
+
+            void Open() => ShowOtherQuest(pane, blocks, "NextQuestsList");
+            if (throughLink) blocks.OpenFromLink(link, Open);
+            else Open();
+
+            Assert.Same(elsewhere, FocusedElement());
+        });
+
+    /// <summary>Only the click handler of the links may use the way in that moves the focus.</summary>
+    [Fact]
+    public void The_page_moves_the_focus_to_the_pane_for_a_link_only()
+    {
+        var page = SourceGuards.Read("TarkovHelper", "Pages", "QuestListPage.xaml.cs");
+
+        Assert.Single(System.Text.RegularExpressions.Regex.Matches(page, @"\bOpenFromLink\("));
+        Assert.DoesNotContain("DetailScrollViewer.Focus", page, StringComparison.Ordinal);
+    }
+
+    /// <summary>What the page does with its rows when it shows another quest.</summary>
+    private static void ShowOtherQuest(QuestDetailPaneMarkup pane, QuestDetailBlocks blocks, string list)
+    {
+        blocks.Show("other", QuestStatus.Active);
+        pane.Find<ItemsControl>(list).ItemsSource = Array.Empty<object>();
+        pane.Show("PrerequisitesSectionWrapper");
+        pane.Find<ItemsControl>("PrerequisitesList").ItemsSource =
+            new[] { new PrerequisiteGroupViewModel { Items = { Link("Other") } } };
+        pane.Root.UpdateLayout();
+    }
+
+    /// <summary>The element with the focus, after WPF has looked for one that left the window.</summary>
+    private static IInputElement FocusedElement()
+    {
+        Dispatcher.CurrentDispatcher.Invoke(() => { }, DispatcherPriority.ApplicationIdle);
+        return Keyboard.FocusedElement;
+    }
+
+    /// <summary>
+    /// Runs a case with the pane in a window, which the keyboard focus needs, and with a control
+    /// before the pane, as the quest list is. It is a message-only window: Windows never shows or
+    /// activates one, so the case takes no focus from the desktop that the tests run on.
+    /// </summary>
+    private static void InWindow(
+        string list, string block,
+        Action<QuestDetailPaneMarkup, QuestDetailBlocks, Hyperlink, TextBox, HwndSource> test)
+        => StaThread.Run(() =>
+        {
+            var pane = PaneWithOneQuest(list, block);
+            var blocks = new QuestDetailBlocks(pane.Find<ScrollViewer>("DetailScrollViewer"));
+            blocks.Show("shown", QuestStatus.Locked);
+            var elsewhere = new TextBox();
+
+            var messageOnly = new IntPtr(-3);
+            using var source = new HwndSource(new HwndSourceParameters("pane", 400, 600)
+            {
+                ParentWindow = messageOnly, WindowStyle = 0,
+            });
+            var window = new StackPanel { Children = { elsewhere, pane.Root } };
+            source.RootVisual = window;
+            window.UpdateLayout();
+
+            test(pane, blocks, LinksIn(pane.Find<ItemsControl>(list)).Single(), elsewhere, source);
+            return true;
+        });
+
+    #endregion
 
     #region The groups of the Prerequisites block
 
