@@ -148,6 +148,21 @@ public sealed class DataRefreshConsoleTests : IDisposable
     #region prepare
 
     [Fact]
+    public async Task Prepare_without_a_published_database_names_what_is_missing()
+    {
+        File.Delete(PublishedDatabase);
+        var withoutDatabase = await RunAsync(_work, "prepare");
+        Directory.Delete(Path.Combine(_repo, "data", "v1"), recursive: true);
+        var withoutChannel = await RunAsync(_work, "prepare");
+
+        Assert.Equal((1, 1), (withoutDatabase.Code, withoutChannel.Code));
+        Assert.Contains($"The published database is missing: {PublishedDatabase}", withoutDatabase.Error);
+        Assert.Contains(
+            $"No data/v<N> directory found under {Path.Combine(_repo, "data")}.", withoutChannel.Error);
+        Assert.False(Directory.Exists(_work), "prepare wrote before it found the published database");
+    }
+
+    [Fact]
     public async Task Prepare_copies_the_published_database_and_both_icon_groups()
     {
         var run = await RunAsync(_work, "prepare");
