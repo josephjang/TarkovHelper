@@ -109,8 +109,10 @@ work directory does not have yet.
 - R6: `publish` writes the files that the publish window wrote for the same
   work directory and repository. R7 and R8 are the two exceptions. It writes
   nothing when `compare` finds no change. When the database changed, `publish`
-  needs the version token on the command line. Without the token it stops
-  before the first write.
+  needs the version token on the command line. When the database did not change,
+  a token on the command line must be the published token. When, in addition,
+  the published manifest does not match the published database, `publish` needs
+  that token. In each other case it stops before the first write.
 - R7: A publish adds or updates an item icon only when the database that it
   publishes has an item for the file. `compare` and `publish` name each icon
   file that they leave out for this reason.
@@ -204,7 +206,9 @@ with it.
   The token names the game patch of its data (D4 of
   `2026-12-26-quest-data-refresh-1-3.md`), so the next number is often wrong.
   A default token was rejected for that reason. A publish that leaves the
-  database as it is keeps the published token, as it does today.
+  database as it is keeps the published token, as it does today. A different
+  token on the command line then stops the publish. It can mean that an earlier
+  publish stopped halfway, and to ignore it would hide that.
 - **PD7: A step prepares the work directory.** The runbook told the maintainer
   to copy the published database and the icons by hand. A run without the
   icon copy downloads a picture for every item. The publish can then copy

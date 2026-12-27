@@ -233,16 +233,29 @@ older than the publish. It then applies these rules (R6).
 
 - A failed comparison ends the step. A comparison without a change ends it
   with success and without a write.
-- The step needs `--version` when the publish would use a requested token:
-  the database changed, or the endpoint has no token. Without the option the
-  step fails before `PublishAsync`.
+- The option `--version` must follow the version rule of the table below.
+  Otherwise the step fails before `PublishAsync`.
 - A maintainer who wants to keep the token of a changed database gives the
   published token. `PublishAsync` handles that case today.
 
+| State that the comparison finds | `--version` |
+|---|---|
+| The database changed, or the endpoint has no token | needed, any valid token |
+| The database did not change, and the manifest needs a repair | needed, and it must be the published token |
+| Every other change | not needed; when given, it must be the published token |
+
+The second row is the state after an interrupted publish (TD14). The new
+database is in `data/v<N>`, and the manifest still describes the old one. The
+message of the step names the reason for the repair and the two ways to go on:
+
+- After an interrupted publish, the maintainer restores `data/` and
+  `TarkovHelper/Assets` with git and runs the same command again.
+- When the published token is right and only the manifest is damaged, the
+  maintainer gives the published token.
+
 ![What the publish step decides](diagrams/2026-12-27-data-refresh-console.publish-flow.svg)
 
-The third question has the answer no when the database did not change and the
-endpoint has a token. The published token then stays.
+The third question is the version rule of the table.
 
 `PublishAsync` writes the files in this order:
 
@@ -446,6 +459,15 @@ pipeline tests runs it.
   reports no change, so a wrong path would end with success. A stricter guard
   in the services was rejected: the tests of the pipeline build a database from
   nothing, and the publish service can repair an endpoint without a source.
+- **TD14: The console program refuses a token that the publish would not
+  write.** `PublishAsync` writes the database first and the manifest last. When
+  a copy between them fails, a second run finds an unchanged database and keeps
+  the published token. The new data would then have the old token. An install
+  compares only the token, so no install with that token would download the
+  data. Two other ways were rejected. A service that uses the new token for each
+  damaged manifest also gives a new token to a repair of unchanged data, and
+  `DataPublishChannelTests` states that a repair is not a new release. A new
+  write order makes the case less frequent and does not remove it.
 
 ## Test Strategy
 
@@ -470,7 +492,10 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
 - R3, R5: Unit. `prepare` and then `compare` on the same tree report no change
   in any group, and no file of the tree has changed.
 - R6: Unit. `publish` with a changed database and without `--version` fails,
-  and the tree is as before. `publish` without a change writes nothing. The
+  and the tree is as before. `publish` without a change writes nothing. A
+  publish that stops at an icon copy, and then runs again with the same token or
+  without a token, fails and writes nothing. With the published token it repairs
+  the manifest. A publish of changed icons only, with another token, fails. The
   existing `DataPublishChannelTests` and `PublishConstraintTests` cover what a
   publish writes.
 - R7: Unit, in `DataPublishChannelTests`. An icon file without an item row is
