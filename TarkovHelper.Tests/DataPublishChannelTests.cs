@@ -757,6 +757,11 @@ public sealed class DataPublishChannelTests : IDisposable
         Assert.True(published.Success, published.ErrorMessage);
         Assert.Equal(before, await File.ReadAllBytesAsync(IndexPath(repo)));
         Assert.DoesNotContain("data/index.json", published.CopiedFiles);
+        // The console prints this count, so it has to name each file that the publish wrote.
+        Assert.Equal(
+            new[] { "data/v1/tarkov_data.db", "data/v1/manifest.json", "data/v1/db_version.txt" },
+            published.CopiedFiles);
+        Assert.Equal(3, published.FilesCopied);
     }
 
     #endregion

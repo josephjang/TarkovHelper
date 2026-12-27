@@ -1417,6 +1417,7 @@ public class DataPublishService : IDisposable
         await File.WriteAllTextAsync(
             Path.Combine(comparison.ChannelDirPath!, VersionFileName), newVersion);
         result.CopiedFiles.Add($"{DataChannelDirName}/v{comparison.LiveDataFormatVersion}/{VersionFileName}");
+        result.FilesCopied++;
 
         // The channel index names the data format currently published, and it is the only
         // mutable part of the channel: superseded endpoint directories are never touched
