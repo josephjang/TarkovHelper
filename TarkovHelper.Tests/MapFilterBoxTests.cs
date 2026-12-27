@@ -362,19 +362,20 @@ public sealed class MapFilterBoxTests
         });
 
     [Fact]
-    public void Ui_automation_gets_the_selection_of_the_closed_control()
+    public void Ui_automation_gets_the_selected_options_with_the_list_closed_or_open()
         => Run(filter =>
         {
-            var selection = (ISelectionProvider)UIElementAutomationPeer.CreatePeerForElement(filter.Box)
-                .GetPattern(PatternInterface.Selection);
-            Assert.True(selection.CanSelectMultiple);
-            Assert.False(selection.IsSelectionRequired);
-
             filter.Box.Select(new[] { "customs", "woods" });
-            Assert.Equal(2, selection.GetSelection().Length);
-            // An option that no client can reach comes as null.
-            Assert.DoesNotContain(null, selection.GetSelection());
+
+            void AssertRead() => Assert.Equal(new[] { "Customs, 50", "Woods, 37" }, filter.SelectionThatAClientReads());
+
+            // Before the first opening the list has never been in a window.
+            AssertRead();
+            filter.Open();
+            AssertRead();
+            filter.Press(Key.Escape);
             Assert.False(filter.Box.IsDropDownOpen);
+            AssertRead();
         });
 
     [Fact]
@@ -508,6 +509,31 @@ public sealed class MapFilterBoxTests
                 target.RaiseEvent(args);
                 return args.Handled;
             }
+        }
+
+        /// <summary>
+        /// The names of the selected options, read as a screen reader does. The peers alone do not
+        /// show what a client gets: WPF gives it nothing for an option without a connected parent.
+        /// A client has a thread of its own, because this one has to answer it.
+        /// </summary>
+        public string[] SelectionThatAClientReads()
+        {
+            var window = _window.Handle;
+            var read = Task.Run(() =>
+            {
+                var box = AutomationElement.FromHandle(window).FindFirst(TreeScope.Descendants,
+                    new PropertyCondition(AutomationElement.AutomationIdProperty, "MapFilter"));
+                return ((SelectionPattern)box.GetCurrentPattern(SelectionPattern.Pattern))
+                    .Current.GetSelection().Select(option => option.Current.Name).ToArray();
+            });
+            var deadline = DateTime.UtcNow + TimeSpan.FromSeconds(30);
+            while (!read.IsCompleted && DateTime.UtcNow < deadline)
+            {
+                Pump();
+                Thread.Sleep(1);
+            }
+            Assert.True(read.IsCompleted, "the UI Automation client got no answer");
+            return read.GetAwaiter().GetResult();
         }
 
         /// <summary>The window stays, as in the app: another root would move the focus and close the list.</summary>
