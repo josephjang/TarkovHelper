@@ -148,7 +148,8 @@ The selection:
   once, and the list of options stays open. A click outside it, a click on the
   control or the Escape key closes it. The last entry is the command "Clear",
   which deselects every option and leaves the list open. It is disabled when no
-  option is selected.
+  option is selected. The list shows all options when the screen has room for
+  them. Otherwise the options scroll, and "Clear" stays visible below them.
 
 <img src="images/2026-12-27-quest-map-multi-select-list.png" width="780"
      alt="Mockup of the open map filter today and after this change">
