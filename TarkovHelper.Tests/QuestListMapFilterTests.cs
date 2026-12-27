@@ -127,8 +127,9 @@ public sealed class QuestListMapFilterTests : IDisposable
     {
         var source = SourceGuards.Read("TarkovHelper", "Pages", "QuestListPage.xaml.cs");
         string Body(string member) => SourceGuards.MemberBody(source, member);
-        const string texts = "MapFilter.UpdateTexts(_loc);";
+        const string texts = "UpdateFixedTexts();";
 
+        Assert.Contains("MapFilter.UpdateTexts(_loc);", Body("void UpdateFixedTexts("));
         Assert.Contains(texts, Body("void OnLanguageChanged("));
 
         // A return to the tab ends in the middle of Loaded, and a selection needs its options.

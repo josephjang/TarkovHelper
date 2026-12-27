@@ -175,11 +175,15 @@ public sealed class QuestDetailPaneTextTests
 
         var loaded = Regex.Replace(
             SourceGuards.MemberBody(page, "void QuestListPage_Loaded("), @"//[^\n]*", string.Empty);
-        Assert.Matches(@"^\{\s*UpdateDetailPaneTexts\(\);", loaded);
+        Assert.Matches(@"^\{\s*UpdateFixedTexts\(\);", loaded);
 
         Assert.Contains(
-            "UpdateDetailPaneTexts();",
+            "UpdateFixedTexts();",
             SourceGuards.MemberBody(page, "void OnLanguageChanged("),
+            StringComparison.Ordinal);
+        Assert.Contains(
+            "UpdateDetailPaneTexts();",
+            SourceGuards.MemberBody(page, "void UpdateFixedTexts("),
             StringComparison.Ordinal);
     }
 
