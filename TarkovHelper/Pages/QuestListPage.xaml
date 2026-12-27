@@ -728,7 +728,7 @@
                                     <Border Background="{StaticResource BackgroundDarkBrush}"
                                             CornerRadius="4" Padding="12" Margin="0,0,0,16"
                                             x:Name="RequiredItemsSection">
-                                        <ItemsControl x:Name="RequiredItemsList">
+                                        <ItemsControl x:Name="RequiredItemsList" Focusable="False">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <DockPanel Margin="0,4"
@@ -844,7 +844,7 @@
                                              then one per trader loyalty row. In the badge's own
                                              precedence order, so the first unmet line is the one
                                              the badge names. -->
-                                        <ItemsControl x:Name="RequirementsList">
+                                        <ItemsControl x:Name="RequirementsList" Focusable="False">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
                                                     <TextBlock Text="{Binding DisplayText}"
