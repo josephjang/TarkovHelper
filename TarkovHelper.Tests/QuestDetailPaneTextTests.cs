@@ -145,6 +145,23 @@ public sealed class QuestDetailPaneTextTests
     }
 
     /// <summary>
+    /// A text that is the same for every quest has one place in the page. A block updater that
+    /// writes one would hide it from a reader who adds or translates a title.
+    /// </summary>
+    [Fact]
+    public void The_fixed_texts_of_the_pane_are_written_in_one_method()
+    {
+        var page = SourceGuards.Read("TarkovHelper", "Pages", "QuestListPage.xaml.cs");
+        var rest = page.Replace(
+            SourceGuards.MemberBody(page, "void UpdateDetailPaneTexts("), string.Empty, StringComparison.Ordinal);
+        var named = QuestDetailPaneMarkup.PaneElement().Descendants()
+            .Select(e => e.Attribute(Xaml2006 + "Name")?.Value)
+            .OfType<string>();
+
+        Assert.Empty(named.Where(name => Regex.IsMatch(rest, $@"\b{name}\.(Text|Content) = _loc\.\w+;")));
+    }
+
+    /// <summary>
     /// The words must be right at three moments. The first is when the tab opens for the first
     /// time, before a quest is selected. The second is a language change while the tab shows. The
     /// third is a return to the tab after a change that the unsubscribed page did not hear. The

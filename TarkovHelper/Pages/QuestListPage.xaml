@@ -822,10 +822,10 @@
                                     </Border>
                                 </StackPanel>
 
-                                <!-- Kappa Progress Section (for Collector quest). Its texts are
-                                     written from LocalizationService in UpdateKappaProgressSection,
-                                     which runs on every rebuild of the pane, a language switch
-                                     included. -->
+                                <!-- Kappa Progress Section (for Collector quest). Its count and its
+                                     percentage are written in UpdateKappaProgressSection, on every
+                                     rebuild of the pane. Its heading and its button are written in
+                                     UpdateDetailPaneTexts, with the other fixed texts. -->
                                 <StackPanel x:Name="KappaProgressSection" Visibility="Collapsed" Margin="0,0,0,16">
                                     <TextBlock x:Name="TxtKappaProgressHeading" Style="{StaticResource DetailSectionTitle}"/>
                                     <Border Background="{StaticResource BackgroundDarkBrush}"

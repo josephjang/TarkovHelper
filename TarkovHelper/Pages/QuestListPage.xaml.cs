@@ -359,13 +359,16 @@ namespace TarkovHelper.Pages
         }
 
         /// <summary>
-        /// Writes the texts of the detail pane that are the same for every quest: the empty state,
-        /// the buttons, the labels and the block titles. A text that belongs to one row comes with
-        /// the row, which every refresh builds again.
+        /// Writes the texts of the detail pane that are the same for every quest. They are the empty
+        /// state, the notice, the buttons, the labels and the block titles. A text that belongs to
+        /// one row comes with the row, which every refresh builds again.
         /// </summary>
         private void UpdateDetailPaneTexts()
         {
             TxtSelectQuest.Text = _loc.QuestDetailEmpty;
+
+            TxtFilteredOutNotice.Text = _loc.QuestHiddenByFilters;
+            BtnShowInList.Content = _loc.ShowInList;
 
             BtnWiki.Content = _loc.QuestDetailWikiButton;
             BtnComplete.Content = _loc.QuestDetailCompleteButton;
@@ -383,6 +386,12 @@ namespace TarkovHelper.Pages
             TxtOtherChoicesHeader.Text = _loc.QuestDetailOtherChoices;
             TxtMutuallyExclusive.Text = _loc.QuestDetailMutuallyExclusive;
             TxtFailsWarning.Text = _loc.QuestDetailFailsWarning;
+
+            // "Kappa quests", never "Prerequisites": the flagged quests include Collector itself. A
+            // player who had done all of its prerequisites saw one quest missing here and went
+            // looking for it (feature-kappa-collector-1-1.md, R4).
+            TxtKappaProgressHeading.Text = _loc.KappaProgressHeading;
+            BtnShowKappaQuests.Content = _loc.ShowKappaQuests;
         }
 
         /// <summary>
@@ -1462,11 +1471,6 @@ namespace TarkovHelper.Pages
                 && CurrentFilteredList != null
                 && !IsVisibleUnderCurrentFilters(shownVm);
 
-            if (hidden)
-            {
-                TxtFilteredOutNotice.Text = _loc.QuestHiddenByFilters;
-                BtnShowInList.Content = _loc.ShowInList;
-            }
             PnlFilteredOutNotice.Visibility = hidden ? Visibility.Visible : Visibility.Collapsed;
         }
 
@@ -1723,15 +1727,8 @@ namespace TarkovHelper.Pages
 
             var (completed, total, percentage) = kappa;
 
-            // The section's texts, from the localization service on every rebuild so a language
-            // switch (which rebuilds the pane) repaints them. "Kappa quests", never
-            // "Prerequisites": the flagged quests include Collector itself, and a player who had
-            // done all of its prerequisites saw one quest missing here and went looking for it
-            // (feature-kappa-collector-1-1.md, R4).
-            TxtKappaProgressHeading.Text = _loc.KappaProgressHeading;
             TxtKappaProgress.Text = string.Format(_loc.KappaCountFormat, completed, total);
             TxtKappaProgressPercent.Text = $"{percentage}%";
-            BtnShowKappaQuests.Content = _loc.ShowKappaQuests;
 
             // Update progress bar width
             KappaProgressBar.Width = (percentage / 100.0) * (KappaProgressBar.Parent as Grid)?.ActualWidth ?? 0;
