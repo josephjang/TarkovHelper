@@ -41,10 +41,12 @@ of `tools/DataRefresh` download, and each step has fixed sources:
 
 - `fetch` is the one step that reads game data from json.tarkov.dev, through
   `Services/TarkovDevJsonClient.cs` (the GraphQL endpoint has been down since about
-  2026-07-22). It also crawls the wiki quest pages. Every later step reads the cache
-  files that it writes below `wiki_data/`.
-- `refresh` crawls the wiki item pages. `refresh` and `hideout` download only missing
-  pictures from tarkov.dev, from the links in those cache files.
+  2026-07-22). It also fills the cache of the wiki quest pages. The later steps read the
+  game data only from the cache files that `fetch` writes below `wiki_data/`.
+- `refresh` needs the wiki. It crawls the wiki item pages. It also reads the wiki quest
+  category again, and downloads each quest page that changed since `fetch`.
+- `refresh` and `hideout` download only missing pictures from tarkov.dev, from the links
+  in the cache files of the game data.
 - `prepare`, `compare` and `publish` use no network.
 
 **An empty fetch is a failure, never an empty cache.** A 200 carrying an error body

@@ -137,7 +137,8 @@ public async Task<RefreshResult> RefreshDataAsync(
     // 1. 기존 Quests, Items 행 로드 (정체성 승계의 근거)
     // 2. 기존 DB의 외부 ID와 tarkov.dev 캐시 확인 (문제가 있으면 여기서 중단)
     // 3. Wiki에서 아이템 목록 수집, 없는 아이콘 다운로드
-    // 4. 캐시된 Quests 로드 + QuestIdentityResolver로 정체성 결정
+    // 4. Wiki에서 퀘스트 목록을 다시 읽고, 바뀐 페이지만 받아 캐시를 갱신한 뒤
+    //    QuestIdentityResolver로 정체성 결정
     // 5. DB 업데이트 (Items, Quests, Requirements, TraderRequirements, Objectives 등)
     // 6. Traders 업데이트
 }
@@ -161,7 +162,7 @@ Git이 작업 파일을 새 파일로 표시하지 않도록 저장소 밖의 �
 |---|---|---|
 | `prepare` | 발행된 DB와 아이콘을 작업 디렉터리로 복사합니다. | 없음 (손으로 하던 복사) |
 | `fetch` | 게임 데이터와 위키 퀘스트 페이지를 캐시에 받습니다. | `Debug > Cache Tarkov Dev Data`, `Debug > Export Wiki Quests` |
-| `refresh` | 아이템, 퀘스트, 트레이더를 DB에 쓰고 없는 아이콘을 받습니다. | `Debug > Fetch Wiki Data` |
+| `refresh` | 위키에서 아이템을 수집하고, 퀘스트 목록을 다시 확인해 `fetch` 이후 바뀐 퀘스트 페이지를 받습니다. 아이템, 퀘스트, 트레이더를 DB에 쓰고 없는 아이콘을 받습니다. | `Debug > Fetch Wiki Data` |
 | `hideout` | 하이드아웃 데이터를 DB에 쓰고 없는 아이콘을 받습니다. | `Debug > Refresh Hideout Data` |
 | `compare` | 발행하면 바뀔 파일을 출력합니다. 아무것도 쓰지 않습니다. | `Tools > Publish DB Update` 창의 비교 |
 | `publish` | 다시 비교한 뒤 바뀐 파일을 저장소에 씁니다. | `Tools > Publish DB Update` 창의 Publish 버튼 |
