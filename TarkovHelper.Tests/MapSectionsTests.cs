@@ -579,14 +579,39 @@ public sealed class MapSectionsTests
     public void A_reload_of_the_map_data_books_the_shared_refresh_and_runs_none_itself()
     {
         var map = SourceGuards.Read("TarkovHelper", "Pages", "Map", "MapPage.xaml.cs");
-        string BodyOf(string method) => Regex.Match(
-            map, $@"private async Task {method}\(\)\r?\n    \{{(.*?)\n    \}}", RegexOptions.Singleline).Groups[1].Value;
-        var reload = BodyOf("ReloadMarkerDataAsync");
-        var load = BodyOf("LoadQuestObjectivesAsync");
+        var reload = BodyOf(map, "ReloadMarkerDataAsync");
+        var load = BodyOf(map, "LoadQuestObjectivesAsync");
 
         Assert.Contains("_mapQuestsRefresh.Request();", reload);
         Assert.Contains("EnsureLoadedAsync", load);
         Assert.DoesNotMatch(@"Refresh(MapQuests|QuestMarkers|QuestDrawer)\(", reload + load);
+    }
+
+    /// <summary>
+    /// A language change sorts the drawer again, and the quests can change while the user is on
+    /// another tab. Both must bring the selected objective back into view. A data update must not
+    /// move the list, so neither the reload nor the shared refresh scrolls.
+    /// </summary>
+    [Fact]
+    public void A_language_change_and_a_return_to_the_tab_scroll_to_the_selected_objective()
+    {
+        var map = SourceGuards.Read("TarkovHelper", "Pages", "Map", "MapPage.xaml.cs");
+
+        Assert.Matches(
+            @"RefreshQuestDrawer\(\);\s+ScrollDrawerToSelectedObjective\(\);", BodyOf(map, "UpdateLocalizedText"));
+        // The last statement, after both branches: the reload has only booked its refresh.
+        Assert.Matches(@"\n        ScrollDrawerAfterBookedRefresh\(\);\s*$", BodyOf(map, "CatchUpAfterTabAwayAsync"));
+        Assert.DoesNotContain("ScrollDrawer", BodyOf(map, "ReloadMarkerDataAsync"));
+        Assert.DoesNotContain("ScrollDrawer", BodyOf(map, "RefreshMapQuests"));
+    }
+
+    /// <summary>The body of a method of the page that takes no parameters.</summary>
+    private static string BodyOf(string source, string method)
+    {
+        var match = Regex.Match(
+            source, $@"private (?:async Task|void) {method}\(\)\r?\n    \{{(.*?)\r?\n    \}}", RegexOptions.Singleline);
+        Assert.True(match.Success, $"{method} is not in the page");
+        return match.Groups[1].Value;
     }
 }
 

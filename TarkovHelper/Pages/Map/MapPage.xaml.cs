@@ -382,6 +382,7 @@ public partial class MapPage : UserControl
     /// 미구독(Unloaded가 진행 이벤트를 해제한다)으로 놓친 퀘스트 진행 변경을
     /// 마커/드로어 재구축으로 보정한다 — 재구축은 라이브 진행 상태에서 다시 읽으므로
     /// 놓친 이벤트 수와 무관하게 항상 최신으로 수렴한다.
+    /// The list can have changed while the user was away, so it scrolls to the selected objective.
     /// </summary>
     private async Task CatchUpAfterTabAwayAsync()
     {
@@ -397,6 +398,9 @@ public partial class MapPage : UserControl
         {
             RefreshMapQuests();
         }
+
+        // The reload has only booked its refresh, so a scroll here would act on the old list
+        ScrollDrawerAfterBookedRefresh();
     }
 
     private void MapTrackerPage_Unloaded(object sender, RoutedEventArgs e)
@@ -575,6 +579,7 @@ public partial class MapPage : UserControl
         if (QuestDrawerPanel?.Visibility == Visibility.Visible)
         {
             RefreshQuestDrawer();
+            ScrollDrawerToSelectedObjective();
         }
     }
 
@@ -2267,8 +2272,8 @@ public partial class MapPage : UserControl
     /// drawer if it is open. The order matters, because the drawer reads the objectives that the
     /// markers collected.
     /// <para>
-    /// The drawer keeps its scroll position. A caller that acts on a click of the user also calls
-    /// <see cref="ScrollDrawerToSelectedObjective"/>.
+    /// The drawer keeps its scroll position. A caller that acts for the user, on a click or on the
+    /// return to the tab, also calls <see cref="ScrollDrawerToSelectedObjective"/>.
     /// </para>
     /// </summary>
     private void RefreshMapQuests()
@@ -3246,6 +3251,7 @@ public partial class MapPage : UserControl
     /// <summary>
     /// Scrolls the drawer to the selected objective, if the list holds it. Only for a refresh that
     /// the user started: a refresh from the game log must not move the list while they read it.
+    /// A language change and a return to the tab count as started by the user.
     /// </summary>
     private void ScrollDrawerToSelectedObjective()
     {
@@ -3261,6 +3267,15 @@ public partial class MapPage : UserControl
             });
         }
     }
+
+    /// <summary>
+    /// <see cref="ScrollDrawerToSelectedObjective"/> for a caller whose refresh is only booked. The
+    /// dispatcher runs work of one priority in order, so this runs after a refresh that
+    /// <see cref="_mapQuestsRefresh"/> has already booked at the same priority.
+    /// </summary>
+    private void ScrollDrawerAfterBookedRefresh()
+        => Dispatcher.BeginInvoke(
+            System.Windows.Threading.DispatcherPriority.Background, ScrollDrawerToSelectedObjective);
 
     /// <summary>
     /// ItemsControl 내의 특정 항목으로 스크롤합니다.
