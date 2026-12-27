@@ -46,7 +46,7 @@ namespace TarkovDBEditor.Services
                     continue;
                 }
 
-                var isMain = quest.Field.HasField
+                var isMain = quest.Field.IsEmptyField
                     && quest.Task != null
                     && quest.Row.Trader != null
                     && tradersWithLevels.Contains(quest.Row.Trader);
