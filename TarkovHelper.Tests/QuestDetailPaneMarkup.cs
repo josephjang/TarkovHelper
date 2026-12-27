@@ -91,6 +91,8 @@ internal sealed class QuestDetailPaneMarkup
     /// <summary>The page's keyed styles and templates that the pane uses, in document order.</summary>
     private static XElement[] PaneResources()
         => Page().Descendants(Presentation + "UserControl.Resources").Single().Elements()
-            .Where(e => ((string?)e.Attribute(Xaml2006 + "Key"))?.StartsWith("QuestLink", StringComparison.Ordinal) == true)
+            .Where(e => (string?)e.Attribute(Xaml2006 + "Key") is { } key
+                && (key.StartsWith("QuestLink", StringComparison.Ordinal)
+                    || key.StartsWith("Detail", StringComparison.Ordinal)))
             .ToArray();
 }
