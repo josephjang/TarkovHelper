@@ -386,9 +386,9 @@ is to start from the published one.
 - The search for the base dogtag icon above the call of the removed function.
   Only the function used its result.
 - The members of `DataPublishService` that only the publish window used:
-  `SourceBasePath`, `TargetBasePath`, `ComparisonResult.NewVersion` and
-  `CanKeepPublishedVersion`. `TarkovDevDataService.GetCacheInfo` had only the
-  handler as its caller.
+  `SourceBasePath`, `TargetBasePath`, `ComparisonResult.NewVersion`,
+  `CanKeepPublishedVersion` and `PublishResult.Errors`.
+  `TarkovDevDataService.GetCacheInfo` had only the handler as its caller.
 
 A test that covers only a removed member goes with it. A test that uses such a
 member for another purpose keeps its purpose and gets another assertion.
@@ -454,7 +454,7 @@ pipeline tests runs it.
 - `TarkovHelper.Tests/PublishedDataContentTests.cs` (comments that name the
   removed service)
 - `TarkovHelper.Tests/PublishConstraintTests.cs` (comments that name the removed
-  service, the map files of its repository)
+  service, a member without a caller, the map files of its repository)
 - `TarkovHelper.Tests/TestMapFiles.cs` (new, the map files of a repository in a
   test)
 - `CLAUDE.md`, `AGENTS.md`, `docs/database-update-mechanism.md`,
