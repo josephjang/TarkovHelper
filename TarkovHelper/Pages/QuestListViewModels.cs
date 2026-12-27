@@ -188,6 +188,19 @@ namespace TarkovHelper.Pages
         }
     }
 
+    /// <summary>What a row of the detail pane that names a quest starts with.</summary>
+    public enum QuestLinkLead
+    {
+        /// <summary>Nothing, as in the warning and in Other Choices.</summary>
+        None,
+
+        /// <summary>A bullet, as the rows of a list block have.</summary>
+        Bullet,
+
+        /// <summary>The word OR, for the second and each later row of an OR group.</summary>
+        Or,
+    }
+
     /// <summary>
     /// One quest that the detail pane names: a prerequisite, a next quest or an other choice. All
     /// of them have one shape and one row template (QuestLinkRow in QuestListPage.xaml). Every
@@ -210,13 +223,9 @@ namespace TarkovHelper.Pages
         public string StatusText { get; set; } = string.Empty;
         public Brush StatusBackground { get; set; } = Brushes.Gray;
 
-        /// <summary>Whether the row starts with a bullet, as the rows of a list block do.</summary>
-        public bool HasBullet { get; set; }
-        public Visibility BulletVisibility => HasBullet ? Visibility.Visible : Visibility.Collapsed;
-
-        /// <summary>Whether the row is the second or a later one of an OR group.</summary>
-        public bool IsOrItem { get; set; }
-        public Visibility OrSeparatorVisibility => IsOrItem ? Visibility.Visible : Visibility.Collapsed;
+        public QuestLinkLead Lead { get; set; }
+        public Visibility BulletVisibility => Lead == QuestLinkLead.Bullet ? Visibility.Visible : Visibility.Collapsed;
+        public Visibility OrSeparatorVisibility => Lead == QuestLinkLead.Or ? Visibility.Visible : Visibility.Collapsed;
 
         /// <summary>
         /// The line under the name when the prerequisite is not a plain completion, in the app's
@@ -247,7 +256,7 @@ namespace TarkovHelper.Pages
                     var requirement = quest.TaskRequirements?.FirstOrDefault(row => string.Equals(
                         resolve(row)?.NormalizedName, shown.NormalizedName, StringComparison.OrdinalIgnoreCase));
                     var item = link(quest);
-                    item.HasBullet = true;
+                    item.Lead = QuestLinkLead.Bullet;
                     item.Note = loc.GetNextQuestNote(
                         requirement?.Condition ?? PrerequisiteCondition.Completed);
                     return item;
@@ -292,8 +301,7 @@ namespace TarkovHelper.Pages
                     if (resolve(row) is not { } quest) continue;
 
                     var item = link(quest);
-                    item.IsOrItem = items.Count > 0;
-                    item.HasBullet = !item.IsOrItem;
+                    item.Lead = items.Count > 0 ? QuestLinkLead.Or : QuestLinkLead.Bullet;
                     item.Note = loc.GetPrerequisiteNote(row.Condition);
                     items.Add(item);
                 }

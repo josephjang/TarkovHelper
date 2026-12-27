@@ -440,7 +440,19 @@ public sealed class QuestDetailPaneLinkTests
 
     private static string[] Describe(IEnumerable<PrerequisiteGroupViewModel> groups)
         => groups.Select(g => (g.IsOrGroup ? "or: " : "") + string.Join(
-            " ", g.Items.Select(i => (i.IsOrItem ? "OR " : i.HasBullet ? "* " : "") + i.DisplayName))).ToArray();
+            " ", g.Items.Select(i => LeadOf(i) + i.DisplayName))).ToArray();
+
+    /// <summary>What the row shows before the name, read from what the template binds to.</summary>
+    private static string LeadOf(QuestLinkViewModel row)
+        => (row.OrSeparatorVisibility == Visibility.Visible ? "OR " : "")
+            + (row.BulletVisibility == Visibility.Visible ? "* " : "");
+
+    [Theory]
+    [InlineData(QuestLinkLead.None, "")]
+    [InlineData(QuestLinkLead.Bullet, "* ")]
+    [InlineData(QuestLinkLead.Or, "OR ")]
+    public void A_row_starts_with_nothing_or_a_bullet_or_the_word_OR(QuestLinkLead lead, string shown)
+        => Assert.Equal(shown, LeadOf(Link("next", lead: lead)));
 
     [Fact]
     public void A_quest_without_requirements_has_no_groups()

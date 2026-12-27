@@ -332,21 +332,25 @@ public sealed class QuestDetailPaneFitTests
 
         pane.Show("PrerequisitesSectionWrapper");
         Text("TxtPrerequisitesHeader", loc.QuestDetailPrerequisites);
-        var second = Link(quest, loyaltyBadge, note: loc.GetPrerequisiteNote(PrerequisiteCondition.CompletedOrFailed));
-        second.IsOrItem = true;
         Rows("PrerequisitesList",
-            new PrerequisiteGroupViewModel { Items = { Link(quest, "Done", hasBullet: true) } },
+            new PrerequisiteGroupViewModel { Items = { Link(quest, "Done", lead: QuestLinkLead.Bullet) } },
             new PrerequisiteGroupViewModel
             {
                 GroupId = 1, OrGroupLabel = loc.QuestDetailOrGroup,
-                Items = { Link(quest, "Locked", hasBullet: true), second },
+                Items =
+                {
+                    Link(quest, "Locked", lead: QuestLinkLead.Bullet),
+                    Link(quest, loyaltyBadge, lead: QuestLinkLead.Or,
+                        note: loc.GetPrerequisiteNote(PrerequisiteCondition.CompletedOrFailed)),
+                },
             });
 
         pane.Show("NextQuestsSectionWrapper");
         Text("TxtNextQuestsHeader", loc.QuestDetailNextQuests);
         Rows("NextQuestsList",
-            Link(quest, loyaltyBadge, hasBullet: true),
-            Link(quest, "Active", hasBullet: true, note: loc.GetNextQuestNote(PrerequisiteCondition.CompletedOrFailed)));
+            Link(quest, loyaltyBadge, lead: QuestLinkLead.Bullet),
+            Link(quest, "Active", lead: QuestLinkLead.Bullet,
+                note: loc.GetNextQuestNote(PrerequisiteCondition.CompletedOrFailed)));
 
         pane.Show("AlternativeQuestsSectionWrapper");
         Text("TxtOtherChoicesHeader", loc.QuestDetailOtherChoices);
