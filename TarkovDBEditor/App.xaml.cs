@@ -43,6 +43,10 @@ public partial class App : System.Windows.Application
             }
 
             DatabaseService.Instance.Connect(databasePath);
+
+            // The main window reads the tables first, outside this block. A connect alone does not
+            // read them, so it accepts some damaged files.
+            DatabaseService.Instance.GetAllTableSchemas();
         }
         catch (Exception ex)
         {
