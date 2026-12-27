@@ -346,9 +346,9 @@ alone (TD7).
 ### Messages
 
 Each of the 12 messages of the pipeline that name a menu command names the
-step: `fetch` for the caches of the two sources, and `prepare` for a database without game
-ids (R12). The two messages of `DataPublishService` name `prepare` and `refresh`
-in place of TarkovDBEditor. `AssertPreviousDatabaseIsBackfilled` keeps its
+step: `fetch` for the caches of the two sources, and `prepare` for a database
+without game ids (R12). The two messages of `DataPublishService` name `prepare` and
+`refresh` in place of TarkovDBEditor. `AssertPreviousDatabaseIsBackfilled` keeps its
 check. A database without game ids is not the published database, so the remedy
 is to start from the published one.
 
@@ -401,6 +401,8 @@ pipeline tests runs it.
 - `TarkovDataPipeline/Services/RefreshDataService.cs`,
   `HideoutDataService.cs`, `TarkovDevDataService.cs` (messages, the dogtag
   function, members without a caller)
+- `TarkovDataPipeline/Services/QuestIdentityResolver.cs` (the message that names
+  the folder of the overrides file)
 - `TarkovDataPipeline/Services/TarkovWikiDataService.cs`,
   `WikiCacheService.cs`, `WikiQuestService.cs` (members without a caller)
 - `TarkovDBEditor/Services/BsgIdBackfillService.cs` (removed)
@@ -416,7 +418,8 @@ pipeline tests runs it.
 - `TarkovDBEditor/CLAUDE.md`
 - `TarkovHelper.sln`
 - `TarkovHelper.Tests/TarkovHelper.Tests.csproj` (references)
-- `TarkovHelper.Tests/DataRefreshConsoleTests.cs` (new)
+- `TarkovHelper.Tests/DataRefreshConsoleTests.cs`,
+  `RemovedEditorCommandTests.cs` (new)
 - `TarkovHelper.Tests/DataPublishChannelTests.cs` (the two repairs, the folder
   of the map files, members without a caller)
 - `TarkovHelper.Tests/TarkovDevJsonClientTests.cs` (a member without a caller)
@@ -428,7 +431,8 @@ pipeline tests runs it.
 - `TarkovHelper.Tests/BsgIdBackfillTests.cs` (removed)
 - `TarkovHelper.Tests/PublishedDataContentTests.cs`,
   `PublishConstraintTests.cs` (comments that name the removed service)
-- `CLAUDE.md`, `AGENTS.md`, `docs/database-update-mechanism.md`
+- `CLAUDE.md`, `AGENTS.md`, `docs/database-update-mechanism.md`,
+  `docs/database-schema.md`, `docs/README.md`
 - `docs/decisions/2026-12-26-quest-data-refresh-1-3.md` (the supersede note)
 
 ## Technical Decisions
@@ -512,6 +516,18 @@ pipeline tests runs it.
   damaged manifest also gives a new token to a repair of unchanged data, and
   `DataPublishChannelTests` states that a repair is not a new release. A new
   write order makes the case less frequent and does not remove it.
+- **TD15: The implementation differs from the first design in these points.**
+  - The root of the repository must hold a `data` folder too, because the folder
+    `TarkovHelper` has a second file with the name `TarkovHelper.sln`.
+  - A command line that starts with a step name gives code 2. The work directory
+    was then forgotten, and the step name would become a folder.
+  - The editor ends with `Environment.Exit` when the named file does not exist.
+    `Shutdown` still loads the main window, which reads the database and fails.
+  - Three more members without a caller went: `FileGroupComparison.Total`, and
+    `CachedAt` and `AllSucceeded` of `TarkovDevCacheResult`.
+  - The runbook runs the full tests after `publish`, because the tests of the
+    published data read `data/v<N>/`. The smoke test of the released builds stays
+    before `publish`.
 
 ## Test Strategy
 
@@ -577,7 +593,46 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
 
 ## Verification
 
-No check has run yet. This document is a draft that precedes the code.
+The checks ran on 2026-12-27 against the published database 1.3.1.
+
+**Checked**
+
+- **Build and tests.** `dotnet build TarkovHelper.sln -c Release` gives no warning.
+  All 2277 tests outside the E2E category pass. There were 2255 before this change.
+- **R3, R5.** `prepare` and then `compare` on this repository report no change, and
+  `git status` stays empty.
+- **R2, live sources.** `prepare` and `fetch` complete. `fetch` caches 4375 items,
+  506 tasks, 27 hideout stations, 16 traders and 546 quest pages. `refresh` then
+  stops with code 1 before it writes the database. The wiki marks the quests of
+  Season 2 with a new link, and a guard refuses the run. The parser and the guard
+  are the same as before this change. The issue
+  "Data refresh fails: the wiki marks Season 2 quests with a new link" has the
+  details.
+- **R14.** The commit of the move shows 100 percent similarity for each moved file.
+  The code before this change and the code after it also ran on two copies of the
+  same caches and of the same start database. Both ran the refresh from the cache
+  and the hideout refresh, without the network. In both copies, the link of the
+  three Season 2 pages had the old form. All 12,213 rows are equal, except for the
+  columns with the update time. The schema and the icon files are equal too.
+- **Compare and report.** `compare` on that result names the database, the manifest
+  and the version file, and no icon. The `tools/DataDiff` report shows three added
+  quests, one added hideout station and no removed quest.
+- **R9, R10, R11.** The editor ran on a prepared work directory, and its title shows
+  the path. The menus match R9. Every window that stays opens: the dialogs of New
+  Table and Add Column, three windows of the `Debug` menu, four of the `Tools` menu,
+  and the file dialogs of Open Database and Merge Map Markers. The Quest
+  Requirements Validator shows the item icons of a quest. A path without a file
+  gives the message and code 1, and creates no file.
+- **R13.** A test reads the references of both assemblies.
+- **The app.** No file of `TarkovHelper/` or `data/` changed.
+
+**Not checked**
+
+- A complete `refresh` from the live wiki has not run. The two halves have: the
+  crawl of the wiki stopped only at the guard, and the build ran from the cache.
+- `publish` ran only in tests, on temporary repositories.
+- No test covers a `fetch` in which one part of the game data does not arrive.
+- The E2E tests did not run, because the app did not change.
 
 ## Risks & Migration
 
