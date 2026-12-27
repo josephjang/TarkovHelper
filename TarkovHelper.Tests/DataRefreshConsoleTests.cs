@@ -230,9 +230,7 @@ public sealed class DataRefreshConsoleTests : IDisposable
         Assert.True(run.Code == 0, run.Error);
         Assert.Contains("Database: changed", run.Output);
         Assert.Contains("The index needs a repair: data/index.json is missing", run.Output);
-        var named = run.Output.Split('\n')
-            .Where(line => line.Contains("  add: ") || line.Contains("  update: ") || line.Contains("  left out: "))
-            .Select(line => line[(line.IndexOf(']') + 1)..].Trim());
+        var named = NamedFiles(run.Output);
         Assert.Equal(
             new[]
             {
@@ -249,11 +247,51 @@ public sealed class DataRefreshConsoleTests : IDisposable
             named);
         Assert.Equal(before, Snapshot(_repo));
 
-        // The publish writes exactly the files that the comparison named.
-        Assert.Equal(0, (await RunAsync(_work, "publish", "--version", NewVersion)).Code);
+        await AssertPublishWritesAsync(named.Where(line => !line.StartsWith("left out")), "--version", NewVersion);
+    }
+
+    [Fact]
+    public async Task Compare_names_the_channel_documents_that_a_publish_of_icons_only_writes_again()
+    {
+        Assert.Equal(0, (await RunAsync(_work, "prepare")).Code);
+        File.WriteAllText(WorkIcon("bolts"), "a new picture");
+
+        var run = await RunAsync(_work, "compare");
+
+        Assert.True(run.Code == 0, run.Error);
+        var named = NamedFiles(run.Output);
         Assert.Equal(
-            named.Where(line => !line.StartsWith("left out")).Select(line => line[(line.IndexOf(' ') + 1)..]).Order(StringComparer.Ordinal),
-            ChangedFiles(before, Snapshot(_repo)));
+            new[]
+            {
+                "update: data/v1/manifest.json",
+                "update: data/v1/db_version.txt",
+                "update: TarkovHelper/Assets/icons/bolts.png",
+            },
+            named);
+        await AssertPublishWritesAsync(named);
+    }
+
+    [Fact]
+    public async Task Compare_names_the_database_that_a_repair_of_the_index_copies_again()
+    {
+        Assert.Equal(0, (await RunAsync(_work, "prepare")).Code);
+        File.Delete(Path.Combine(_repo, "data", "index.json"));
+
+        var run = await RunAsync(_work, "compare");
+
+        Assert.True(run.Code == 0, run.Error);
+        Assert.Contains("Database: no change", run.Output);
+        var named = NamedFiles(run.Output);
+        Assert.Equal(
+            new[]
+            {
+                "update: data/v1/tarkov_data.db",
+                "update: data/v1/manifest.json",
+                "update: data/v1/db_version.txt",
+                "add: data/index.json",
+            },
+            named);
+        await AssertPublishWritesAsync(named);
     }
 
     #endregion
@@ -509,21 +547,48 @@ public sealed class DataRefreshConsoleTests : IDisposable
     }
 
     /// <summary>Every file below a folder with the digest of its content, in name order.</summary>
-    private static SortedDictionary<string, string> Snapshot(string root)
+    private static SortedDictionary<string, string> Snapshot(string root) =>
+        EachFile(root, path => TestDigest.Sha256Digest(File.ReadAllBytes(path)));
+
+    private static SortedDictionary<string, DateTime> WriteTimes(string root) =>
+        EachFile(root, File.GetLastWriteTimeUtc);
+
+    private static SortedDictionary<string, T> EachFile<T>(string root, Func<string, T> read)
     {
-        var files = new SortedDictionary<string, string>(StringComparer.Ordinal);
+        var files = new SortedDictionary<string, T>(StringComparer.Ordinal);
         foreach (var path in Directory.EnumerateFiles(root, "*", SearchOption.AllDirectories))
-        {
-            files[Path.GetRelativePath(root, path).Replace('\\', '/')] =
-                TestDigest.Sha256Digest(File.ReadAllBytes(path));
-        }
+            files[Path.GetRelativePath(root, path).Replace('\\', '/')] = read(path);
 
         return files;
     }
 
-    private static IEnumerable<string> ChangedFiles(
-        SortedDictionary<string, string> before, SortedDictionary<string, string> after) =>
-        after.Where(file => !before.TryGetValue(file.Key, out var digest) || digest != file.Value).Select(file => file.Key);
+    /// <summary>The lines of a comparison that name a file, without the time and the step.</summary>
+    private static List<string> NamedFiles(string output) => output.Split('\n')
+        .Where(line => line.Contains("  add: ") || line.Contains("  update: ") || line.Contains("  left out: "))
+        .Select(line => line[(line.IndexOf(']') + 1)..].Trim())
+        .ToList();
+
+    /// <summary>
+    /// Publishes, and checks that it writes exactly the files that the comparison named. The
+    /// write time decides, because a publish also writes files whose content stays the same.
+    /// </summary>
+    private async Task AssertPublishWritesAsync(IEnumerable<string> named, params string[] options)
+    {
+        // A copy takes the write time of its source, so the sources keep their own time.
+        var old = new DateTime(2001, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+        foreach (var path in WriteTimes(_repo).Keys.Where(path => !path.StartsWith("TarkovDBEditor/")))
+            File.SetLastWriteTimeUtc(Path.Combine(_repo, path), old);
+        var before = WriteTimes(_repo);
+
+        var run = await RunAsync(new[] { _work, "publish" }.Concat(options).ToArray());
+
+        Assert.True(run.Code == 0, run.Error);
+        Assert.Equal(
+            named.Select(line => line[(line.IndexOf(' ') + 1)..]).Order(StringComparer.Ordinal),
+            WriteTimes(_repo)
+                .Where(file => !before.TryGetValue(file.Key, out var time) || time != file.Value)
+                .Select(file => file.Key));
+    }
 
     #endregion
 }

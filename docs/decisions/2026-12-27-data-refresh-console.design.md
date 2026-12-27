@@ -250,8 +250,11 @@ alone.
 ### compare and publish
 
 `compare` prints the fields of `ComparisonResult` (R5). They are the change of
-the database with sizes, the published token and each drift reason. For each
-group it prints the counts and the names of the changed files.
+the database with sizes, the published token and each drift reason. It names each
+file of the data channel that a publish writes. The list includes a file that the
+publish writes again with the same content. `ComparisonResult.EndpointFiles` holds
+the list. For each group `compare` prints the counts and the names of the changed
+files.
 
 `publish` runs the comparison itself and prints it, so the comparison is never
 older than the publish. It then applies these rules (R6).

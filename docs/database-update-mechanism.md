@@ -164,7 +164,7 @@ Git이 작업 파일을 새 파일로 표시하지 않도록 저장소 밖의 �
 | `fetch` | 게임 데이터와 위키 퀘스트 페이지를 캐시에 받습니다. | `Debug > Cache Tarkov Dev Data`, `Debug > Export Wiki Quests` |
 | `refresh` | 위키에서 아이템을 수집하고, 퀘스트 목록을 다시 확인해 `fetch` 이후 바뀐 퀘스트 페이지를 받습니다. 아이템, 퀘스트, 트레이더를 DB에 쓰고 없는 아이콘을 받습니다. | `Debug > Fetch Wiki Data` |
 | `hideout` | 하이드아웃 데이터를 DB에 쓰고 없는 아이콘을 받습니다. | `Debug > Refresh Hideout Data` |
-| `compare` | 발행하면 바뀔 파일을 출력합니다. 아무것도 쓰지 않습니다. | `Tools > Publish DB Update` 창의 비교 |
+| `compare` | 발행하면 쓸 파일을 출력합니다. 내용이 같아도 다시 쓰는 채널 파일을 포함합니다. 아무것도 쓰지 않습니다. | `Tools > Publish DB Update` 창의 비교 |
 | `publish` | 다시 비교한 뒤 바뀐 파일을 저장소에 씁니다. | `Tools > Publish DB Update` 창의 Publish 버튼 |
 
 이전 메뉴 `Debug > Export Wiki Item Categories`, `Debug > Refresh Data (from Cache)`,
