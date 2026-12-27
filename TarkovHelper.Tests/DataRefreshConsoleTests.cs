@@ -43,6 +43,10 @@ public sealed class DataRefreshConsoleTests : IDisposable
     [InlineData("--repo needs a path", "{work}", "prepare", "--repo")]
     [InlineData("Unknown option: --verison", "{work}", "prepare", "--verison", "1.0.11")]
     [InlineData("is not the root of the repository", "{work}", "prepare", "--repo", "{repo}/data")]
+    // No step of these command lines uses the option.
+    [InlineData("\"1.3/2\" is not a version token", "{work}", "prepare", "compare", "--version", "1.3/2")]
+    [InlineData("is not the root of the repository", "{work}", "hideout", "--repo", "{repo}/data")]
+    [InlineData("is not the root of the repository", "{work}", "fetch", "--repo", "{repo}/data")]
     public async Task A_wrong_command_line_runs_no_step(string message, params string[] args)
     {
         var run = await RunAsync(args
