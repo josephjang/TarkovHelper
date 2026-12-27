@@ -30,6 +30,9 @@ public sealed class RefreshWithoutQuestsTableTests
         var result = await fixture.RefreshAsync();
 
         Assert.True(result.Success, result.ErrorMessage);
-        Assert.Contains("Stirrup", fixture.ReadQuestColumn("Name").Keys);
+        var row = Assert.Single(
+            fixture.Query("SELECT Name FROM Quests"),
+            r => !RefreshPipelineFixture.ComparablePair.Contains(r[0]));
+        Assert.Equal("Stirrup", row[0]);
     }
 }
