@@ -77,6 +77,28 @@ public sealed class QuestDetailPaneChoicesTests
         Assert.Equal(new[] { "first" }, others);
     }
 
+    /// <summary>
+    /// The plan of a completion takes an entry by name or by Id. A choice listed by Id must not
+    /// leave the pane when it leaves the warning.
+    /// </summary>
+    [Theory]
+    [InlineData(QuestStatus.Active, QuestStatus.Active, true)]
+    [InlineData(QuestStatus.Active, QuestStatus.Done, false)]
+    [InlineData(QuestStatus.Active, QuestStatus.Failed, false)]
+    [InlineData(QuestStatus.Done, QuestStatus.Active, false)]
+    public void A_choice_that_is_listed_by_Id_is_in_one_place_too(
+        QuestStatus shown, QuestStatus choice, bool inWarning)
+    {
+        _shown.AlternativeQuests = new List<string> { "first-id" };
+
+        var (toFail, others) = ChoicesFor(
+            new[] { ("shown-id", shown), ("first-id", choice) }
+                .Where(row => row.Item2 != QuestStatus.Active).ToArray());
+
+        Assert.Equal(inWarning ? new[] { "first" } : Array.Empty<string>(), toFail);
+        Assert.Equal(inWarning ? Array.Empty<string>() : new[] { "first" }, others);
+    }
+
     [Fact]
     public void A_quest_without_other_choices_shows_neither()
     {
