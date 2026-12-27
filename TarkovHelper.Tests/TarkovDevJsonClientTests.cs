@@ -22,6 +22,8 @@ namespace TarkovHelper.Tests;
 /// seven months with no external ID on any row.
 /// </para>
 /// </summary>
+// One case cancels a fill, and SchedulingSensitiveCollectionTests requires the attribute for that.
+[Collection(SchedulingSensitiveCollection.Name)]
 public sealed class TarkovDevJsonClientTests
 {
     #region Tasks

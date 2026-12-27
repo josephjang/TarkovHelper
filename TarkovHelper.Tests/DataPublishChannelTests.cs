@@ -15,6 +15,8 @@ namespace TarkovHelper.Tests;
 /// (feature-versioned-data-channel.spec.md): which endpoint a publish writes, and the
 /// rule that the pre-channel Assets endpoint is never rewritten.
 /// </summary>
+// One case commits from a Task.Run loop beside a publish, and others wait for a SQLite lock.
+[Collection(SchedulingSensitiveCollection.Name)]
 public sealed class DataPublishChannelTests : IDisposable
 {
     private const string IndexFile = "index.json";

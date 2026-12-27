@@ -11,6 +11,8 @@ namespace TarkovHelper.Tests;
 /// The download of the station icons in the step 'hideout'. A failed icon does not stop the step,
 /// because the app loads the picture from the web, so the station and the reason must be reported.
 /// </summary>
+// One case cancels a waiting download by a timer.
+[Collection(SchedulingSensitiveCollection.Name)]
 public sealed class HideoutIconDownloadTests : IDisposable
 {
     private readonly TempStoreRoot _temp = new("hideout-icons");
