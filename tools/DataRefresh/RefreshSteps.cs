@@ -54,8 +54,9 @@ public sealed class RefreshSteps
     private string DatabasePath => Path.Combine(_workDirectory, DataPublishService.DatabaseFileName);
 
     /// <summary>
-    /// The digest of the published database that this work directory builds on: the one that
-    /// <c>prepare</c> copied, and after a publish the one that the publish wrote.
+    /// The digests of the published databases that this work directory builds on, one on each line:
+    /// the one that <c>prepare</c> copied, and each one that a publish from here wrote. All of them
+    /// stay, because git can put back the files from before a publish.
     /// </summary>
     private string StartDatabaseRecordPath => Path.Combine(_workDirectory, "start_database.sha256");
 
@@ -126,7 +127,8 @@ public sealed class RefreshSteps
 
         var unfinished = DatabasePath + ".tmp";
         File.Copy(published, unfinished, overwrite: true);
-        await RecordStartDatabaseAsync(unfinished);
+        // Not appended: a record that is here belongs to a database that somebody deleted.
+        await File.WriteAllTextAsync(StartDatabaseRecordPath, await DigestOfAsync(unfinished) + "\n");
         File.Move(unfinished, DatabasePath);
         log($"Copied {published} to {DatabasePath}");
     }
@@ -277,6 +279,15 @@ public sealed class RefreshSteps
         var log = LogOf(Publish);
         using var service = new DataPublishService(_workDirectory, RepositoryRoot);
         var comparison = await CompareAsync(service, log);
+
+        // A publish that was killed after its last file did not record its database.
+        if (comparison.TargetDbHash != null
+            && comparison.TargetDbHash == comparison.SourceDbHash
+            && File.Exists(StartDatabaseRecordPath))
+        {
+            await RecordPublishedDatabaseAsync(comparison);
+        }
+
         if (!comparison.HasAnyChanges) return;
 
         var problem = await DescribeStartProblemAsync(comparison) ?? DescribeVersionProblem(comparison);
@@ -294,7 +305,7 @@ public sealed class RefreshSteps
         var result = await service.PublishAsync(comparison, _version ?? comparison.PublishedVersion!, log);
         if (!result.Success) throw new StepFailedException(result.ErrorMessage ?? "The publish failed.");
 
-        await RecordStartDatabaseAsync(PublishedDatabaseOf(comparison));
+        await RecordPublishedDatabaseAsync(comparison);
         log($"Published version {result.NewVersion}: {result.FilesCopied} files, {result.IconsCopied} icons");
         log("Commit the files of data/ together. A manifest must never describe another database.");
     }
@@ -323,17 +334,18 @@ public sealed class RefreshSteps
         if (comparison.TargetDbHash == null || comparison.TargetDbHash == comparison.SourceDbHash) return null;
 
         var published = PublishedDatabaseOf(comparison);
-        var start = (await File.ReadAllTextAsync(StartDatabaseRecordPath)).Trim();
-        if (start == await DigestOfAsync(published)) return null;
+        var known = await File.ReadAllLinesAsync(StartDatabaseRecordPath);
+        if (known.Contains(await DigestOfAsync(published))) return null;
 
-        return $"The published database is no longer the one that this work directory started from: {published}. "
-            + "A publish would undo the changes that were published since then.\n"
+        return "The published database is not one that this work directory started from or published: "
+            + $"{published}. A publish would undo the changes that were published since then.\n"
             + StartAgain + "\n"
             + AfterInterruption;
     }
 
-    private async Task RecordStartDatabaseAsync(string database) =>
-        await File.WriteAllTextAsync(StartDatabaseRecordPath, await DigestOfAsync(database) + "\n");
+    private async Task RecordPublishedDatabaseAsync(DataPublishService.ComparisonResult comparison) =>
+        await File.AppendAllTextAsync(
+            StartDatabaseRecordPath, await DigestOfAsync(PublishedDatabaseOf(comparison)) + "\n");
 
     private static async Task<string> DigestOfAsync(string path)
     {

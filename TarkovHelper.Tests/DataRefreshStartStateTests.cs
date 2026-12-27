@@ -183,7 +183,7 @@ public sealed class DataRefreshStartStateTests : IDisposable
         var run = await RunAsync(_work, "publish", "--version", "1.0.12");
 
         Assert.Equal(1, run.Code);
-        Assert.Contains("is no longer the one that this work directory started from", run.Error);
+        Assert.Contains("is not one that this work directory started from or published", run.Error);
         Assert.Contains("Run the step 'prepare' in a new work directory", run.Error);
         Assert.Equal(before, ChannelFiles());
         TestFiles.AssertSameBytes(Path.Combine(other, "tarkov_data.db"), PublishedDatabase);
@@ -202,6 +202,67 @@ public sealed class DataRefreshStartStateTests : IDisposable
             Assert.True(run.Code == 0, run.Error);
             TestFiles.AssertSameBytes(WorkDatabase, PublishedDatabase);
         }
+    }
+
+    /// <summary>
+    /// The tests of the runbook run after the publish. When they fail, the maintainer puts the old
+    /// files back with git, corrects the database and publishes again.
+    /// </summary>
+    [Fact]
+    public async Task Publish_can_run_again_after_git_put_the_old_files_back()
+    {
+        Assert.Equal(0, (await RunAsync(_work, "prepare")).Code);
+        var committed = SaveChannel();
+        foreach (var item in new[] { "bolts", "nuts" })
+        {
+            TestSqlite.BuildDatabaseAt(WorkDatabase, $"INSERT INTO Items VALUES ('{item}', '{item}')");
+            Assert.Equal(0, (await RunAsync(_work, "publish", "--version", "1.0.11")).Code);
+            Restore(committed);
+        }
+
+        var run = await RunAsync(_work, "publish", "--version", "1.0.11");
+
+        Assert.True(run.Code == 0, run.Error);
+        TestFiles.AssertSameBytes(WorkDatabase, PublishedDatabase);
+    }
+
+    /// <summary>
+    /// The state that a publish leaves when it is killed after its last file and before its record.
+    /// The next publish finds nothing to do, and the one after it must not be refused.
+    /// </summary>
+    [Fact]
+    public async Task Publish_records_a_database_that_a_killed_publish_did_not()
+    {
+        Assert.Equal(0, (await RunAsync(_work, "prepare")).Code);
+        var record = Path.Combine(_work, "start_database.sha256");
+        var before = File.ReadAllText(record);
+        TestSqlite.BuildDatabaseAt(WorkDatabase, "INSERT INTO Items VALUES ('bolts', 'Bolts')");
+        Assert.Equal(0, (await RunAsync(_work, "publish", "--version", "1.0.11")).Code);
+        File.WriteAllText(record, before);
+
+        var again = await RunAsync(_work, "publish", "--version", "1.0.11");
+        Assert.True(again.Code == 0, again.Error);
+        Assert.Contains("Nothing to publish", again.Output);
+        TestSqlite.BuildDatabaseAt(WorkDatabase, "INSERT INTO Items VALUES ('nuts', 'Nuts')");
+        var corrected = await RunAsync(_work, "publish", "--version", "1.0.12");
+
+        Assert.True(corrected.Code == 0, corrected.Error);
+        TestFiles.AssertSameBytes(WorkDatabase, PublishedDatabase);
+    }
+
+    [Fact]
+    public async Task Prepare_forgets_the_record_of_a_deleted_database()
+    {
+        Assert.Equal(0, (await RunAsync(_work, "prepare")).Code);
+        var record = Path.Combine(_work, "start_database.sha256");
+        var first = File.ReadAllText(record);
+        File.Delete(WorkDatabase);
+        TestSqlite.BuildDatabaseAt(PublishedDatabase, "INSERT INTO Items VALUES ('nuts', 'Corrected by hand')");
+
+        Assert.Equal(0, (await RunAsync(_work, "prepare")).Code);
+
+        Assert.DoesNotContain(first.Trim(), File.ReadAllText(record));
+        Assert.Equal(TestDigest.Sha256Hex(PublishedDatabase), File.ReadAllText(record).Trim());
     }
 
     [Fact]
@@ -250,6 +311,15 @@ public sealed class DataRefreshStartStateTests : IDisposable
         .Order(StringComparer.Ordinal)
         .Select(path => $"{path} {TestDigest.Sha256Hex(path)}")
         .ToList();
+
+    private Dictionary<string, byte[]> SaveChannel() => Directory
+        .EnumerateFiles(Path.Combine(_repo, "data"), "*", SearchOption.AllDirectories)
+        .ToDictionary(path => path, File.ReadAllBytes);
+
+    private static void Restore(Dictionary<string, byte[]> files)
+    {
+        foreach (var (path, content) in files) File.WriteAllBytes(path, content);
+    }
 
     private async Task<(int Code, string Output, string Error)> RunAsync(params string[] args)
     {
