@@ -224,7 +224,9 @@ error text.
 
 `refresh`, `hideout`, `compare` and `publish` check at their start that the work
 directory has a `tarkov_data.db`. Without one the step fails, and the message
-names `prepare` (TD13). `fetch` needs no database.
+names `prepare` (TD13). `refresh` also fails, and names `prepare`, for a database
+without quests. Such a database has no `Quests` table, or no row in it. `fetch`
+needs no database.
 
 `fetch` fails when one part of the game data did not arrive, although the
 service kept the previous file. The menu handler showed a warning for this
@@ -238,8 +240,11 @@ The tests call the class with a work directory and a repository of their own.
 ### prepare
 
 `prepare` (R3) checks first that the work directory has no `tarkov_data.db`. A
-candidate with corrections by hand is therefore never replaced. It then does
-three copies from the repository to the work directory, in this order:
+candidate with corrections by hand is therefore never replaced. When there is no
+database, `prepare` deletes a leftover `tarkov_data.db-journal`, `-wal` or `-shm`,
+and names each file. SQLite would apply such a file of a deleted database to the new copy. A file
+that cannot be deleted fails the step before any copy. `prepare` then does three
+copies from the repository to the work directory, in this order:
 
 1. the item icons of `TarkovHelper/Assets/icons` to `wiki_data/icons`
 2. the hideout icons of `TarkovHelper/Assets/icons/hideout` to `icons/hideout`
@@ -278,7 +283,9 @@ older than the publish. It then applies these rules (R6).
 - The option `--version` must follow the version rule of the table below.
   Otherwise the step fails before `PublishAsync`.
 - A maintainer who wants to keep the token of a changed database gives the
-  published token. `PublishAsync` handles that case today.
+  published token. `PublishAsync` handles that case today. Before the write, the
+  step says that the version stays. It also says that installs with this version do
+  not download the new database.
 - After a successful `PublishAsync`, the step writes the digest of the published
   database to `start_database.sha256`. A second publish from the same work
   directory then passes the start rule.
@@ -358,9 +365,15 @@ alone (TD7).
   Screenshot Watcher Settings. The `Tools` menu keeps the two quest windows and
   the two map windows.
 - `App.OnStartup` connects `DatabaseService` to the file that the first
-  argument names (R11). A named file that does not exist ends the program with
-  a message, because a connect would create an empty database there. The title
-  of the main window shows the path, as it does after `File > Open Database`.
+  argument names (R11). The program ends with a message and code 1 when it cannot
+  use the argument:
+  - The argument is empty.
+  - The named file does not exist. A connect would create an empty database there.
+  - The path has a semicolon. The connection string reads the rest of the path as
+    another option, so the check comes before the connect.
+  - SQLite cannot open the file, for example because it is not a database.
+- The title of the main window shows the path of the open database, as it does after
+  `File > Open Database`.
 - The Quest Requirements Validator reads the item icons from `wiki_data/icons`
   next to the open database. Today it reads them from the build output of the
   editor, which no command fills after this change. For the database in the build
@@ -434,13 +447,17 @@ pipeline tests runs it.
 - `tools/DataRefresh/DataRefresh.csproj`, `Program.cs`, the step class (new)
 - `TarkovDBEditor/TarkovDBEditor.csproj` (reference to the library)
 - `TarkovDBEditor/MainWindow.xaml`, `MainWindow.xaml.cs`, `App.xaml.cs`
+- `TarkovDBEditor/Services/ItemIconFile.cs` (new, the one lookup of the item icons,
+  with their folder)
 - `TarkovDBEditor/Models/QuestObjectiveItem.cs`,
-  `ViewModels/QuestRequirementsViewModel.cs` (the folder of the item icons)
+  `ViewModels/QuestRequirementsViewModel.cs` (the call of that lookup)
 - `TarkovDBEditor/Views/CreateTableDialog.xaml`, `AddColumnDialog.xaml` (the
   assembly of `ColumnType`, the place of the resource)
 - `TarkovDBEditor/Views/DataPublishWindow.xaml`, `DataPublishWindow.xaml.cs`
   (removed)
 - `TarkovDBEditor/CLAUDE.md`
+- `TarkovHelper/Services/QuestDbService.cs`, `DatabaseUpdateService.cs` (comments
+  only)
 - `TarkovHelper.sln`
 - `TarkovHelper.Tests/TarkovHelper.Tests.csproj` (references)
 - `TarkovHelper.Tests/DataRefreshConsoleTests.cs`,
@@ -458,7 +475,12 @@ pipeline tests runs it.
 - `TarkovHelper.Tests/PublishedDataContentTests.cs` (comments that name the
   removed service)
 - `TarkovHelper.Tests/PublishConstraintTests.cs` (comments that name the removed
-  service, a member without a caller, the map files of its repository)
+  service, a member without a caller, the map files of its repository). Its comments
+  and temporary folders also name the work directory in place of the editor build
+  output and the publish window.
+- `TarkovHelper.Tests/GameItemIconReportTests.cs`, `RefreshPipelineFixture.cs`,
+  `QuestNameNormalizationParityTests.cs` (comments only)
+- `TarkovHelper.Tests/ItemIconFileTests.cs` (new)
 - `TarkovHelper.Tests/TestDataChannel.cs` (new, a published channel endpoint in a
   test)
 - `TarkovHelper.Tests/TestMapFiles.cs` (new, the map files of a repository in a
@@ -536,7 +558,9 @@ pipeline tests runs it.
   accept a missing file. The refresh then finds no previous quest, its guard
   passes, and each quest gets a new key from its current title. Recorded
   progress of a renamed quest would be lost in every install. The comparison
-  reports no change, so a wrong path would end with success. A stricter guard
+  reports no change, so a wrong path would end with success. A refresh of a database
+  without quests has the same result. `RefreshSteps.RequireQuestsAsync` refuses it,
+  and the services still accept it. A stricter guard
   in the services was rejected. The tests of the pipeline build a database from
   nothing, and the publish service can repair an endpoint without a source.
 - **TD14: The console program refuses a token that the publish would not
@@ -553,8 +577,9 @@ pipeline tests runs it.
     `TarkovHelper` has a second file with the name `TarkovHelper.sln`.
   - A command line that starts with a step name gives code 2. The work directory
     was then forgotten, and the step name would become a folder.
-  - The editor ends with `Environment.Exit` when the named file does not exist.
-    `Shutdown` still loads the main window, which reads the database and fails.
+  - The editor ends with `Environment.Exit`, in `App.StopWithMessage`, for each named
+    database that it cannot use. `Shutdown` still loads the main window, which reads
+    the database and fails.
   - Three more members without a caller went: `FileGroupComparison.Total`, and
     `CachedAt` and `AllSucceeded` of `TarkovDevCacheResult`.
   - The runbook runs the full tests after `publish`, because the tests of the
@@ -587,6 +612,9 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
   code 1, and the next step does not run. Each of `refresh`, `hideout`, `compare`
   and `publish` fails in a work directory without a database, names `prepare`, and
   writes nothing.
+- R4, no quests: Unit, in `DataRefreshStartStateTests`. `refresh` fails for a database
+  without a `Quests` table or without a row in it. It names `prepare` and leaves the
+  database as it was.
 - R2: Review of the step class against the table in Design. The existing tests
   of the pipeline cover the operations themselves. A manual run covers the
   whole chain, see below.
@@ -594,6 +622,10 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
   the database and both icon groups. A second `prepare` on that directory
   fails and changes no file. A `prepare` that stops at an icon leaves no
   database, and the next `prepare` completes.
+- R3, leftover files: Unit, in `DataRefreshStartStateTests`. The work directory
+  holds only a journal, a `-wal` or a `-shm` file. `prepare` deletes and names it, and
+  copies the published database byte for byte. When the file cannot be deleted,
+  `prepare` copies nothing.
 - R3, R5: Unit. `prepare` and then `compare` on the same tree report no change
   in any group, and no file of the tree has changed.
 - R6: Unit. `publish` with a changed database and without `--version` fails,
@@ -607,7 +639,11 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
   from the same database, and the second one publishes. The publish from the first
   one then fails and writes nothing. A work directory without a record fails too.
   Three publishes in a row from one work directory succeed. After a publish that
-  stopped halfway and a restore of the old files, the same command succeeds.
+  stopped halfway and a restore of the old files, the same command succeeds. That
+  last case is in `DataRefreshConsoleTests`.
+- R6, kept version: Unit, in `DataRefreshStartStateTests`. A publish of a changed
+  database with the published token says before the write that the version stays. A
+  publish with a new token, or without a changed database, does not say it.
 - R7: Unit, in `DataPublishChannelTests`. An icon file without an item row is
   not copied and is named in the result. An icon file with a row is copied.
 - R8: Unit. A publish of a changed database leaves an index with carriage
@@ -620,8 +656,10 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
   the menus against R9, open each window that stays, and check the title. In
   the Quest Requirements Validator, check that the item icons show. Open the
   dialogs of New Table and Add Column too, and check the list of column
-  types. Start it on a path without a file and read the message. No test drives
-  the editor.
+  types. Start it four more times and read each message: on a path without a file, on
+  a file that is not a database, on a path with a semicolon, and with an empty
+  argument. No test drives the editor. `ItemIconFileTests` covers the lookup of the
+  item icons through the items that the two quest windows show.
 - R12: Unit. `RefreshGuardTests` and `TarkovDevCacheShapeTests` assert the
   step names. One new test reads the sources of the library, the console
   program and the editor. It finds none of the eight command names of R9 in a text
@@ -694,6 +732,9 @@ change as its pull request was opened, before the corrections from the review.
 - `publish` ran only in tests, on temporary repositories.
 - No test covers a `fetch` in which one part of the game data does not arrive.
 - The E2E tests did not run, because the behavior of the app did not change.
+- **R11, unusable databases.** The check of the editor covered only a path without a
+  file. The review added the messages for a file that is not a database, for a
+  semicolon in the path and for an empty argument.
 - **R15, content.** No review of the documents by a person is recorded. The tests do not
   compare the text of the runbook and the guidance files with the program.
 - **R16, later commits.** No CI run of the corrections from the review had run when this
