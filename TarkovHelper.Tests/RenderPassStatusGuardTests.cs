@@ -1,5 +1,3 @@
-using System.IO;
-
 namespace TarkovHelper.Tests;
 
 /// <summary>
@@ -13,19 +11,15 @@ namespace TarkovHelper.Tests;
 /// the service, and that is a question a source scan can settle for the whole directory instead
 /// of for the files a reviewer happened to open.
 /// </para>
+/// <para>
+/// The scan covers Pages/ only. The map page captures no pass: it lists the objectives that
+/// <c>QuestObjectiveService</c> returns for Active quests, and that service reads the live status.
+/// </para>
 /// </summary>
 public sealed class RenderPassStatusGuardTests
 {
     /// <summary>The file whose job is to read one: the pass itself.</summary>
     private const string Reader = "RenderPass.cs";
-
-    /// <summary>
-    /// The pages that still ask the service per quest, named here on purpose so this list can
-    /// only shrink. The map page paints its markers off the live singletons and captures no pass;
-    /// converting it means deleting a line here. A NEW page reading a live status fails this case
-    /// instead of passing review.
-    /// </summary>
-    private static readonly string[] StillReadLive = { Path.Combine("Map", "MapPage.xaml.cs") };
 
     [Fact]
     public void RenderPass_is_the_only_status_reader_under_Pages()
@@ -41,9 +35,9 @@ public sealed class RenderPassStatusGuardTests
             var reads = code.Contains(".GetStatus(", StringComparison.Ordinal);
             scanned++;
 
-            if (name == Reader || StillReadLive.Contains(name))
+            if (name == Reader)
             {
-                Assert.True(reads, $"{name} no longer reads a status; drop it from this list.");
+                Assert.True(reads, $"{name} no longer reads a status, so this scan proves nothing.");
             }
             else
             {
@@ -52,6 +46,6 @@ public sealed class RenderPassStatusGuardTests
         }
 
         // The scan walked the tree rather than an empty directory, so a green run means something.
-        Assert.InRange(scanned, StillReadLive.Length + 2, int.MaxValue);
+        Assert.InRange(scanned, 2, int.MaxValue);
     }
 }

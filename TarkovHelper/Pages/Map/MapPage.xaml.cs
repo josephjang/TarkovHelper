@@ -3182,40 +3182,15 @@ public partial class MapPage : UserControl
         var viewModels = new List<QuestObjectiveViewModel>();
 
         // 현재 맵의 활성 퀘스트들에 대해 모든 위치 정보 수집 (다른 맵 목표 포함)
-        var processedQuestIds = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
-        var allObjectivesForDrawer = new List<TaskObjectiveWithLocation>();
+        var allObjectivesForDrawer = _objectiveService.GetActiveObjectivesForQuests(
+            _currentMapObjectives.Select(o => o.QuestId), _progressService);
 
-        foreach (var obj in _currentMapObjectives)
+        // Quests 탭과 연동하기 위한 목표 인덱스
+        foreach (var obj in allObjectivesForDrawer)
         {
-            // 이 퀘스트의 다른 맵 목표도 가져오기 (QuestId 기반)
-            if (!processedQuestIds.Contains(obj.QuestId))
-            {
-                processedQuestIds.Add(obj.QuestId);
-
-                // 이 퀘스트의 모든 목표 가져오기 (QuestId 기반)
-                var allTaskObjectives = _objectiveService.GetObjectivesForTaskById(obj.QuestId);
-
-                foreach (var taskObj in allTaskObjectives)
-                {
-                    // 퀘스트 상태 확인 (ID 기반 조회 우선, NormalizedName은 fallback)
-                    var task = _progressService.GetTaskById(taskObj.QuestId)
-                        ?? _progressService.GetTask(taskObj.TaskNormalizedName);
-
-                    if (task == null)
-                        continue;
-
-                    var status = _progressService.GetStatus(task);
-
-                    if (status == QuestStatus.Active)
-                    {
-                        // 목표 인덱스 및 완료 상태 설정
-                        taskObj.ObjectiveIndex = GetObjectiveIndex(task, taskObj.Description);
-                        taskObj.IsCompleted = _progressService.IsObjectiveCompletedById(taskObj.ObjectiveId);
-                        taskObj.Section = task.LoyaltySection;
-                        allObjectivesForDrawer.Add(taskObj);
-                    }
-                }
-            }
+            var task = _progressService.GetTaskById(obj.QuestId)
+                ?? _progressService.GetTask(obj.TaskNormalizedName);
+            if (task != null) obj.ObjectiveIndex = GetObjectiveIndex(task, obj.Description);
         }
 
         // 중복 제거 후 정렬

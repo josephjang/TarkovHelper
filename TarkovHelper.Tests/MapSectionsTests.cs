@@ -120,7 +120,11 @@ public sealed class MapSectionsTests
 
     /// <summary>One map objective per quest, unless the test names more.</summary>
     private sealed record Quest(
-        string Id, LoyaltySection Section, string? Map = "Customs", QuestStatus? Recorded = null, params string[] DoneObjectives);
+        string Id, LoyaltySection Section, string? Map = "Customs", QuestStatus? Recorded = null, params string[] DoneObjectives)
+    {
+        /// <summary>The map of the objective "b" when it is not on <see cref="Map"/>.</summary>
+        public string? MapOfB { get; init; }
+    }
 
     /// <summary>
     /// The page's marker manager over real services with seeded data: no database, no map files.
@@ -128,6 +132,23 @@ public sealed class MapSectionsTests
     /// Returns the manager and the canvas that it draws on. Needs an STA thread.
     /// </summary>
     private static (MapQuestMarkerManager Manager, Canvas Canvas) Manager(params Quest[] quests)
+    {
+        var (objectiveService, progressService) = Services(quests);
+        var tracker = TestReflection.Uninitialized<MapTrackerService>();
+        TestReflection.SetPrivateField(tracker, "_settings", new MapTrackerSettings());
+        TestReflection.SetPrivateField(tracker, "_transformer", new MapCoordinateTransformer(Maps));
+
+        var canvas = new Canvas();
+        var manager = new MapQuestMarkerManager(
+            canvas, tracker, objectiveService, progressService, TestLocalization.WithLanguage(AppLanguage.EN));
+        // Without names the manager does not ask the running application to group the markers.
+        manager.SetQuestMarkerStyle(QuestMarkerStyle.Default);
+        manager.SetCurrentMap("Customs");
+        return (manager, canvas);
+    }
+
+    /// <summary>The services behind <see cref="Manager"/>, which the drawer reads too.</summary>
+    private static (QuestObjectiveService Objectives, QuestProgressService Progress) Services(params Quest[] quests)
     {
         var tasks = quests.Select(q => new TarkovTask
         {
@@ -150,7 +171,7 @@ public sealed class MapSectionsTests
             Description = suffix,
             // The map alone is no position: the published data names a map for many objectives
             // whose place nobody has recorded.
-            MapName = q.Map ?? "Customs",
+            MapName = (suffix == "b" ? q.MapOfB : null) ?? q.Map ?? "Customs",
             LocationPoints = q.Map == null
                 ? new List<LocationPoint>()
                 : new List<LocationPoint> { new() { X = 1, Y = 0, Z = 1 } },
@@ -161,19 +182,7 @@ public sealed class MapSectionsTests
         var objectiveService = TestReflection.Uninitialized<QuestObjectiveService>();
         TestReflection.SetPrivateField(objectiveService, "_objectiveService", objectiveDb);
 
-        var tracker = TestReflection.Uninitialized<MapTrackerService>();
-        TestReflection.SetPrivateField(tracker, "_settings", new MapTrackerSettings());
-        TestReflection.SetPrivateField(tracker, "_transformer", new MapCoordinateTransformer(Maps));
-
-        var canvas = new Canvas();
-        var manager = new MapQuestMarkerManager(
-            canvas, tracker, objectiveService,
-            ProgressServiceHarness.Create(new ProgressStoreFake(), snapshot, tasks),
-            TestLocalization.WithLanguage(AppLanguage.EN));
-        // Without names the manager does not ask the running application to group the markers.
-        manager.SetQuestMarkerStyle(QuestMarkerStyle.Default);
-        manager.SetCurrentMap("Customs");
-        return (manager, canvas);
+        return (objectiveService, ProgressServiceHarness.Create(new ProgressStoreFake(), snapshot, tasks));
     }
 
     private static string[] QuestsOf(MapQuestMarkerManager manager)
@@ -273,6 +282,40 @@ public sealed class MapSectionsTests
         Assert.Equal(new[] { LoyaltySection.LL4 }, counts.Keys);
         Assert.Equal(0, whileOff);
         Assert.Equal(2, whenOn);
+    }
+
+    /// <summary>
+    /// The drawer lists every objective of the quests on the map, also those on another map or
+    /// without a position, with the same completion and section as the markers.
+    /// </summary>
+    [Fact]
+    public void The_drawer_reads_every_objective_of_the_active_quests_it_names()
+    {
+        var (objectives, progress) = Services(
+            new Quest("two-maps", LoyaltySection.LL3, DoneObjectives: "b") { MapOfB = "Woods" },
+            new Quest("finished", LoyaltySection.LL1, Recorded: QuestStatus.Done),
+            new Quest("not-asked-for", LoyaltySection.LL2),
+            new Quest("no-position", LoyaltySection.Main, Map: null));
+
+        // The page passes one id per map objective, so an id can come twice.
+        var listed = objectives.GetActiveObjectivesForQuests(
+            new[] { "no-position", "TWO-MAPS", "two-maps", "finished", "unknown" }, progress);
+
+        Assert.Equal(
+            new[]
+            {
+                ("two-maps-a", LoyaltySection.LL3, false), ("two-maps-b", LoyaltySection.LL3, true),
+                ("no-position-a", LoyaltySection.Main, false), ("no-position-b", LoyaltySection.Main, false),
+            },
+            listed.Select(o => (o.ObjectiveId, o.Section, o.IsCompleted)));
+        Assert.Equal(
+            new[] { "Customs", "Woods" }, listed.SelectMany(o => o.Locations).Select(location => location.MapName));
+        Assert.Empty(objectives.GetActiveObjectivesForQuests(Array.Empty<string>(), progress));
+
+        // The markers take the same quest, without its objective on the other map.
+        Assert.Equal(
+            new[] { "two-maps-a", "not-asked-for-a", "not-asked-for-b" },
+            objectives.GetActiveObjectivesForMap(Map("Customs"), progress).Select(o => o.ObjectiveId));
     }
 
     /// <summary>
