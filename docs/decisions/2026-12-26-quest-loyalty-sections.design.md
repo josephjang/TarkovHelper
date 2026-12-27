@@ -38,8 +38,8 @@ before this change has no such field. Each cache file carries a format number
 
 **Quest list.** `QuestListPage.ApplyFilters` builds a `List<QuestViewModel>`,
 sorts it by `_unlockRank` and assigns it to `LstQuests.ItemsSource`. The assigned
-list is also the test for "does the quest pass the filters":
-`CurrentFilteredList` reads it back from the control, and
+list is also the test for "does the quest pass the filters".
+`CurrentFilteredList` reads it back from the control.
 `IsVisibleUnderCurrentFilters` decides between a selection and the
 hidden-by-filters notice. `QuestListFilter.CountByStatusTag` computes the chip
 counts. The end-to-end helpers in `E2ETestHarness` read only the direct
@@ -66,16 +66,16 @@ value. The service also exposes whether the loaded database has the column. The
 checkbox and the chips use that flag for their visibility.
 
 **Derivation (R2).** A new extractor returns one of three results: missing, empty
-or a level. The build then applies R2 in a second step, because the rule needs the
-other quests of the trader and the match with the JSON API. An unexpected field
-text, for example `5`, counts as missing and appears in the refresh log.
+or a level. The build then applies R2 in a second step. The rule needs the other
+quests of the trader and the match with the JSON API. An unexpected field text,
+for example `5`, counts as missing and appears in the refresh log.
 
 **Check (R4).** `TarkovDevJsonClient` reads the `globalVariable` entries of
 `otherRequirements`. The build groups the quests by variable id. It reports each
 group that holds more than one trader or section, with the quests that differ from
-the majority, and the number of quests that it compared (TD4). This change raises
-the format number of the task cache, so a 304 answer cannot keep a file that
-lacks the field.
+the majority. It also reports the number of quests that it compared (TD4). This
+change raises the format number of the task cache, so a 304 answer cannot keep a
+file that lacks the field.
 
 **Producing the data (R3).** This change starts from the database that the quest
 refresh published. The build runs from the wiki cache of that refresh, so the
@@ -111,8 +111,8 @@ before it looks at the marker switch. The full list feeds the chip counts and
 the hint. The list limited to the selected sections feeds the markers, the
 progress count and the drawer. The drawer then applies its own filters as today.
 "This Map", the progress count and the sort of the drawer use the marker rule
-for "on this map", which knows a map's aliases and display name. Today they
-compare the map key only (`MatchesMapKey`), so the drawer hides objectives on
+for "on this map". That rule knows a map's aliases and display name. Today the
+drawer compares the map key only (`MatchesMapKey`), so it hides objectives on
 The Lab and The Labyrinth that the map draws. One `MapPage` method refreshes the
 markers first and then the drawer if it is open. Progress events, a map change,
 a chip click, the marker switch and a data update all call it. The profile
@@ -120,8 +120,8 @@ setting events that `QuestListPage` listens to call it through a
 `RefreshCoalescer`, as on that page, because one profile change raises many of
 them. The drawer keeps its scroll position in a refresh that the user did not
 start. Today each refresh scrolls to the selected objective. In the drawer list,
-a quest's section is a label before its name, and the section is the first sort
-key with the "Group" checkbox on or off (R17). `MapPage` also listens to
+a quest's section is a label before its name. The section is also the first sort
+key, with the "Group" checkbox on or off (R17). `MapPage` also listens to
 `QuestDbService.DataRefreshed`, so the sections are right whichever service
 finishes first.
 
@@ -165,16 +165,16 @@ finishes first.
 
 - **TD1: A section header is a row of the flat list, not a WPF group.** Grouping
   through `CollectionViewSource` and `GroupStyle` was considered. It needs a
-  separate virtualization setting, keeps the collapsed state in generated
-  containers that virtualization recycles, and puts the quest rows one level
+  separate virtualization setting. It keeps the collapsed state in generated
+  containers that virtualization recycles. It also puts the quest rows one level
   deeper in the automation tree, where the end-to-end helpers do not look. Header
   rows keep the virtualization and `ScrollIntoView` that the list has today. The
   cost is a second row type that selection and the test helpers must skip. Revisit
   if a second list needs the same grouping.
 
 - **TD2: The section is text in the database.** An integer from 1 to 5 was
-  considered. It was rejected because 5 for main reads as a loyalty level, and
-  because a later value would look like a valid number to a released build.
+  considered. It was rejected because 5 for main reads as a loyalty level. A later
+  value would also look like a valid number to a released build.
 
 - **TD3: The section filter runs before the markers and the drawer read the
   objectives.** Adding the section to `ApplyDrawerFilters` was considered. It would
@@ -183,10 +183,10 @@ finishes first.
 - **TD4: A quest counts as compared only when its group can show a
   disagreement.** Counting every quest with a variable was considered. A build
   that reads the wrong id for the variables would then still report many compared
-  quests, each alone in its group, and R4 would pass without a comparison. The
-  same holds for a wiki field that disappears, because every group would then
-  agree on "no section". So a group counts when it holds two or more quests and at
-  least one of them has a section.
+  quests. Each would be alone in its group, and R4 would pass without a
+  comparison. The same holds for a wiki field that disappears, because every group
+  would then agree on "no section". So a group counts when it holds two or more
+  quests and at least one of them has a section.
 
 - **TD5: The rows of the list take the width of the list, not the width of their
   content.** The rows had no limit before, so a long name in a narrow window
@@ -206,9 +206,9 @@ finishes first.
 - **TD8: Progress events refresh at once, and only profile and data events go
   through the `RefreshCoalescer`.** Combining the progress events too was
   considered, because a burst of log events could rebuild the drawer many times.
-  A log sync writes the quests of a profile in one batch and raises one event, so
-  it causes one refresh, however many quests it holds. Verification has the time
-  of one refresh.
+  A log sync writes the quests of a profile in one batch and raises one event. It
+  therefore causes one refresh, however many quests it holds. Verification has the
+  time of one refresh.
 
 ## Test Strategy
 
@@ -232,10 +232,9 @@ Unit and database tests run with `dotnet test TarkovHelper.Tests`. End-to-end
 - R10 to R12: E2E tests for collapse, restart, and navigation to a quest in a
   collapsed section and to a quest that the filters hide. They also cover "Show
   in list", and a progress refresh that must not expand a section.
-- R13, R14, R16, R18, R22: unit tests of the section filter and the counts,
-  including a quest without a position, a quest whose objectives are complete,
-  and an objective on The Lab. A test covers the click that adds a section
-  (R16).
+- R13, R14, R16, R18, R22: unit tests of the section filter and the counts. They
+  include a quest without a position, a quest whose objectives are complete, and
+  an objective on The Lab. A test covers the click that adds a section (R16).
 - R15: a settings round trip, and an E2E restart.
 - R17, R19: a unit test of the drawer order, and a test that every string has
   the three languages. The wording is compared with the game by hand.
@@ -266,9 +265,9 @@ documents changed after them.
   time. A test failed each time. The new tests of the published
   data fail on db_version 1.3.0.
 - **R1, R2.** The published database has 75 quests in LL1, 93 in LL2, 81 in LL3,
-  49 in LL4, 113 main and 54 without a section. The 54 are the quests of Ref (20),
-  BTR Driver (17) and Lightkeeper (14), and three pages without the field: The
-  Tarkov Butcher, Ease the Move and Scope the Clearing.
+  49 in LL4, 113 main and 54 without a section. Of the 54, 51 are the quests of Ref
+  (20), BTR Driver (17) and Lightkeeper (14). The other three are pages without the
+  field: The Tarkov Butcher, Ease the Move and Scope the Clearing.
 - **R3.** `DataFormatDriftTests` passes. The `tools/DataDiff` report against
   db_version 1.3.0 lists the section of every quest. It shows no added, removed or
   renamed quest, no changed field and no changed map position. A comparison of
@@ -284,8 +283,8 @@ documents changed after them.
 - **Speed.** The times are from a Debug build. `ApplyFilters` over all 465 quests
   takes about 9 ms with grouping on and about 6 ms with grouping off. With the
   layout of the new rows, the times are about 25 ms and 12 ms. One refresh of the
-  markers and the drawer takes about 7 ms on Streets of Tarkov with its 37
-  objectives, and 22 to 65 ms with layout. A profile switch causes two
+  markers and the drawer was measured on Streets of Tarkov with its 37 objectives.
+  It takes about 7 ms, and 22 to 65 ms with layout. A profile switch causes two
   refreshes.
 
 **Not checked**

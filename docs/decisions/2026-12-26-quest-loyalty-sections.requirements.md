@@ -94,10 +94,10 @@ next. A map that shows only the chosen sections also shows fewer markers.
 
 ## Goals
 
-- A player can plan in the Quests tab from the lowest section upward, and can
-  see for each section how much is done and how much is available.
-- A player can limit the map to the sections chosen for a raid, one or
-  several, and can return to the full view in one step.
+- A player can plan in the Quests tab from the lowest section upward. The player
+  can see for each section how much is done and how much is available.
+- A player can limit the map to one or several sections chosen for a raid. The
+  player can return to the full view in one step.
 - The app groups quests as the game's task screen does, so a quest found in
   one is easy to find in the other.
 - A user who turns the grouping off, and a database without the section data,
@@ -134,18 +134,22 @@ next. A map that shows only the chosen sections also shows fewer markers.
 Figures 1 to 3 are mockups of the layout. They are drawings, not screenshots
 of the app. Their numbers are examples and differ from the counts in Problem.
 A cyan label names the requirement that a part shows, and a dashed frame
-marks a new control. Three parts of Figures 2 and 3 only explain the figure, and
-the app does not get them: the "Shown" line, the "Markers" label and the message
-on the map area. Figure 1 leaves out the existing BEAR and USEC switch.
+marks a new control. Three parts of Figures 2 and 3 only explain the figure: the
+"Shown" line, the "Markers" label and the message on the map area. The app does
+not get them. Figure 1 leaves out the existing BEAR and USEC switch.
 
 - R1: The published database carries one optional section value for each quest:
   loyalty level 1, 2, 3 or 4, main, or no value. `WikiQuestService` in
   TarkovDBEditor reads it from the `LL requirement` field of the wiki quest
   infobox.
-- R2: A quest is main when all of these hold: its wiki page has the `LL
-  requirement` field, the field is empty, the JSON API serves the quest, and
-  another quest of its trader carries a level. A quest without a level that
-  fails one of these has no value. A page without the field is such a case.
+- R2: A quest is main when all of these hold:
+  - Its wiki page has the `LL requirement` field.
+  - The field is empty.
+  - The JSON API serves the quest.
+  - Another quest of its trader carries a level.
+
+  A quest without a level that fails one of these has no value. A page without
+  the field is such a case.
 - R3: The value is an additive column inside the current data format. A released
   client reads the new database unchanged. `DataFormatDriftTests` passes after
   its baseline adopts the addition. The report of `tools/DataDiff` for the
@@ -161,7 +165,7 @@ on the map area. Figure 1 leaves out the existing BEAR and USEC switch.
   grouping checkbox and the map chips are hidden, and nothing else changes. A
   value outside R1 reads as no value, so later data can add one safely.
 - R6: With grouping on, `QuestListPage` shows the quests that pass the filters
-  under section headers in this order: LL1, LL2, LL3, LL4, main, then one group
+  under section headers. The order is LL1, LL2, LL3, LL4, main, then one group
   named Other for quests without a value. A section with no quest to show has no
   header.
 - R7: Grouping applies with every value of the trader filter, "all traders"
@@ -177,13 +181,13 @@ on the map area. Figure 1 leaves out the existing BEAR and USEC switch.
   default, and its state persists. Off gives today's flat list in today's order.
   Every control of the filter bar stays reachable at the window's minimum width
   of 600.
-- R12: Navigation from a prerequisite link, the Items tab, the Collector tab or
-  the "Show in list" button selects a quest that passes the filters and scrolls
-  to it. A collapsed section that holds the quest expands, and the expansion
-  persists like a click. A quest that the filters hide keeps today's behavior:
-  the detail pane shows it with a notice, and no section expands. A collapsed
-  section never causes that notice. A refresh caused by progress or data expands
-  no section.
+- R12: Navigation starts from a prerequisite link, the Items tab, the Collector
+  tab or the "Show in list" button. It selects a quest that passes the filters
+  and scrolls to it. A collapsed section that holds the quest expands, and the
+  expansion persists like a click. A quest that the filters hide keeps today's
+  behavior: the detail pane shows it with a notice, and no section expands. A
+  collapsed section never causes that notice. A refresh caused by progress or
+  data expands no section.
 
 <img src="images/2026-12-26-quest-loyalty-sections-list.png" width="780"
      alt="Mockup of the quest list grouped under six section headers">
@@ -191,8 +195,8 @@ on the map area. Figure 1 leaves out the existing BEAR and USEC switch.
 Figure 1 (mockup): the quest list with grouping on and the status chip Active
 selected. The figure draws only the first rows of the two open sections.
 
-R13, R16 and R22 use the term **map objective**: an objective of an Active quest
-that has a position on the selected map, by the rule that today's markers use.
+R13, R16 and R22 use the term **map objective**. It is an objective of an Active
+quest that has a position on the selected map. Today's markers use the same rule.
 
 - R13: The quest drawer on `MapPage` shows one chip for each section in the
   list's order, the group without a value included. A chip shows how many
@@ -203,10 +207,10 @@ that has a position on the selected map, by the rule that today's markers use.
 - R15: The selection is one setting for all maps. It survives a map change
   and a restart.
 - R16: When chips are selected and none of their sections has an unfinished map
-  objective, the drawer says that the selected sections have no markers left on
-  this map. It names each section that has some, and one click on a name adds
-  that section to the selection. The text says "markers" because a quest can
-  have work on the map without a known position.
+  objective, the drawer shows a hint. It says that the selected sections have no
+  markers left on this map. It names each section that has some, and one click on
+  a name adds that section to the selection. The text says "markers" because a
+  quest can have work on the map without a known position.
 - R17: The drawer list shows the section of each quest. It orders quests by
   section before its existing order.
 - R18: In the drawer list, the section selection combines with the status
@@ -231,13 +235,13 @@ objectives. The drawer names LL3, and one click adds it to the selection.
 
 - R21: The chips, the hint of R16, the drawer list and the markers change
   together. They follow a change of quest or objective progress, of the selected
-  map, of the selection, of the database, and of the profile values that decide
-  a quest's status, such as level and trader loyalty. The counts stay correct
-  while the quest markers are switched off, and switching them on draws the
-  markers of the current map.
+  map, of the selection and of the database. They also follow a change of the
+  profile values that decide a quest's status, such as level and trader loyalty.
+  The counts stay correct while the quest markers are switched off, and switching
+  them on draws the markers of the current map.
 - R22: The progress count and the bar at the top of the drawer cover the map
-  objectives of the selected sections, or all map objectives when no chip is
-  selected.
+  objectives of the selected sections. When no chip is selected, they cover all
+  map objectives.
 - R19: Section headers use the wording in the table. The map chips shorten the
   four levels to LL1, LL2, LL3 and LL4. Every new control has strings in the
   three languages.
@@ -333,9 +337,9 @@ objectives. The drawer names LL3, and one click adds it to the selection.
   rebuilds the whole quest set or nothing. Run against today's sources, a
   rebuild adds about 44 quests and drops about 15 that the JSON API no longer
   serves. Two alternatives were considered. A step in the editor that fills
-  only the section column was rejected: the list would still lack the new
+  only the section column was rejected. The list would still lack the new
   quests, and the editor would have a second way to write quest data. Doing the
-  refresh inside this change was rejected because a review could not separate
+  refresh inside this change was also rejected. A review could then not separate
   the effect of the section from the effect of renamed and removed quests on
   recorded progress. The cost is that this change waits for the refresh.
   Revisit if the refresh is blocked for long.

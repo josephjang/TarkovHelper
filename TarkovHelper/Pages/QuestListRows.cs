@@ -53,7 +53,7 @@ namespace TarkovHelper.Pages
     /// sections are unit-testable without WPF, for the reason <see cref="QuestListFilter"/> is.
     /// <para>
     /// The list stays one flat, virtualized ListBox, and a section header is a row of it rather
-    /// than a WPF group: a group keeps its collapsed state in containers that virtualization
+    /// than a WPF group. A group keeps its collapsed state in containers that virtualization
     /// recycles, and needs its own virtualization setting.
     /// </para>
     /// </summary>
@@ -65,8 +65,8 @@ namespace TarkovHelper.Pages
         /// <summary>
         /// The numbers of the section headers. They are the status chips' own count
         /// (<see cref="QuestListFilter.CountByStatusTag"/>) run once per section with the chips'
-        /// criteria, so the counts of all sections add up to the chips whatever the filter bar
-        /// says. The headers on screen can add up to less, because <see cref="Build"/> shows no
+        /// criteria. The counts of all sections therefore add up to the chips whatever the filter
+        /// bar says. The headers on screen can add up to less, because <see cref="Build"/> shows no
         /// header for a section without a quest to show.
         /// </summary>
         public static IReadOnlyDictionary<LoyaltySection, QuestSectionCounts> CountSections(

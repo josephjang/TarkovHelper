@@ -5,11 +5,11 @@ using System.Linq;
 namespace TarkovDBEditor.Services
 {
     /// <summary>
-    /// Decides the section of the trader's task screen that each quest sits in, which is what
-    /// <c>Quests.LoyaltySection</c> publishes, and checks the result against the JSON API.
+    /// Decides the section of the trader's task screen that each quest sits in, and checks the
+    /// result against the JSON API. <c>Quests.LoyaltySection</c> publishes the section.
     /// <para>
-    /// It runs over the finished rows, after all of them are built, because the rule for a main
-    /// task needs the other quests of the trader. See
+    /// It runs over the finished rows, after all of them are built. The rule for a main task needs
+    /// the other quests of the trader. See
     /// 2026-12-26-quest-loyalty-sections.requirements.md, R1, R2 and R4.
     /// </para>
     /// </summary>
@@ -28,7 +28,7 @@ namespace TarkovDBEditor.Services
         /// <summary>
         /// Sets the section of every row. A level places the quest by itself. An empty field makes
         /// a main task only when the JSON API serves the quest and another quest of the trader has
-        /// a level: a removed quest and a quest of a trader without sections have an empty field
+        /// a level. A removed quest and a quest of a trader without sections have an empty field
         /// too. Every other quest gets no value.
         /// </summary>
         public static void Assign(IReadOnlyCollection<Source> quests)
@@ -56,7 +56,7 @@ namespace TarkovDBEditor.Services
 
         /// <summary>
         /// Compares the assigned sections with the JSON API. A game variable counts the completed
-        /// tasks of one section, so the quests that wait for the same variable must share one
+        /// tasks of one section. The quests that wait for the same variable must therefore share one
         /// trader and one section. The published value does not change: people correct the wiki.
         /// <para>
         /// A variable is comparable when two or more quests wait for it and at least one of them
