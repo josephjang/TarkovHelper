@@ -369,6 +369,7 @@ namespace TarkovHelper.Pages
             TxtRequirementsHeader.Text = _loc.QuestDetailRequirements;
             TxtObjectivesHeader.Text = _loc.QuestDetailObjectives;
             TxtPrerequisitesHeader.Text = _loc.QuestDetailPrerequisites;
+            TxtNextQuestsHeader.Text = _loc.QuestDetailNextQuests;
             TxtOtherChoicesHeader.Text = _loc.QuestDetailOtherChoices;
             TxtMutuallyExclusive.Text = _loc.QuestDetailMutuallyExclusive;
             TxtFailsWarning.Text = _loc.QuestDetailFailsWarning;
@@ -1575,6 +1576,14 @@ namespace TarkovHelper.Pages
             PrerequisitesList.ItemsSource = prerequisiteGroups;
             PrerequisitesSectionWrapper.Visibility =
                 prerequisiteGroups.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+            // Next Quests - the quests that this one leads to directly
+            var nextQuests = QuestLinkViewModel.NextQuests(
+                task, _progressService.GetFollowUpQuests(task), _progressService.ResolveRequirementTask,
+                quest => CreateQuestLink(quest, pass), _unlockRank, _loc);
+            NextQuestsList.ItemsSource = nextQuests;
+            NextQuestsSectionWrapper.Visibility =
+                nextQuests.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
 
             // The other choices: the ones that a completion fails go into the warning below the
             // action buttons, the rest into the last block.

@@ -269,6 +269,36 @@ namespace TarkovHelper.Models
         /// </summary>
         [JsonPropertyName("groupId")]
         public int GroupId { get; set; }
+
+        /// <summary>
+        /// What the row asks of the required task, for the notes of the quest detail pane. It
+        /// reads <see cref="Status"/> as the status engine does: any one entry is enough, and a
+        /// row without an entry means completion. A completed task was accepted before, so a row
+        /// with "accept" among its entries is met when the task is accepted.
+        /// </summary>
+        [JsonIgnore]
+        public PrerequisiteCondition Condition
+        {
+            get
+            {
+                bool Names(params string[] types)
+                    => Status?.Any(s => types.Contains(s, StringComparer.OrdinalIgnoreCase)) == true;
+
+                if (Names("accept", "start", "active")) return PrerequisiteCondition.Accepted;
+                if (!Names("fail", "failed")) return PrerequisiteCondition.Completed;
+                return Names("complete") ? PrerequisiteCondition.CompletedOrFailed : PrerequisiteCondition.Failed;
+            }
+        }
+    }
+
+    /// <summary>What a prerequisite row asks of the task that it names.</summary>
+    public enum PrerequisiteCondition
+    {
+        /// <summary>Its completion, as most rows do.</summary>
+        Completed,
+        Accepted,
+        Failed,
+        CompletedOrFailed,
     }
 
     /// <summary>

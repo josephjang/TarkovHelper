@@ -28,6 +28,7 @@ public sealed class QuestDetailPaneLinkTests
     public static TheoryData<string, string> QuestLists() => new()
     {
         { "PrerequisitesList", "PrerequisitesSectionWrapper" },
+        { "NextQuestsList", "NextQuestsSectionWrapper" },
         { "FailsWarningList", "PnlFailsWarning" },
         { "AlternativeQuestsList", "AlternativeQuestsSectionWrapper" },
     };

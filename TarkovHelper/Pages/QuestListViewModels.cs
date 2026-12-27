@@ -188,9 +188,9 @@ namespace TarkovHelper.Pages
     }
 
     /// <summary>
-    /// One quest that the detail pane names: a prerequisite or an other choice. One shape and one
-    /// row template (QuestLinkRow in QuestListPage.xaml) for all of them, so every quest name of
-    /// the pane is the same link (2026-12-27-quest-detail-pane.md, R12).
+    /// One quest that the detail pane names: a prerequisite, a next quest or an other choice. One
+    /// shape and one row template (QuestLinkRow in QuestListPage.xaml) for all of them, so every
+    /// quest name of the pane is the same link (2026-12-27-quest-detail-pane.md, R12).
     /// </summary>
     public class QuestLinkViewModel
     {
@@ -216,6 +216,42 @@ namespace TarkovHelper.Pages
         /// <summary>Whether the row is the second or a later one of an OR group.</summary>
         public bool IsOrItem { get; set; }
         public Visibility OrSeparatorVisibility => IsOrItem ? Visibility.Visible : Visibility.Collapsed;
+
+        /// <summary>
+        /// The line under the name when the prerequisite is not a plain completion, in the app's
+        /// language. Empty for a plain one.
+        /// </summary>
+        public string Note { get; set; } = string.Empty;
+        public Visibility NoteVisibility => Note.Length > 0 ? Visibility.Visible : Visibility.Collapsed;
+
+        /// <summary>
+        /// The rows of the Next Quests block: the quests that name <paramref name="shown"/> as a
+        /// prerequisite, in the order of the flat quest list. The note says what must happen to
+        /// the shown quest when that is not its completion.
+        /// </summary>
+        /// <param name="followUps">The quests that the shown quest leads to directly.</param>
+        /// <param name="resolve">The quest that a requirement row names, or null.</param>
+        /// <param name="link">The row for one quest, with its name and badge of this pass.</param>
+        internal static List<QuestLinkViewModel> NextQuests(
+            TarkovTask shown,
+            IEnumerable<TarkovTask> followUps,
+            Func<TaskRequirement, TarkovTask?> resolve,
+            Func<TarkovTask, QuestLinkViewModel> link,
+            IReadOnlyDictionary<string, int> unlockRank,
+            LocalizationService loc)
+            => followUps
+                .OrderBy(quest => QuestListRows.RankOf(quest, unlockRank))
+                .Select(quest =>
+                {
+                    var requirement = quest.TaskRequirements?.FirstOrDefault(row => string.Equals(
+                        resolve(row)?.NormalizedName, shown.NormalizedName, StringComparison.OrdinalIgnoreCase));
+                    var item = link(quest);
+                    item.HasBullet = true;
+                    item.Note = loc.GetNextQuestNote(
+                        requirement?.Condition ?? PrerequisiteCondition.Completed);
+                    return item;
+                })
+                .ToList();
     }
 
     /// <summary>
@@ -257,6 +293,7 @@ namespace TarkovHelper.Pages
                     var item = link(quest);
                     item.IsOrItem = items.Count > 0;
                     item.HasBullet = !item.IsOrItem;
+                    item.Note = loc.GetPrerequisiteNote(row.Condition);
                     items.Add(item);
                 }
 
