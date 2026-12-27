@@ -170,9 +170,12 @@ Block order:
 - R3: When the status of the shown quest changes, the block order changes in the
   same refresh as the status badge.
 - R4: When the pane changes to another quest, it shows that quest from the top.
-  A refresh of the same quest keeps the scroll position. Such a refresh follows
-  a change of progress, of the profile values, of the language or of the
-  database.
+  It also goes to the top when a refresh changes the block order (R3). Every
+  other refresh of the same quest keeps the scroll position, and so does a
+  selection of the quest that already shows. A refresh follows a change of
+  progress, of the profile values, of the language or of the database. Two
+  quests are the same when their normalized names are equal, because a reload of
+  the database replaces the quest objects.
 
 <img src="images/2026-12-27-quest-detail-pane-before-after.png" width="780"
      alt="Mockup of the detail pane of one quest today and after this change">
@@ -379,9 +382,11 @@ Removal and wording:
   words differ: in Next Quests the shown quest is the condition, and in
   Prerequisites the listed quest is.
 
-- **D10: The scroll position resets on another quest only.** Resetting on every
-  refresh was rejected. A progress event from the game log would then move the
-  pane while the player reads it.
+- **D10: The scroll position resets on another quest and on a change of the block
+  order.** Resetting on every refresh was rejected. A progress event from the
+  game log would then move the pane while the player reads it. Keeping the
+  position when the order changes was rejected too, because the same position
+  then shows a different block.
 
 ## Risks
 
