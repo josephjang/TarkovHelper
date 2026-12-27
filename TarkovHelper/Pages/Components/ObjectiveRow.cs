@@ -67,19 +67,25 @@ public sealed class ObjectiveRow : DockPanel
         _text.Opacity = isCompleted ? 0.6 : 1.0;
     }
 
-    private static Border OptionalBadge(string label) => new()
+    private static Border OptionalBadge(string label)
     {
-        Background = new SolidColorBrush(Color.FromArgb(60, OptionalColor.R, OptionalColor.G, OptionalColor.B)),
-        CornerRadius = new CornerRadius(3),
-        Padding = new Thickness(6, 2, 6, 2),
-        Margin = new Thickness(0, 0, 8, 0),
-        VerticalAlignment = VerticalAlignment.Top,
-        Child = new TextBlock
+        var text = new TextBlock
         {
             Text = label,
-            FontSize = 10,
             FontWeight = FontWeights.SemiBold,
             Foreground = new SolidColorBrush(OptionalColor),
-        },
-    };
+        };
+        // A live reference, as the text of the row has: the badge follows the font size setting.
+        text.SetResourceReference(TextBlock.FontSizeProperty, "FontSizeTiny");
+
+        return new Border
+        {
+            Background = new SolidColorBrush(Color.FromArgb(60, OptionalColor.R, OptionalColor.G, OptionalColor.B)),
+            CornerRadius = new CornerRadius(3),
+            Padding = new Thickness(6, 2, 6, 2),
+            Margin = new Thickness(0, 0, 8, 0),
+            VerticalAlignment = VerticalAlignment.Top,
+            Child = text,
+        };
+    }
 }

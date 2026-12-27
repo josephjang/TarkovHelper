@@ -39,6 +39,33 @@ public sealed class ObjectiveRowTests
         Assert.Equal(objective, text);
     }
 
+    /// <summary>
+    /// The pane's other badges use FontSizeTiny. This one had a fixed size of 10, so it stayed
+    /// small beside a text that grows with the font size setting.
+    /// </summary>
+    [Fact]
+    public void The_badge_follows_a_change_of_the_font_size_setting()
+    {
+        var (atDefault, atLargest) = StaThread.Run(() =>
+        {
+            var row = new ObjectiveRow(
+                "(''Optional'') Obtain the keycard", false, "Optional", Brushes.White, Brushes.Gold);
+            var badge = (TextBlock)row.Children.OfType<Border>().Single().Child;
+            var root = new Grid { Children = { row } };
+            double SizeAt(double baseFontSize)
+            {
+                ProfileDrawerFitTests.ApplyBaseFontSize(root.Resources, baseFontSize);
+                return badge.FontSize;
+            }
+
+            return (SizeAt(SettingsService.DefaultBaseFontSize), SizeAt(SettingsService.MaxFontSize));
+        });
+
+        // FontSizeTiny is the base font size minus 6.
+        Assert.Equal(SettingsService.DefaultBaseFontSize - 6, atDefault);
+        Assert.Equal(SettingsService.MaxFontSize - 6, atLargest);
+    }
+
     private static (string[] Badges, string Text) Show(string objective)
         => StaThread.Run(() =>
         {
