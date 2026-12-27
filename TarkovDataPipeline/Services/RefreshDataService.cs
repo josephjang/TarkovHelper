@@ -909,11 +909,12 @@ namespace TarkovDBEditor.Services
             /// of reach is reported, not refused, because nothing about it says the fetch failed.
             /// The second asks what it costs the people who have played: it reads the row key,
             /// which is what recorded progress is filed under and what
-            /// <see cref="UpsertQuestsAsync"/> deletes a row by, so it covers the rows the
-            /// backfill left without an ID as well, which cannot be carried at all.
+            /// <see cref="UpsertQuestsAsync"/> deletes a row by, so it covers the rows without an
+            /// external ID as well, which cannot be carried at all.
             /// </para>
             /// <para>
-            /// The second bound and the backfill guard's tolerance are both a tenth, so a database
+            /// The second bound and the tolerance of
+            /// <see cref="AssertPreviousDatabaseIsBackfilled"/> are both a tenth, so a database
             /// sitting on that tolerance can lose every one of its ID-less rows without either
             /// speaking. That is the cost of admitting a patch the size of 1.1, and the run names
             /// every orphaned row so the share is never the only thing an operator sees.
@@ -980,8 +981,9 @@ namespace TarkovDBEditor.Services
                         $"{orphaned.Count} of {previousQuests.Count} published quests ({keyShare:P0}) would lose their row key, "
                         + $"over the {MaxLostRowKeys:P0} limit: {string.Join(", ", orphaned.Take(10).Select(q => q.Name))}. "
                         + "Their rows are deleted and the progress recorded against them in every build in the field is "
-                        + "orphaned. A row with no external ID cannot be carried at all, so check the backfill before "
-                        + "checking the task cache.");
+                        + "orphaned. A row with no external ID cannot be carried at all. Check first that the work "
+                        + "directory started from the published database (step 'prepare'), and then that the task cache "
+                        + "is complete (step 'fetch').");
                 }
 
                 progress?.Invoke($"{orphaned.Count} of {previousQuests.Count} published quests lost their row key ({keyShare:P1})");

@@ -344,6 +344,10 @@ public sealed class RefreshGuardTests
 
         Assert.False(result.Success);
         Assert.Contains("would lose their row key", result.ErrorMessage);
+        // The remedies are steps that the console program has, in the order to try them.
+        Assert.Contains("published database (step 'prepare')", result.ErrorMessage);
+        Assert.Contains("task cache is complete (step 'fetch')", result.ErrorMessage);
+        Assert.DoesNotContain("backfill", result.ErrorMessage, StringComparison.OrdinalIgnoreCase);
     }
 
     #region Dogtag requirements
