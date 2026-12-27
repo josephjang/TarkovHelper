@@ -394,8 +394,7 @@ public sealed class QuestDetailPaneLinkTests
     /// <summary>
     /// Runs a case with the pane in a window, which the keyboard focus needs. A control stands
     /// before the pane, as the quest list does. It is a message-only window, which Windows never
-    /// shows. It still takes the focus of the desktop while the case runs, so a case fails when
-    /// another program takes the focus in that time.
+    /// shows or activates. The case takes no focus from the desktop that the tests run on.
     /// </summary>
     private static void InWindow(
         string list, string block,
