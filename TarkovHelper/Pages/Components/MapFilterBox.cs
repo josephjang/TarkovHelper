@@ -236,9 +236,22 @@ public sealed class MapFilterBox : ComboBox
     {
         public Peer(MapFilterBox owner) : base(owner) { }
 
+        private AutomationPeer List => UIElementAutomationPeer.CreatePeerForElement(((MapFilterBox)Owner)._list);
+
         public override object GetPattern(PatternInterface patternInterface)
             => patternInterface == PatternInterface.Selection
-                ? UIElementAutomationPeer.CreatePeerForElement(((MapFilterBox)Owner)._list).GetPattern(patternInterface)
+                ? List.GetPattern(patternInterface)
                 : base.GetPattern(patternInterface);
+
+        /// <summary>
+        /// The popup is the parent of the list only while it is open. Without a parent, WPF gives
+        /// null for each selected option.
+        /// </summary>
+        protected override List<AutomationPeer> GetChildrenCore()
+        {
+            var children = base.GetChildrenCore() ?? new List<AutomationPeer>();
+            if (!((MapFilterBox)Owner).IsDropDownOpen) children.Add(List);
+            return children;
+        }
     }
 }

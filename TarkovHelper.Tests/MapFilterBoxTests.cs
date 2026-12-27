@@ -372,6 +372,8 @@ public sealed class MapFilterBoxTests
 
             filter.Box.Select(new[] { "customs", "woods" });
             Assert.Equal(2, selection.GetSelection().Length);
+            // An option that no client can reach comes as null.
+            Assert.DoesNotContain(null, selection.GetSelection());
             Assert.False(filter.Box.IsDropDownOpen);
         });
 
