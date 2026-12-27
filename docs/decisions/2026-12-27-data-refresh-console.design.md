@@ -593,11 +593,12 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
 
 ## Verification
 
-The checks ran on 2026-12-27 against the published database 1.3.1.
+The checks ran on 2026-12-27 against the published database 1.3.1. They cover the
+change as its pull request was opened, before the corrections from the review.
 
 **Checked**
 
-- **Build and tests.** `dotnet build TarkovHelper.sln -c Release` gives no warning.
+- **Build and tests.** `dotnet build TarkovHelper.sln -c Release` gives no new warning.
   All 2277 tests outside the E2E category pass. There were 2255 before this change.
 - **R3, R5.** `prepare` and then `compare` on this repository report no change, and
   `git status` stays empty.
@@ -624,7 +625,14 @@ The checks ran on 2026-12-27 against the published database 1.3.1.
   Requirements Validator shows the item icons of a quest. A path without a file
   gives the message and code 1, and creates no file.
 - **R13.** A test reads the references of both assemblies.
-- **The app.** No file of `TarkovHelper/` or `data/` changed.
+- **R15, form and links.** `DecisionDocsTests` ran as part of the test run and passed.
+  It covers the form and the links of this proposal.
+- **R16.** The first CI run of the pull request built the solution, which holds both
+  new projects. All 2277 tests passed there too. The only warning is CS8629, for one
+  line of `QuestProgressService.cs` that this change does not touch.
+- **The app.** No file of `TarkovHelper/` or `data/` had changed when the checks ran.
+  The review then asked for corrected comments in `TarkovHelper/`. Comments do not
+  change the behavior of the app.
 
 **Not checked**
 
@@ -632,7 +640,11 @@ The checks ran on 2026-12-27 against the published database 1.3.1.
   crawl of the wiki stopped only at the guard, and the build ran from the cache.
 - `publish` ran only in tests, on temporary repositories.
 - No test covers a `fetch` in which one part of the game data does not arrive.
-- The E2E tests did not run, because the app did not change.
+- The E2E tests did not run, because the behavior of the app did not change.
+- **R15, content.** No review of the documents by a person is recorded. The tests do not
+  compare the text of the runbook and the guidance files with the program.
+- **R16, later commits.** No CI run of the corrections from the review had run when this
+  section was written.
 
 ## Risks & Migration
 
