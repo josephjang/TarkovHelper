@@ -107,8 +107,10 @@ The name of each is the `Items.Id` of a row in the published database, plus
 `.png`. The folder `hideout` below it holds 26 icons.
 
 **Messages and tests that name a menu.** The pipeline names a menu command in
-10 messages, in `RefreshDataService`, `HideoutDataService` and
-`TarkovDevDataService`. Two messages of `MainWindow` name `Debug > Refresh
+11 messages, in `RefreshDataService`, `HideoutDataService` and
+`TarkovDevDataService`. One of them gives the name without its menu. Two
+messages of `DataPublishService` tell the maintainer to build the database in
+TarkovDBEditor. Two messages of `MainWindow` name `Debug > Refresh
 Data...`. `RefreshGuardTests` and `TarkovDevCacheShapeTests` assert a menu name
 in four places.
 
@@ -343,9 +345,10 @@ publish of a changed database with a correct index leaves the file alone
 
 ### Messages
 
-Each of the 10 messages of the pipeline that name a menu command names the
+Each of the 11 messages of the pipeline that name a menu command names the
 step: `fetch` for the two caches, and `prepare` for a database without game
-ids (R12). `AssertPreviousDatabaseIsBackfilled` keeps its check. A database
+ids (R12). The two messages of `DataPublishService` name `prepare` and `refresh`
+in place of TarkovDBEditor. `AssertPreviousDatabaseIsBackfilled` keeps its check. A database
 without game ids is not the published database, so the remedy is to start
 from the published one.
 
@@ -541,8 +544,8 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
   the editor.
 - R12: Unit. `RefreshGuardTests` and `TarkovDevCacheShapeTests` assert the
   step names. One new test reads the sources of the library, the console
-  program and the editor. It finds no `Debug >` and no `Tools >` text for a
-  command of R9.
+  program and the editor. It finds none of the eight command names of R9 in a text
+  of the program, with or without the menu before the name.
 - R13: Unit. The assemblies of the library and of the console program refer
   to no `PresentationCore`, `PresentationFramework`, `WindowsBase` or
   `System.Windows.Forms`.
