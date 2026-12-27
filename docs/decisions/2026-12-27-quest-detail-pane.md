@@ -185,15 +185,17 @@ The warning:
     an other choice that is neither Done nor Failed.
 
   The warning says that completing this quest fails the listed quests. It lists
-  every other choice of the quest with its trader and its status badge.
-- R6: When a quest has other choices and R5 does not hold, the same list shows
-  as the last block of the scrolling part. The block has the title "Other
-  choices" and the badge "Mutually exclusive", and it has no warning sentence.
-  The list never shows in both places.
+  exactly the other choices that the completion would mark Failed, each with its
+  trader and its status badge.
+- R6: The other choices that the warning does not list show in the last block of
+  the scrolling part, in the same form. The block has the title "Other Choices"
+  and the badge "Mutually Exclusive", and it has no warning sentence. Every
+  other choice therefore shows in exactly one place.
 - R7: The rule of R5 reads the plan of
   `QuestProgressService.GetCompletionCascade`, which the confirmation dialog
-  also shows. The warning therefore shows exactly when the dialog would list a
-  failed quest.
+  also shows. The warning lists the quests that the dialog would list as failed.
+  The plan and the badges of the pane come from the same reading of the
+  progress.
 
 The objectives:
 
@@ -301,8 +303,10 @@ Removal and wording:
   player scrolls. The second is to show the warning for every quest that has
   other choices. It was rejected because the sentence is false for a Done quest
   and for a quest whose other choices are all Done or Failed. A warning that is
-  often false is one that users stop reading. In those cases the list is a
-  record, so it stays as the last block (R6). Revisit if a quest gets more than
+  often false is one that users stop reading. For the same reason the warning
+  leaves out a choice that is already Done or Failed. Six quests have two other
+  choices, so one can be Done while the other can still fail. The choices that
+  the warning leaves out are a record, so they show in the last block (R6). Revisit if a quest gets more than
   a few other choices. The published database has two at most.
 
 - **D4: Next quests lists the direct quests only, as links.** The maintainer
