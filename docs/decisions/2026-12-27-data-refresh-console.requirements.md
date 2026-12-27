@@ -135,7 +135,9 @@ that the work directory does not have yet.
   it opens after this change.
 - R11: The editor opens the database that its command line names. Without that
   argument it opens the database in its build output, as it does today. It
-  stops with a message when the named file does not exist.
+  stops with a message when the named file does not exist, or when SQLite cannot
+  open it as a database. It also stops with a message when the path contains a
+  semicolon, and when the argument is empty.
 - R12: No message of the pipeline, the console program or the editor names a
   menu command of R9. A message that named one names the step of the console
   program.
