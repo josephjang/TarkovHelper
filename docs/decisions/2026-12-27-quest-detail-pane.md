@@ -85,7 +85,7 @@ load, and 158 quests are a prerequisite of another quest. `README.md` lists
 follow-ups among the things that the Quests tab shows. The pane shows
 prerequisites only.
 
-Four smaller defects are in the same pane:
+Five smaller defects are in the same pane:
 
 - The code never resets the scroll position of the pane. After the player
   scrolls down in one quest, the next selected quest opens at that position, and
@@ -94,6 +94,11 @@ Four smaller defects are in the same pane:
   and its code-behind. A Korean or Japanese user reads "Objectives",
   "Prerequisites" and "Mark Complete" beside a localized quest name. The
   Requirements lines and the Kappa block are already localized.
+- A prerequisite row does not say what the prerequisite must be. 22 of the 188
+  rows need something other than completion, or accept something besides it: 19
+  need that the player accepts the quest, one needs that it fails, and two accept
+  completion or failure. Hot Wheels - Let's Try Again is Locked while its only
+  prerequisite, Hot Wheels, shows Done, because Hot Wheels must fail.
 - The Guide block never shows. It reads `TarkovTask.GuideText` and
   `TarkovTask.GuideImages`, and no loader sets either property.
 - The "Show on Map" button never shows. `UpdateDetailPanel` collapses it on
@@ -211,11 +216,18 @@ The quests that follow:
   the shown quest. It does not list the quests that follow those quests. The
   rows are in the order of the flat quest list.
 - R11: A row shows the name of the quest and the status badge that the quest
-  list shows for it. A row carries a note when its prerequisite row is not
-  satisfied by completion alone:
+  list shows for it. A row carries a note when its prerequisite row names a type
+  other than Complete, or a second type besides Complete:
   - "after this quest is accepted", for a row of the type Accept
   - "after this quest fails", for a row of the type Fail
   - "after this quest is completed or failed", for a row that accepts both
+
+  A row that belongs to an OR group gets no note about the group. The
+  Prerequisites block of the listed quest shows the group.
+- R17: A row of the Prerequisites block carries a note by the same rule:
+  - "met when accepted", for a row of the type Accept
+  - "met when failed", for a row of the type Fail
+  - "met when completed or failed", for a row that accepts both
 - R12: Every quest name in Prerequisites, in Next quests, in the warning and in
   Other choices is a link. A click behaves as a click on a prerequisite does
   today. The filters stay, a hidden quest shows with the notice of
@@ -268,6 +280,9 @@ Removal and wording:
   | Row note (new) | after this quest is accepted | 이 퀘스트를 수락한 뒤 | このクエストの受注後 |
   | Row note (new) | after this quest fails | 이 퀘스트가 실패한 뒤 | このクエストの失敗後 |
   | Row note (new) | after this quest is completed or failed | 이 퀘스트를 완료하거나 실패한 뒤 | このクエストの完了または失敗後 |
+  | Prerequisite note (new) | met when accepted | 수락하면 충족 | 受注で達成 |
+  | Prerequisite note (new) | met when failed | 실패하면 충족 | 失敗で達成 |
+  | Prerequisite note (new) | met when completed or failed | 완료하거나 실패하면 충족 | 完了または失敗で達成 |
   | Warning | Completing this quest fails these quests: | 이 퀘스트를 완료하면 아래 퀘스트가 실패 처리됩니다. | このクエストを完了すると、以下のクエストは失敗になります。 |
   | Block title | Other choices | 다른 선택 | 他の選択肢 |
   | Block badge | Mutually exclusive | 상호 배타 | 相互排他 |
@@ -356,6 +371,13 @@ Removal and wording:
   quests have neither a line in Requirements nor a prerequisite. The DSP decode
   count is the one condition of `GetStatus` that gets no line, because no quest
   in the published database has it.
+
+- **D12: The rows of Prerequisites and of Next Quests carry notes by one
+  rule.** The maintainer chose the notes in Prerequisites on 2026-12-27, after
+  the design review. Notes in Next Quests only were rejected, because the same
+  condition is then explained on one side of the pair and not on the other. The
+  words differ: in Next Quests the shown quest is the condition, and in
+  Prerequisites the listed quest is.
 
 - **D10: The scroll position resets on another quest only.** Resetting on every
   refresh was rejected. A progress event from the game log would then move the
