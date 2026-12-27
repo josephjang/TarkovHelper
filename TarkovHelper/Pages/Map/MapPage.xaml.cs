@@ -90,8 +90,9 @@ public partial class MapPage : UserControl
 
     /// <summary>
     /// Refreshes the quests on the page once for a burst of events. One profile change raises
-    /// many setting events, and a data update raises two. Built in the constructor, because
-    /// <see cref="RefreshCoalescer.OnDispatcher"/> needs the page's dispatcher.
+    /// many setting events, and a data update reloads the quests and the map data separately.
+    /// Built in the constructor, because <see cref="RefreshCoalescer.OnDispatcher"/> needs the
+    /// page's dispatcher.
     /// </summary>
     private readonly RefreshCoalescer _mapQuestsRefresh;
 
@@ -355,6 +356,9 @@ public partial class MapPage : UserControl
         // 퀘스트 목표 데이터 로드
         await LoadQuestObjectivesAsync();
 
+        // OpenQuestDrawer below reads the objectives that the markers collect
+        RefreshQuestMarkers();
+
         // 탈출구 데이터 로드
         await LoadExtractsAsync();
 
@@ -463,7 +467,11 @@ public partial class MapPage : UserControl
         }
     }
 
-    /// <summary>DB 갱신 반영: 퀘스트 목표/탈출구 데이터를 다시 로드하고 마커와 드로어를 갱신합니다.</summary>
+    /// <summary>
+    /// DB 갱신 반영: 퀘스트 목표/탈출구 데이터를 다시 로드하고 마커와 드로어 갱신을 예약합니다.
+    /// Two services start this for one data update, and the quests ask for a refresh of their own.
+    /// The refresh is booked and not run here, so they share it.
+    /// </summary>
     private async Task ReloadMarkerDataAsync()
     {
         // 퀘스트 목표 데이터 다시 로드
@@ -472,8 +480,8 @@ public partial class MapPage : UserControl
         // 탈출구 데이터 다시 로드
         await LoadExtractsAsync();
 
-        // 퀘스트 마커와 드로어 갱신
-        RefreshMapQuests();
+        // 퀘스트 마커와 드로어 갱신 예약
+        _mapQuestsRefresh.Request();
     }
 
     private void OnLanguageChanged(object? sender, AppLanguage e)
@@ -2161,6 +2169,7 @@ public partial class MapPage : UserControl
 
     #region 퀘스트 목표 마커
 
+    /// <summary>Loads the data only. The caller refreshes the markers.</summary>
     private async Task LoadQuestObjectivesAsync()
     {
         try
@@ -2174,11 +2183,6 @@ public partial class MapPage : UserControl
 
             var count = _objectiveService.AllObjectives.Count;
             TxtStatus.Text = $"Loaded {count} quest objectives";
-
-            if (!string.IsNullOrEmpty(_currentMapKey))
-            {
-                RefreshQuestMarkers();
-            }
         }
         catch (Exception ex)
         {

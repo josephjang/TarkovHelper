@@ -570,6 +570,24 @@ public sealed class MapSectionsTests
             "private void OnQuestDataRefreshed(object? sender, EventArgs e) => _mapQuestsRefresh.Request();", map);
         Assert.Contains("RefreshCoalescer.OnDispatcher(this, RefreshMapQuestsIfLoaded)", map);
     }
+
+    /// <summary>
+    /// One data update runs the reload twice, once for each of two services, and the quests book a
+    /// refresh too. A reload that refreshes by itself rebuilds the markers and the drawer each time.
+    /// </summary>
+    [Fact]
+    public void A_reload_of_the_map_data_books_the_shared_refresh_and_runs_none_itself()
+    {
+        var map = SourceGuards.Read("TarkovHelper", "Pages", "Map", "MapPage.xaml.cs");
+        string BodyOf(string method) => Regex.Match(
+            map, $@"private async Task {method}\(\)\r?\n    \{{(.*?)\n    \}}", RegexOptions.Singleline).Groups[1].Value;
+        var reload = BodyOf("ReloadMarkerDataAsync");
+        var load = BodyOf("LoadQuestObjectivesAsync");
+
+        Assert.Contains("_mapQuestsRefresh.Request();", reload);
+        Assert.Contains("EnsureLoadedAsync", load);
+        Assert.DoesNotMatch(@"Refresh(MapQuests|QuestMarkers|QuestDrawer)\(", reload + load);
+    }
 }
 
 /// <summary>The setting behind the chips, over a store of its own.</summary>
