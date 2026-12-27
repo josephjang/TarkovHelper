@@ -385,7 +385,6 @@ public class DataPublishService : IDisposable
         public int IconsCopied { get; set; }
         public string? NewVersion { get; set; }
         public List<string> CopiedFiles { get; set; } = new();
-        public List<string> Errors { get; set; } = new();
     }
 
     /// <summary>
@@ -1325,22 +1324,20 @@ public class DataPublishService : IDisposable
         {
             result.Success = false;
             result.ErrorMessage = ex.Message;
-            result.Errors.Add(ex.Message);
         }
 
         return result;
     }
 
     /// <summary>
-    /// Records a refusal on <paramref name="result"/>: not successful, why, and the same
-    /// why in the list of errors. Returns false, so a step that refuses
-    /// reads as one statement at every site and cannot report half of a failure.
+    /// Records a refusal on <paramref name="result"/>: not successful, and why. Returns
+    /// false, so a step that refuses reads as one statement at every site and cannot report
+    /// half of a failure.
     /// </summary>
     private static bool Fail(PublishResult result, string message)
     {
         result.Success = false;
         result.ErrorMessage = message;
-        result.Errors.Add(message);
         return false;
     }
 

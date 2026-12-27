@@ -537,7 +537,7 @@ public sealed class PublishConstraintTests : IDisposable
 
         Assert.False(published.Success);
         Assert.Contains("NormalizedName does not match the value the app computes from the row key", published.ErrorMessage);
-        Assert.Contains(published.Errors, e => e.Contains("Stirrup Reforged"));
+        Assert.Contains("Stirrup Reforged", published.ErrorMessage);
         Assert.Empty(published.CopiedFiles);
         // Nothing was written: the endpoint still holds the bytes it did, and the frozen
         // legacy endpoint was never created in this fixture.
