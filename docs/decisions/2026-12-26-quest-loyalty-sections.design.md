@@ -110,6 +110,9 @@ applies no selection, and the stored one stays for later.
 before it looks at the marker switch. The full list feeds the chip counts and
 the hint. The list limited to the selected sections feeds the markers, the
 progress count and the drawer. The drawer then applies its own filters as today.
+The markers and the drawer take the objectives of Active quests from
+`QuestObjectiveService`. It reads the live status, so `MapPage` no longer reads a
+status itself.
 "This Map", the progress count and the sort of the drawer use the marker rule
 for "on this map". That rule knows a map's aliases and display name. Today the
 drawer compares the map key only (`MatchesMapKey`), so it hides objectives on
@@ -153,7 +156,8 @@ checkbox on or off (R17).
   `E2EQuestData`, `DataFormatBaseline.v1.json`, `RenderPassStatusGuardTests` (no
   exemption for `MapPage`)
 - `data/v1/`, `docs/database-schema.md`, `docs/database-update-mechanism.md`
-- `feature-quest-unlock-sort.md` and `feature-quest-unlock-sort.ko.md`
+- `feature-quest-unlock-sort.md`, `feature-quest-unlock-sort.ko.md` and
+  `feature-kappa-collector-1-1.spec.md` (a `Superseded in part by` note each)
 
 ## Technical Decisions
 

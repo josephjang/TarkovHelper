@@ -18,6 +18,12 @@ Product Requirements: [feature-kappa-collector-1-1.md](feature-kappa-collector-1
 > quest recommendation service in the list of live status readers no longer exist.
 > Every other decision here stands.
 
+> Superseded in part by `2026-12-26-quest-loyalty-sections.design.md` (2026-12-27):
+> `RenderPassStatusGuardTests` no longer exempts `Map/MapPage.xaml.cs`, which TD17,
+> TD22 and the risk "Three pages, one pass type" name as the one exemption. The
+> page takes the objectives of Active quests from `QuestObjectiveService`, which
+> reads the live status. Every other decision here stands.
+
 ## Summary
 
 Three small pieces, all in the app. First, the Kappa count becomes one
