@@ -311,19 +311,18 @@ public sealed class RefreshSteps
     /// </summary>
     private string? DescribeVersionProblem(DataPublishService.ComparisonResult comparison)
     {
+        if (_version != null && comparison.ResolvePublishVersion(_version) == _version) return null;
+
         const string AfterInterruption =
             "If an earlier publish stopped halfway, restore data/ and TarkovHelper/Assets with git, "
             + "and run the same command again.";
 
         var published = comparison.PublishedVersion;
-        if (comparison.DbChanged || published == null)
+        if (_version == null && (comparison.DbChanged || published == null))
         {
-            if (_version != null) return null;
             return (comparison.DbChanged ? "The database changed" : "The data channel has no version token")
                 + ", so the publish needs a version token. Give it with --version <token>.";
         }
-
-        if (_version == published) return null;
 
         if (comparison.ManifestNeedsRepair)
         {
