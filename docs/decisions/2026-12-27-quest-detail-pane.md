@@ -236,8 +236,9 @@ The quests that follow:
   - "met when failed", for a row of the type Fail
   - "met when completed or failed", for a row that accepts both
 - R12: Every quest name in Prerequisites, in Next quests, in the warning and in
-  Other choices is a link. A click behaves as a click on a prerequisite does
-  today. The filters stay, a hidden quest shows with the notice of
+  Other Choices is a link. It is underlined at all times, takes the keyboard
+  focus with Tab, and opens with a click or with Enter. Opening it behaves as a
+  click on a prerequisite does today. The filters stay, a hidden quest shows with the notice of
   `feature-preserve-quest-filters-on-navigation.md`, and a collapsed loyalty
   section opens as R12 of `2026-12-26-quest-loyalty-sections.requirements.md`
   describes.
