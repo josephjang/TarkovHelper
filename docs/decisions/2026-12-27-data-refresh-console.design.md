@@ -195,6 +195,7 @@ data.
 | Path in the work directory | Written by | Read by |
 |---|---|---|
 | `tarkov_data.db` | `prepare`, `refresh`, `hideout`, and the editor for a correction by hand | `refresh`, `hideout`, `compare`, `publish` |
+| `start_database.sha256` | `prepare`, `publish` | `publish` |
 | `wiki_data/cache/` | `fetch`, `refresh` | `refresh`, `hideout` |
 | `wiki_data/icons/` | `prepare`, `refresh` | `refresh`, `compare`, `publish` |
 | `icons/hideout/` | `prepare`, `hideout` | `hideout`, `compare`, `publish` |
@@ -239,9 +240,11 @@ three copies from the repository to the work directory, in this order:
    `tarkov_data.db`. `DataPublishService.GetLiveDataFormatVersion` gives N.
 
 The database is the last copy, first under a temporary name and then with a
-rename. A work directory with a database therefore has all icons too. After an
-interruption the maintainer runs `prepare` again. It replaces an icon with the
-same name, and it leaves the caches alone.
+rename. Before the rename, `prepare` writes the SHA-256 digest of that copy to
+`start_database.sha256`. A work directory with a database therefore has all icons
+and the record of its start too. After an interruption the maintainer runs
+`prepare` again. It replaces an icon with the same name, and it leaves the caches
+alone.
 
 ### compare and publish
 
@@ -254,10 +257,18 @@ older than the publish. It then applies these rules (R6).
 
 - A failed comparison ends the step. A comparison without a change ends it
   with success and without a write.
+- The start rule: the published database must have the digest in
+  `start_database.sha256`. Otherwise the step fails before `PublishAsync`, and so
+  does a work directory without that file. The message names `prepare` and a new
+  work directory (TD16). Two states pass without an equal digest: the published
+  database equals the one of the work directory, or the endpoint has no database.
 - The option `--version` must follow the version rule of the table below.
   Otherwise the step fails before `PublishAsync`.
 - A maintainer who wants to keep the token of a changed database gives the
   published token. `PublishAsync` handles that case today.
+- After a successful `PublishAsync`, the step writes the digest of the published
+  database to `start_database.sha256`. A second publish from the same work
+  directory then passes the start rule.
 
 | State that the comparison finds | `--version` |
 |---|---|
@@ -276,7 +287,7 @@ message of the step names the reason for the repair and the two ways to go on:
 
 ![What the publish step decides](images/2026-12-27-data-refresh-console.publish-flow.svg)
 
-The third question is the version rule of the table.
+The third question is the start rule, and then the version rule of the table.
 
 `PublishAsync` writes the files in this order:
 
@@ -419,7 +430,7 @@ pipeline tests runs it.
 - `TarkovHelper.sln`
 - `TarkovHelper.Tests/TarkovHelper.Tests.csproj` (references)
 - `TarkovHelper.Tests/DataRefreshConsoleTests.cs`,
-  `RemovedEditorCommandTests.cs` (new)
+  `DataRefreshStartStateTests.cs`, `RemovedEditorCommandTests.cs` (new)
 - `TarkovHelper.Tests/DataPublishChannelTests.cs` (the two repairs, the folder
   of the map files, members without a caller)
 - `TarkovHelper.Tests/TarkovDevJsonClientTests.cs` (a member without a caller)
@@ -528,6 +539,15 @@ pipeline tests runs it.
   - The runbook runs the full tests after `publish`, because the tests of the
     published data read `data/v<N>/`. The smoke test of the released builds stays
     before `publish`.
+- **TD16: The record of the start database is a digest in the work directory
+  (PD9).** The version token was rejected as the record. A maintainer can keep the
+  token of a changed database, so two databases can have the same token. A check in
+  `DataPublishService` was rejected too. The service accepts any source folder, and
+  its tests publish from folders that `prepare` did not make. A publish that
+  stopped halfway leaves the record alone. The maintainer restores the files with
+  git, and the same command then passes the start rule again. After a complete
+  publish the record names the new database. A maintainer who then restores the old
+  files with git must start from a new work directory.
 
 ## Test Strategy
 
@@ -559,6 +579,11 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
   the manifest. A publish of changed icons only, with another token, fails. The
   existing `DataPublishChannelTests` and `PublishConstraintTests` cover what a
   publish writes.
+- R6, start rule: Unit, in `DataRefreshStartStateTests`. Two work directories start
+  from the same database, and the second one publishes. The publish from the first
+  one then fails and writes nothing. A work directory without a record fails too.
+  Three publishes in a row from one work directory succeed. After a publish that
+  stopped halfway and a restore of the old files, the same command succeeds.
 - R7: Unit, in `DataPublishChannelTests`. An icon file without an item row is
   not copied and is named in the result. An icon file with a row is copied.
 - R8: Unit. A publish of a changed database leaves an index with carriage

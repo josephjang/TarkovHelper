@@ -97,7 +97,8 @@ work directory does not have yet.
   work directory. It also copies the item icons and the hideout icons
   that the repository holds. It stops without a write when the work directory
   already has a database. An interrupted `prepare` leaves no database, so the
-  maintainer can run it again.
+  maintainer can run it again. It also records which published database the work
+  directory starts from.
 - R4: A command line with an unknown step or a missing argument runs no step. A
   run stops at the first step that fails. The program then ends with a failure
   code and shows the full message of the failure. `refresh`, `hideout`,
@@ -113,7 +114,11 @@ work directory does not have yet.
   needs the version token on the command line. When the database did not change,
   a token on the command line must be the published token. When, in addition,
   the published manifest does not match the published database, `publish` needs
-  that token. In each other case it stops before the first write.
+  that token. In each other case it stops before the first write. It also stops
+  before the first write when the published database is no longer the one that
+  the work directory started from (PD9). A work directory without a record of
+  its start database is refused too. After a successful publish, the published
+  database becomes the start of that work directory, so it can publish again.
 - R7: A publish adds or updates an item icon only when the database that it
   publishes has an item for the file. `compare` and `publish` name each icon
   file that they leave out for this reason.
@@ -223,6 +228,13 @@ with it.
   work directory. A hint in the runbook to use `File > Open Database` was
   rejected as the only link: the editor would start on another database, and
   an edit there reaches no publish.
+- **PD9: `publish` refuses a work directory whose start database is no longer
+  the published database.** Another work directory or a merged pull request can
+  change the published database after `prepare`. A publish replaces the whole
+  file, so it would undo those changes without a message. The maintainer starts
+  again from a new work directory. Two other ways were rejected. To publish
+  without a check loses the changes, and to print a warning and publish anyway
+  loses them too.
 
 ## Risks
 

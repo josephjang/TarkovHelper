@@ -1,7 +1,7 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <svg width="780" height="692" viewBox="0 0 780 692" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="data-refresh-publish-title data-refresh-publish-desc" id="data-refresh-publish-root">
         <title id="data-refresh-publish-title">What the publish step decides</title>
-        <desc id="data-refresh-publish-desc">The publish step stops with code 1 when the comparison failed or when the version token does not follow the version rule, ends with code 0 when nothing changed, and writes the files in every other case.</desc>
+        <desc id="data-refresh-publish-desc">The publish step stops with code 1 when the comparison failed or when the start rule or the version rule is not met, ends with code 0 when nothing changed, and writes the files in every other case.</desc>
         <defs>
       <style>#data-refresh-publish-root { --color-paper:   #f5f5f5;
       --color-ink:     #2d3142;
@@ -87,8 +87,8 @@
 
         <!-- Decision 3 -->
         <polygon points="140,408 240,456 140,504 40,456" fill="#ffffff" stroke="#2d3142" stroke-width="1"/>
-        <text x="140" y="454" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">--version fits</text>
-        <text x="140" y="468" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">the version rule?</text>
+        <text x="140" y="454" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">Start rule and</text>
+        <text x="140" y="468" fill="#2d3142" font-size="12" font-weight="600" font-family="'Geist', system-ui, sans-serif" text-anchor="middle">version rule met?</text>
 
         <!-- End oval: write (focal) -->
         <rect x="52" y="544" width="176" height="56" rx="20" fill="#f5f5f5"/>

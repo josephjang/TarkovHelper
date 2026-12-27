@@ -131,12 +131,15 @@ public sealed class DataRefreshConsoleTests : IDisposable
         Assert.Equal(
             new[]
             {
-                "icons/hideout/station.png", "tarkov_data.db",
+                "icons/hideout/station.png", "start_database.sha256", "tarkov_data.db",
                 "wiki_data/icons/bolts.png", "wiki_data/icons/nuts.png",
             },
             Snapshot(_work).Keys);
         Assert.Equal("bolts", File.ReadAllText(WorkIcon("bolts")));
         Assert.Equal("station", File.ReadAllText(Path.Combine(_work, "icons", "hideout", "station.png")));
+        Assert.Equal(
+            TestDigest.Sha256Hex(PublishedDatabase),
+            File.ReadAllText(Path.Combine(_work, "start_database.sha256")).Trim());
     }
 
     [Fact]
@@ -337,6 +340,31 @@ public sealed class DataRefreshConsoleTests : IDisposable
         var repair = await RunAsync(_work, "publish", "--version", PublishedVersion);
         Assert.True(repair.Code == 0, repair.Error);
         AssertPublishedAs(PublishedVersion);
+    }
+
+    /// <summary>
+    /// A publish that failed must not count as the new start of the work directory. The way on
+    /// that the message names would then be refused.
+    /// </summary>
+    [Fact]
+    public async Task A_publish_that_stopped_halfway_runs_again_after_the_old_files_are_back()
+    {
+        Assert.Equal(0, (await RunAsync(_work, "prepare")).Code);
+        ChangeWorkDatabase();
+        File.WriteAllText(WorkIcon("bolts"), "a new picture");
+        var published = File.ReadAllBytes(PublishedDatabase);
+        using (File.Open(RepoIcon("bolts"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.Equal(1, (await RunAsync(_work, "publish", "--version", NewVersion)).Code);
+        }
+        TestFiles.AssertSameBytes(WorkDatabase, PublishedDatabase);
+
+        File.WriteAllBytes(PublishedDatabase, published);
+        var run = await RunAsync(_work, "publish", "--version", NewVersion);
+
+        Assert.True(run.Code == 0, run.Error);
+        TestFiles.AssertSameBytes(WorkDatabase, PublishedDatabase);
+        AssertPublishedAs(NewVersion);
     }
 
     [Fact]

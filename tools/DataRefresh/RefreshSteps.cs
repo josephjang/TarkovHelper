@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Security.Cryptography;
 using Microsoft.Data.Sqlite;
 using TarkovDBEditor.Services;
 
@@ -17,6 +18,10 @@ public sealed class RefreshSteps
     private const string Hideout = "hideout";
     private const string Compare = "compare";
     private const string Publish = "publish";
+
+    private const string AfterInterruption =
+        "If an earlier publish from this work directory stopped halfway, restore data/ and "
+        + "TarkovHelper/Assets with git, and run the same command again.";
 
     /// <summary>Every step, in the order of a complete refresh.</summary>
     public static readonly IReadOnlyList<string> Names =
@@ -47,6 +52,12 @@ public sealed class RefreshSteps
 
     private string WikiDataDirectory => Path.Combine(_workDirectory, "wiki_data");
     private string DatabasePath => Path.Combine(_workDirectory, "tarkov_data.db");
+
+    /// <summary>
+    /// The digest of the published database that this work directory builds on: the one that
+    /// <c>prepare</c> copied, and after a publish the one that the publish wrote.
+    /// </summary>
+    private string StartDatabaseRecordPath => Path.Combine(_workDirectory, "start_database.sha256");
 
     private string RepositoryRoot => _repositoryRoot
         ?? throw new InvalidOperationException("This step needs the root of the repository.");
@@ -92,9 +103,10 @@ public sealed class RefreshSteps
 
     /// <summary>
     /// Copies the published state into the work directory. The database is the last copy, so a
-    /// work directory with a database has every icon too, and an interrupted run can run again.
+    /// work directory with a database has every icon and the record of its start too, and an
+    /// interrupted run can run again.
     /// </summary>
-    private Task PrepareAsync()
+    private async Task PrepareAsync()
     {
         var log = LogOf(Prepare);
         if (File.Exists(DatabasePath))
@@ -126,9 +138,9 @@ public sealed class RefreshSteps
 
         var unfinished = DatabasePath + ".tmp";
         File.Copy(published, unfinished, overwrite: true);
+        await RecordStartDatabaseAsync(unfinished);
         File.Move(unfinished, DatabasePath);
         log($"Copied {published} to {DatabasePath}");
-        return Task.CompletedTask;
     }
 
     /// <summary>
@@ -279,7 +291,7 @@ public sealed class RefreshSteps
         var comparison = await CompareAsync(service, log);
         if (!comparison.HasAnyChanges) return;
 
-        var problem = DescribeVersionProblem(comparison);
+        var problem = await DescribeStartProblemAsync(comparison) ?? DescribeVersionProblem(comparison);
         if (problem != null) throw new StepFailedException(problem);
 
         // An install compares only the token. The maintainer can keep it on purpose, or repeat an
@@ -294,9 +306,55 @@ public sealed class RefreshSteps
         var result = await service.PublishAsync(comparison, _version ?? comparison.PublishedVersion!, log);
         if (!result.Success) throw new StepFailedException(result.ErrorMessage ?? "The publish failed.");
 
+        await RecordStartDatabaseAsync(PublishedDatabaseOf(comparison));
         log($"Published version {result.NewVersion}: {result.FilesCopied} files, {result.IconsCopied} icons");
         log("Commit the files of data/ together. A manifest must never describe another database.");
     }
+
+    /// <summary>
+    /// Why this work directory must not replace the published database, or null when it may. The
+    /// publish replaces the whole file, so it would silently undo every change that somebody
+    /// published since this work directory was copied.
+    /// </summary>
+    private async Task<string?> DescribeStartProblemAsync(DataPublishService.ComparisonResult comparison)
+    {
+        const string StartAgain =
+            $"Nothing was written. Run the step '{Prepare}' in a new work directory, and repeat the later steps "
+            + "and the corrections by hand there.";
+
+        if (!File.Exists(StartDatabaseRecordPath))
+        {
+            return "The work directory has no record of the published database that it started from: "
+                + $"{StartDatabaseRecordPath}. A publish could undo changes that were published since then.\n"
+                + StartAgain;
+        }
+
+        // A new data format has no published database yet, so there is nothing to undo. A publish
+        // that stopped halfway leaves the database of this work directory in the channel, and
+        // the version rule below handles that state.
+        if (comparison.TargetDbHash == null || comparison.TargetDbHash == comparison.SourceDbHash) return null;
+
+        var published = PublishedDatabaseOf(comparison);
+        var start = (await File.ReadAllTextAsync(StartDatabaseRecordPath)).Trim();
+        if (start == await DigestOfAsync(published)) return null;
+
+        return $"The published database is no longer the one that this work directory started from: {published}. "
+            + "A publish would undo the changes that were published since then.\n"
+            + StartAgain + "\n"
+            + AfterInterruption;
+    }
+
+    private async Task RecordStartDatabaseAsync(string database) =>
+        await File.WriteAllTextAsync(StartDatabaseRecordPath, await DigestOfAsync(database) + "\n");
+
+    private static async Task<string> DigestOfAsync(string path)
+    {
+        await using var stream = File.OpenRead(path);
+        return Convert.ToHexString(await SHA256.HashDataAsync(stream)).ToLowerInvariant();
+    }
+
+    private static string PublishedDatabaseOf(DataPublishService.ComparisonResult comparison) =>
+        Path.Combine(comparison.ChannelDirPath!, "tarkov_data.db");
 
     /// <summary>
     /// Why the version token of the command line does not fit what the comparison found, or null
@@ -312,10 +370,6 @@ public sealed class RefreshSteps
     private string? DescribeVersionProblem(DataPublishService.ComparisonResult comparison)
     {
         if (_version != null && comparison.ResolvePublishVersion(_version) == _version) return null;
-
-        const string AfterInterruption =
-            "If an earlier publish stopped halfway, restore data/ and TarkovHelper/Assets with git, "
-            + "and run the same command again.";
 
         var published = comparison.PublishedVersion;
         if (_version == null && (comparison.DbChanged || published == null))
