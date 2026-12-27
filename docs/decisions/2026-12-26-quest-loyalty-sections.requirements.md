@@ -347,8 +347,13 @@ objectives. The drawer names LL3, and one click adds it to the selection.
   disagreements with the API at build time, and the result of an error is a
   misplaced row, not a wrong status.
 - R2 makes 11 Fence quests main, because five Fence quests carry LL1 on the
-  wiki. Nobody has compared that with the game's Fence screen. Compare them
-  before the data ships, and adjust R2 if the game shows something else.
+  wiki. The maintainer decided this on 2026-12-27 from the conditions in the
+  JSON API, not from the game's Fence screen. The five LL1 quests have no
+  prerequisite and no player level, only a condition on the reputation with
+  Fence. Of the 11 main quests, nine have a prerequisite, one has a player
+  level, and one (Establish Contact) starts a chain. The main tasks of the other
+  traders have the same kinds of condition. Accepted: if the game shows
+  something else, a data publish corrects it.
 - The fresh-profile counts in Problem come from a script, not from the app.
   `2026-09-22-remove-quest-recommendations.md` counts 224 Active quests for the
   same profile. A script gives exactly 224 when it skips the edition, prestige,
