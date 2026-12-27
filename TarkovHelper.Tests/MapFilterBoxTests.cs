@@ -105,6 +105,22 @@ public sealed class MapFilterBoxTests
             Assert.True(filter.Box.IsDropDownOpen);
         });
 
+    /// <summary>A list box item selects on either button. An entry of a combo box, as before, does not.</summary>
+    [Fact]
+    public void A_right_click_on_an_option_changes_nothing()
+        => Run(filter =>
+        {
+            filter.Open();
+            filter.Click(filter.Item("customs"));
+
+            filter.Click(filter.Item("woods"), MouseButton.Right);
+            filter.Click(filter.Item("customs"), MouseButton.Right);
+
+            Assert.Equal(new[] { "customs" }, filter.Box.SelectedKeys);
+            Assert.Equal(1, filter.SelectionChanges);
+            Assert.True(filter.Box.IsDropDownOpen);
+        });
+
     [Fact]
     public void Clear_deselects_every_option_and_leaves_the_list_open()
         => Run(filter =>
@@ -403,14 +419,22 @@ public sealed class MapFilterBoxTests
             Pump();
         }
 
-        public void Click(UIElement target)
+        public void Click(UIElement target, MouseButton button = MouseButton.Left)
         {
-            foreach (var routedEvent in new[] { Mouse.MouseDownEvent, Mouse.MouseUpEvent })
-                target.RaiseEvent(new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, MouseButton.Left)
+            // As in WPF, a control that handles the preview event keeps the event from the target.
+            if (!IsHandledAfter(Mouse.PreviewMouseDownEvent)) IsHandledAfter(Mouse.MouseDownEvent);
+            if (!IsHandledAfter(Mouse.PreviewMouseUpEvent)) IsHandledAfter(Mouse.MouseUpEvent);
+            Pump();
+
+            bool IsHandledAfter(RoutedEvent routedEvent)
+            {
+                var args = new MouseButtonEventArgs(Mouse.PrimaryDevice, Environment.TickCount, button)
                 {
                     RoutedEvent = routedEvent,
-                });
-            Pump();
+                };
+                target.RaiseEvent(args);
+                return args.Handled;
+            }
         }
 
         /// <summary>The window stays, as in the app: another root would move the focus and close the list.</summary>
