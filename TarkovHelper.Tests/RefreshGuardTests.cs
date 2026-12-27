@@ -2904,13 +2904,38 @@ public sealed class RefreshGuardTests
     }
 
     [Theory]
-    // MediaWiki sends an API error with status 200.
-    [InlineData(true)]
-    // The category exists no more, or every page of it is excluded.
-    [InlineData(false)]
-    public async Task A_crawl_that_lists_no_quest_page_fails_and_names_the_step_to_run_again(bool answersWithError)
+    [InlineData("Quests", false)]
+    [InlineData("Quests", true)]
+    [InlineData("Historical content", false)]
+    [InlineData("Historical content", true)]
+    public async Task An_API_error_with_status_200_is_no_list_of_pages(string category, bool afterTheFirstPages)
     {
-        using var wiki = new StubWiki { AnswersWithError = answersWithError };
+        // Read as an empty list, the error would drop quests of the first category, and publish the
+        // pages of the second one as live quests.
+        using var wiki = new StubWiki { ErrorCategory = category, ErrorComesAfterFirstPages = afterTheFirstPages };
+        wiki.CategoryMembers["Quests"] = new[] { "Stirrup" };
+        wiki.CategoryMembers["Historical content"] = new[] { "An old quest" };
+        using var crawl = wiki.NewService(out var basePath);
+        try
+        {
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(
+                () => crawl.GetAllQuestPagesAsync());
+
+            Assert.Contains($"Could not read Category:{category}", error.Message);
+            Assert.Contains("read-only mode", error.Message);
+            Assert.Contains("Run the step 'fetch' again when the wiki answers", error.Message);
+        }
+        finally
+        {
+            DeleteDirectory(basePath);
+        }
+    }
+
+    /// <summary>The category exists no more, or every page of it is excluded.</summary>
+    [Fact]
+    public async Task A_crawl_that_lists_no_quest_page_fails_and_names_the_step_to_run_again()
+    {
+        using var wiki = new StubWiki();
         wiki.CategoryMembers["Quests"] = new[] { "Quests" };
         using var crawl = wiki.NewService(out var basePath);
         try
@@ -2976,8 +3001,14 @@ public sealed class RefreshGuardTests
         /// <summary>The one category the wiki answers with a 503.</summary>
         public string? FailingCategory { get; set; }
 
-        /// <summary>Every answer is an API error with status 200.</summary>
-        public bool AnswersWithError { get; set; }
+        /// <summary>The one category the wiki answers with an API error, which has status 200.</summary>
+        public string? ErrorCategory { get; set; }
+
+        /// <summary>
+        /// The error comes only for the second part of the list. The first part arrives and says
+        /// that there is more.
+        /// </summary>
+        public bool ErrorComesAfterFirstPages { get; set; }
 
         /// <summary>
         /// A service whose private HttpClient is this stub. Reflection because the class builds
@@ -3032,17 +3063,20 @@ public sealed class RefreshGuardTests
                 }
 
                 _wiki.CategoryMembers.TryGetValue(category, out var members);
-                var body = _wiki.AnswersWithError
-                    ? "{\"error\":{\"code\":\"readonly\",\"info\":\"The wiki is in read-only mode.\"}}"
-                    : System.Text.Json.JsonSerializer.Serialize(new
-                    {
-                        query = new
-                        {
-                            categorymembers = (members ?? Array.Empty<string>())
-                                .Select(title => new { title })
-                                .ToArray(),
-                        },
-                    });
+                var failsHere = category == _wiki.ErrorCategory;
+                var moreToCome = failsHere && _wiki.ErrorComesAfterFirstPages && query["cmcontinue"] == null;
+                var pages = new
+                {
+                    categorymembers = (members ?? Array.Empty<string>())
+                        .Select(title => new { title })
+                        .ToArray(),
+                };
+                var body = moreToCome
+                    ? System.Text.Json.JsonSerializer.Serialize(
+                        new { query = pages, @continue = new { cmcontinue = "page|2" } })
+                    : failsHere
+                        ? "{\"error\":{\"code\":\"readonly\",\"info\":\"The wiki is in read-only mode.\"}}"
+                        : System.Text.Json.JsonSerializer.Serialize(new { query = pages });
 
                 return Task.FromResult(new HttpResponseMessage(System.Net.HttpStatusCode.OK)
                 {
