@@ -289,8 +289,8 @@ Persistence, wording and tests:
   the names in a row was rejected. The control would change its width with the
   selection, or it would cut off the names at a fixed width. A fixed width
   keeps the other controls of the filter bar in place. The tooltip gives the
-  names. The text says "3 selected" and not "3 maps", because "Any location" can
-  be one of the three and is not a map.
+  names. The maintainer chose the text "3 selected" on 2026-12-27. "3 maps" was
+  rejected, because "Any location" can be one of the three and is not a map.
 
 - **D8: The selection is stored under the existing setting, as names separated
   by commas.** A new setting with a migration of the old value was rejected.
@@ -304,8 +304,8 @@ Persistence, wording and tests:
   rejected. The counts change with every filter and with progress, so the
   options would move while the player uses them.
 
-- **D10: The closed control is 160 units wide.** Today's combo box is 120 wide
-  and leaves 87 for its text. At the default font size of 18, "All Maps" needs
+- **D10: The closed control is 160 units wide.** The maintainer chose this on
+  2026-12-27. Today's combo box is 120 wide and leaves 87 for its text. At the default font size of 18, "All Maps" needs
   67, "Any location" needs 99 and the Japanese "すべてのマップ" needs 125. At 120
   a Japanese user who never touches the filter would see a cut text. Keeping
   120 with shorter texts was considered: "全マップ" needs 72. It was rejected
