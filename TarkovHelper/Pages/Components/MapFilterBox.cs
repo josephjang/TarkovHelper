@@ -2,6 +2,7 @@ using System.Collections.ObjectModel;
 using System.ComponentModel;
 using System.Windows;
 using System.Windows.Automation;
+using System.Windows.Automation.Peers;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -215,5 +216,21 @@ public sealed class MapFilterBox : ComboBox
     {
         _list.UpdateLayout();
         (_list.ItemContainerGenerator.ContainerFromIndex(0) as ListBoxItem)?.Focus();
+    }
+
+    protected override AutomationPeer OnCreateAutomationPeer() => new Peer(this);
+
+    /// <summary>
+    /// The peer of a ComboBox reads the selection from the control's own items, and this control has
+    /// none. The list of the options gives the selection instead.
+    /// </summary>
+    private sealed class Peer : ComboBoxAutomationPeer
+    {
+        public Peer(MapFilterBox owner) : base(owner) { }
+
+        public override object GetPattern(PatternInterface patternInterface)
+            => patternInterface == PatternInterface.Selection
+                ? UIElementAutomationPeer.CreatePeerForElement(((MapFilterBox)Owner)._list).GetPattern(patternInterface)
+                : base.GetPattern(patternInterface);
     }
 }
