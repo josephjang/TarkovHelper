@@ -682,7 +682,7 @@ public sealed class QuestIdentityResolverTests
     {
         // A malformed list has to fail here rather than halfway through a regeneration.
         var path = Path.Combine(
-            TestRepo.Root(), "TarkovDBEditor", "Resources", "Data", QuestMatchOverrides.FileName);
+            TestRepo.Root(), "TarkovDataPipeline", "Resources", "Data", QuestMatchOverrides.FileName);
         Assert.True(File.Exists(path), $"{path} is missing");
 
         var entries = QuestMatchOverrides.Parse(File.ReadAllText(path), path);
