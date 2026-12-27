@@ -273,6 +273,10 @@ namespace TarkovHelper.Pages
 
         private async void QuestListPage_Loaded(object sender, RoutedEventArgs e)
         {
+            // Before the data loads, because the empty pane already shows a text. On every return
+            // to the tab too: the page does not hear a language change while another tab shows.
+            UpdateDetailPaneTexts();
+
             // Re-subscribe events if page was previously unloaded
             if (_isUnloaded)
             {
@@ -339,8 +343,35 @@ namespace TarkovHelper.Pages
         /// </summary>
         private void OnLanguageChanged(object? sender, AppLanguage e)
         {
+            UpdateDetailPaneTexts();
             RefreshQuestDisplayNames();
             RefreshAllForStateChange();
+        }
+
+        /// <summary>
+        /// Writes the texts of the detail pane that are the same for every quest: the empty state,
+        /// the buttons, the labels and the block titles. A text that belongs to one row comes with
+        /// the row, which every refresh builds again.
+        /// </summary>
+        private void UpdateDetailPaneTexts()
+        {
+            TxtSelectQuest.Text = _loc.QuestDetailEmpty;
+
+            BtnWiki.Content = _loc.QuestDetailWikiButton;
+            BtnComplete.Content = _loc.QuestDetailCompleteButton;
+            BtnReset.Content = _loc.QuestDetailResetButton;
+
+            TxtDetailTraderLabel.Text = _loc.QuestDetailTraderLabel;
+            TxtDetailStatusLabel.Text = _loc.QuestDetailStatusLabel;
+            TxtDetailMapLabel.Text = _loc.QuestDetailMapLabel;
+
+            TxtRequiredItemsHeader.Text = _loc.QuestDetailRequiredItems;
+            TxtRequirementsHeader.Text = _loc.QuestDetailRequirements;
+            TxtObjectivesHeader.Text = _loc.QuestDetailObjectives;
+            TxtPrerequisitesHeader.Text = _loc.QuestDetailPrerequisites;
+            TxtOtherChoicesHeader.Text = _loc.QuestDetailOtherChoices;
+            TxtMutuallyExclusive.Text = _loc.QuestDetailMutuallyExclusive;
+            TxtFailsWarning.Text = _loc.QuestDetailFailsWarning;
         }
 
         /// <summary>
@@ -1506,7 +1537,7 @@ namespace TarkovHelper.Pages
             TxtDetailSubtitle.Visibility = showSubtitle ? Visibility.Visible : Visibility.Collapsed;
 
             // Trader & Status
-            TxtDetailTrader.Text = task.Trader;
+            TxtDetailTrader.Text = _loc.GetQuestTraderDisplayName(task);
             // The task is passed, so the detail badge names the gate the way the row does. It
             // used to omit it and read the literal "Level" for every level-locked quest, which
             // said nothing about which of the three requirements was actually holding it.
@@ -1616,6 +1647,7 @@ namespace TarkovHelper.Pages
                     var groupVm = new PrerequisiteGroupViewModel
                     {
                         GroupId = orGroup.Key,
+                        OrGroupLabel = _loc.QuestDetailOrGroup,
                         Items = new List<PrerequisiteItemViewModel>()
                     };
 
@@ -1666,7 +1698,7 @@ namespace TarkovHelper.Pages
                     return new
                     {
                         DisplayName = displayName,
-                        TraderName = alt.Trader,
+                        TraderName = _loc.GetQuestTraderDisplayName(alt),
                         StatusText = GetStatusText(altStatus, altGate, alt, pass),
                         StatusBackground = QuestStatusBrushes.For(altStatus)
                     };
@@ -1922,7 +1954,7 @@ namespace TarkovHelper.Pages
 
                 var badgeText = new TextBlock
                 {
-                    Text = "Optional",
+                    Text = _loc.QuestDetailOptional,
                     FontSize = 10,
                     FontWeight = FontWeights.SemiBold,
                     Foreground = new SolidColorBrush(Color.FromRgb(255, 193, 7)) // Amber color
@@ -2013,7 +2045,7 @@ namespace TarkovHelper.Pages
                 var vm = new RequiredItemViewModel
                 {
                     FoundInRaid = item.FoundInRaid,
-                    RequirementType = item.Requirement,
+                    RequirementType = _loc.GetQuestItemKind(item.Requirement),
                     ItemId = tarkovItem?.Id ?? string.Empty, // Use ItemId for navigation
                     IsFulfilled = isFulfilled
                 };

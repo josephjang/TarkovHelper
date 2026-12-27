@@ -423,12 +423,160 @@ public partial class LocalizationService
 
     #endregion
 
+    #region Quest detail: labels, buttons and block titles
+
+    // Every text that the detail pane writes itself. Quest names, item names and objectives come
+    // from the data. "OR", "FIR", "LL" and the status words stay English in every language, so
+    // they have no string here (2026-12-27-quest-detail-pane.md, R14).
+
+    /// <summary>Stands in the pane while no quest is selected.</summary>
+    public string QuestDetailEmpty => CurrentLanguage switch
+    {
+        AppLanguage.KO => "퀘스트를 선택하면 상세 정보가 표시됩니다",
+        AppLanguage.JA => "クエストを選択すると詳細が表示されます",
+        _ => "Select a quest to view details"
+    };
+
+    public string QuestDetailWikiButton => CurrentLanguage switch
+    {
+        AppLanguage.KO => "위키",
+        _ => "Wiki"
+    };
+
+    public string QuestDetailCompleteButton => CurrentLanguage switch
+    {
+        AppLanguage.KO => "완료 처리",
+        AppLanguage.JA => "完了にする",
+        _ => "Mark Complete"
+    };
+
+    public string QuestDetailResetButton => CurrentLanguage switch
+    {
+        AppLanguage.KO => "리셋",
+        AppLanguage.JA => "リセット",
+        _ => "Reset"
+    };
+
+    public string QuestDetailTraderLabel => CurrentLanguage switch
+    {
+        AppLanguage.KO => "트레이더:",
+        AppLanguage.JA => "トレーダー:",
+        _ => "Trader:"
+    };
+
+    public string QuestDetailStatusLabel => CurrentLanguage switch
+    {
+        AppLanguage.KO => "상태:",
+        AppLanguage.JA => "ステータス:",
+        _ => "Status:"
+    };
+
+    public string QuestDetailMapLabel => CurrentLanguage switch
+    {
+        AppLanguage.KO => "맵:",
+        AppLanguage.JA => "マップ:",
+        _ => "Map:"
+    };
+
+    public string QuestDetailObjectives => CurrentLanguage switch
+    {
+        AppLanguage.KO => "목표",
+        AppLanguage.JA => "目標",
+        _ => "Objectives"
+    };
+
+    /// <summary>The badge of an objective that the quest does not need, and an item kind.</summary>
+    public string QuestDetailOptional => CurrentLanguage switch
+    {
+        AppLanguage.KO => "선택 사항",
+        AppLanguage.JA => "任意",
+        _ => "Optional"
+    };
+
+    public string QuestDetailRequiredItems => CurrentLanguage switch
+    {
+        AppLanguage.KO => "필요 아이템",
+        AppLanguage.JA => "必要アイテム",
+        _ => "Required Items"
+    };
+
+    private string QuestItemHandOver => CurrentLanguage switch
+    {
+        AppLanguage.KO => "제출",
+        AppLanguage.JA => "納品",
+        _ => "Hand over"
+    };
+
+    private string QuestItemRequired => CurrentLanguage switch
+    {
+        AppLanguage.KO => "필요",
+        AppLanguage.JA => "必要",
+        _ => "Required"
+    };
+
+    /// <summary>
+    /// What a quest does with an item, from the kind that the data gives. A kind that the app
+    /// does not know shows as the data spells it.
+    /// </summary>
+    public string GetQuestItemKind(string requirement) => requirement.ToLowerInvariant() switch
+    {
+        "handover" => QuestItemHandOver,
+        "required" => QuestItemRequired,
+        "optional" => QuestDetailOptional,
+        _ => requirement
+    };
+
+    public string QuestDetailRequirements => CurrentLanguage switch
+    {
+        AppLanguage.KO => "요구 조건",
+        AppLanguage.JA => "必要条件",
+        _ => "Requirements"
+    };
+
+    public string QuestDetailPrerequisites => CurrentLanguage switch
+    {
+        AppLanguage.KO => "선행 퀘스트",
+        AppLanguage.JA => "先行クエスト",
+        _ => "Prerequisites"
+    };
+
+    /// <summary>Heads the prerequisites of which one is enough.</summary>
+    public string QuestDetailOrGroup => CurrentLanguage switch
+    {
+        AppLanguage.KO => "OR 그룹",
+        AppLanguage.JA => "ORグループ",
+        _ => "OR Group"
+    };
+
+    /// <summary>Stands above the quests that the completion of the shown quest fails.</summary>
+    public string QuestDetailFailsWarning => CurrentLanguage switch
+    {
+        AppLanguage.KO => "이 퀘스트를 완료하면 아래 퀘스트가 실패 처리됩니다.",
+        AppLanguage.JA => "このクエストを完了すると、以下のクエストは失敗になります。",
+        _ => "Completing this quest fails these quests:"
+    };
+
+    public string QuestDetailOtherChoices => CurrentLanguage switch
+    {
+        AppLanguage.KO => "다른 선택",
+        AppLanguage.JA => "他の選択肢",
+        _ => "Other Choices"
+    };
+
+    /// <summary>The badge beside <see cref="QuestDetailOtherChoices"/>.</summary>
+    public string QuestDetailMutuallyExclusive => CurrentLanguage switch
+    {
+        AppLanguage.KO => "상호 배타적",
+        AppLanguage.JA => "相互排他",
+        _ => "Mutually Exclusive"
+    };
+
+    #endregion
+
     #region Quest detail: Requirements section
 
     // The level and Scav Karma lines were English literals in QuestListPage from before the
-    // localization pass. They move here with the loyalty line rather than after it: a third
-    // localized line beside two unlocalized ones reads as a defect in KO and JA, and the section
-    // is being rebuilt anyway.
+    // localization pass. They moved here with the loyalty line.
 
     /// <summary>{0} = the edition the quest needs, "EOD" or "Unheard" as on its badge.</summary>
     public string RequirementEditionFormat => CurrentLanguage switch
@@ -511,10 +659,31 @@ public partial class LocalizationService
     {
         if (string.IsNullOrWhiteSpace(fallback)) fallback = traderId;
 
-        var trader = TraderDbService.Instance.GetTraderById(traderId);
+        return GetTraderName(
+            CurrentLanguage, TraderDbService.Instance.GetTraderById(traderId), fallback);
+    }
+
+    /// <summary>
+    /// The name of the trader who gives <paramref name="quest"/>, in the app's language. A quest
+    /// row names its trader by the English nickname and carries no id, so this one looks the
+    /// trader up by that name, with the same fallbacks as
+    /// <see cref="GetTraderDisplayName(string, string)"/>.
+    /// </summary>
+    public string GetQuestTraderDisplayName(TarkovTask quest)
+        => string.IsNullOrWhiteSpace(quest.Trader)
+            ? string.Empty
+            : GetTraderName(
+                CurrentLanguage, TraderDbService.Instance.GetTraderByName(quest.Trader), quest.Trader);
+
+    /// <summary>
+    /// Pure, testable core of the trader names: the translation, then the English name, then
+    /// <paramref name="fallback"/>.
+    /// </summary>
+    internal static string GetTraderName(AppLanguage language, TarkovTrader? trader, string fallback)
+    {
         if (trader == null) return fallback;
 
-        var localized = CurrentLanguage switch
+        var localized = language switch
         {
             AppLanguage.KO => trader.NameKo,
             AppLanguage.JA => trader.NameJa,

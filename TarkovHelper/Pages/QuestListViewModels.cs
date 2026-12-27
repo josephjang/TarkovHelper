@@ -34,6 +34,7 @@ namespace TarkovHelper.Pages
         public bool FoundInRaid { get; set; }
         public Visibility FirVisibility => FoundInRaid ? Visibility.Visible : Visibility.Collapsed;
         public BitmapImage? IconSource { get; set; }
+        /// <summary>What the quest does with the item, in the app's language.</summary>
         public string RequirementType { get; set; } = string.Empty;
         public Visibility RequirementTypeVisibility =>
             string.IsNullOrEmpty(RequirementType) ? Visibility.Collapsed : Visibility.Visible;
@@ -193,7 +194,8 @@ namespace TarkovHelper.Pages
     {
         public int GroupId { get; set; }
         public bool IsOrGroup => GroupId > 0;
-        public string GroupLabel => IsOrGroup ? "OR" : "";
+        /// <summary>The heading of an OR group, in the app's language.</summary>
+        public string OrGroupLabel { get; set; } = string.Empty;
         public Visibility OrLabelVisibility => IsOrGroup ? Visibility.Visible : Visibility.Collapsed;
         public Brush OrGroupBackground => IsOrGroup ? new SolidColorBrush(Color.FromArgb(30, 33, 150, 243)) : Brushes.Transparent;
         public List<PrerequisiteItemViewModel> Items { get; set; } = new();
