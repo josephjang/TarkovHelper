@@ -8,9 +8,6 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using System.Threading;
 using System.Threading.Tasks;
-using System.Windows;
-using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using Microsoft.Data.Sqlite;
 using TarkovDBEditor.Models;
 
@@ -2808,8 +2805,7 @@ namespace TarkovDBEditor.Services
         /// Dogtag 아이템이 필요하면 자동 생성
         /// QuestRequiredItems/QuestObjectives에서 DogtagFaction이 설정된 항목이 있으면
         /// BEAR Dogtag, USEC Dogtag를 Items 테이블에 추가
-        /// 아이콘은 기존 Dogtag 아이콘에 인식표 두 개가 나란히 있을 때만 좌/우로 잘라서 생성하고,
-        /// 만들 수 없는 아이콘은 복사할 파일 이름을 알린다
+        /// 아이콘 파일은 만들지 않고, 없는 아이콘은 복사할 파일 이름을 알린다
         /// </summary>
         /// <param name="progress">
         /// Also receives the faction icons that are missing. The full refresh passes it, as it does
@@ -2847,36 +2843,10 @@ namespace TarkovDBEditor.Services
             if (neededFactions.Count == 0)
                 return result;
 
-            // 기존 아이템에서 원본 Dogtag 아이콘 찾기 (Name이 "Dogtag"인 항목)
-            var baseDogtagItem = existingItems.FirstOrDefault(i =>
-                i.Name.Equals("Dogtag", StringComparison.OrdinalIgnoreCase));
-
             // 아이콘 디렉토리
             var iconDir = Path.Combine(_wikiDataDir, "icons");
             Directory.CreateDirectory(iconDir);
 
-            // 원본 Dogtag 아이콘 파일 찾기 (Items.Id로 검색)
-            string? baseDogtagIconPath = null;
-            if (baseDogtagItem != null && !string.IsNullOrEmpty(baseDogtagItem.Id))
-            {
-                var path = WikiCacheService.PublishableIconPath(iconDir, baseDogtagItem.Id);
-                if (File.Exists(path))
-                {
-                    baseDogtagIconPath = path;
-                    logBuilder?.AppendLine($"  [DOGTAG ICON] Found base icon: {Path.GetFileName(path)}");
-                }
-                else
-                {
-                    logBuilder?.AppendLine($"  [DOGTAG ICON] Base icon not found for Id: {baseDogtagItem.Id}");
-                }
-            }
-            else
-            {
-                logBuilder?.AppendLine("  [DOGTAG ICON] No 'Dogtag' item found in Items table");
-            }
-
-            // 진영별 아이콘 생성 (좌/우 자르기)
-            CreateDogtagFactionIcons(baseDogtagIconPath, iconDir, neededFactions, logBuilder);
             ReportMissingDogtagIcons(iconDir, neededFactions, logBuilder, progress);
 
             // 필요한 Dogtag 아이템 생성
@@ -2951,87 +2921,6 @@ namespace TarkovDBEditor.Services
             }
 
             return result;
-        }
-
-        /// <summary>
-        /// 원본 Dogtag 아이콘을 좌/우로 잘라서 진영별 아이콘 생성
-        /// BEAR: 좌측 절반, USEC: 우측 절반
-        /// <para>
-        /// 인식표 두 개가 나란히 있는 예전 위키 그림(127x64)만 자를 수 있다. tarkov.dev 그림(64x64)에는
-        /// 인식표가 하나뿐이어서, 반으로 자르면 같은 인식표의 조각 두 개가 된다. 그런 그림이면 파일을
-        /// 만들지 않는다.
-        /// </para>
-        /// </summary>
-        private void CreateDogtagFactionIcons(
-            string? baseDogtagIconPath,
-            string iconDir,
-            HashSet<string> neededFactions,
-            StringBuilder? logBuilder)
-        {
-            if (string.IsNullOrEmpty(baseDogtagIconPath) || !File.Exists(baseDogtagIconPath))
-            {
-                logBuilder?.AppendLine("  [DOGTAG ICON] Base dogtag icon not found, skipping icon generation");
-                return;
-            }
-
-            try
-            {
-                // WPF BitmapImage로 원본 이미지 로드
-                var originalImage = new BitmapImage();
-                originalImage.BeginInit();
-                originalImage.UriSource = new Uri(baseDogtagIconPath, UriKind.Absolute);
-                originalImage.CacheOption = BitmapCacheOption.OnLoad;
-                originalImage.EndInit();
-                originalImage.Freeze();
-
-                int fullWidth = originalImage.PixelWidth;
-                int halfWidth = fullWidth / 2;
-                int height = originalImage.PixelHeight;
-
-                logBuilder?.AppendLine($"  [DOGTAG ICON] Original image size: {fullWidth}x{height}");
-
-                // Two tags side by side are about twice as wide as high, and one tag is square.
-                if (fullWidth < height * 1.5)
-                {
-                    logBuilder?.AppendLine("  [DOGTAG ICON] The base icon shows one tag, so there is nothing to cut");
-                    return;
-                }
-
-                foreach (var faction in neededFactions)
-                {
-                    var iconFileName = $"dogtag-{faction.ToLower()}.png";
-                    var iconPath = Path.Combine(iconDir, iconFileName);
-
-                    // 이미 존재하면 스킵
-                    if (File.Exists(iconPath))
-                    {
-                        logBuilder?.AppendLine($"  [DOGTAG ICON] {faction} icon already exists: {iconFileName}");
-                        continue;
-                    }
-
-                    // BEAR: 좌측 절반 (x=0), USEC: 우측 절반 (x=halfWidth)
-                    int srcX = faction.Equals("BEAR", StringComparison.OrdinalIgnoreCase) ? 0 : halfWidth;
-
-                    // CroppedBitmap으로 이미지 자르기
-                    var croppedBitmap = new CroppedBitmap(originalImage, new Int32Rect(srcX, 0, halfWidth, height));
-                    croppedBitmap.Freeze();
-
-                    // PNG로 저장
-                    var encoder = new PngBitmapEncoder();
-                    encoder.Frames.Add(BitmapFrame.Create(croppedBitmap));
-
-                    using (var fileStream = new FileStream(iconPath, FileMode.Create))
-                    {
-                        encoder.Save(fileStream);
-                    }
-
-                    logBuilder?.AppendLine($"  [DOGTAG ICON] Created {faction} icon: {iconFileName}");
-                }
-            }
-            catch (Exception ex)
-            {
-                logBuilder?.AppendLine($"  [DOGTAG ICON ERROR] Failed to create faction icons: {ex.Message}");
-            }
         }
 
         /// <summary>
