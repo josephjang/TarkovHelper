@@ -4,7 +4,6 @@ using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
-using System.Windows.Media.Imaging;
 using System.Windows.Threading;
 using TarkovHelper.Models;
 using TarkovHelper.Pages.Components;
@@ -45,8 +44,6 @@ namespace TarkovHelper.Pages
         private HashSet<LoyaltySection> _collapsedSections = new();
         private bool _isUnloaded = false;
         private string? _pendingQuestSelection = null;
-        private List<GuideImage>? _pendingGuideImages = null;
-        private bool _guideImagesLoaded = false;
         private TarkovTask? _currentDetailTask = null;
         /// <summary>
         /// The pass the statuses cached on the rows were produced under - captured by
@@ -1502,9 +1499,6 @@ namespace TarkovHelper.Pages
             var pass = CapturePass();
             var (status, gate) = pass.StatusOf(task);
 
-            // Show on Map button - hidden (Map feature removed)
-            BtnShowOnMap.Visibility = Visibility.Collapsed;
-
             // Title
             var (displayName, subtitle, showSubtitle) = GetLocalizedNames(task);
             TxtDetailName.Text = displayName;
@@ -1689,9 +1683,6 @@ namespace TarkovHelper.Pages
             // Objectives Section
             UpdateObjectivesSection(task);
 
-            // Guide Section
-            UpdateGuideSection(task);
-
             // Required Items
             if (task.RequiredItems != null && task.RequiredItems.Count > 0)
             {
@@ -1759,11 +1750,6 @@ namespace TarkovHelper.Pages
                 });
             }
             catch { /* Ignore errors opening browser */ }
-        }
-
-        private void BtnShowOnMap_Click(object sender, RoutedEventArgs e)
-        {
-            // Map feature removed - this button is hidden
         }
 
         private void BtnComplete_Click(object sender, RoutedEventArgs e)
@@ -1998,134 +1984,6 @@ namespace TarkovHelper.Pages
                 else if (child is StackPanel innerPanel)
                 {
                     UpdateObjectiveTextStyle(innerPanel, isCompleted);
-                }
-            }
-        }
-
-        #endregion
-
-        #region Guide Section
-
-        private void UpdateGuideSection(TarkovTask task)
-        {
-            var hasGuideText = !string.IsNullOrEmpty(task.GuideText);
-            var hasGuideImages = task.GuideImages != null && task.GuideImages.Count > 0;
-
-            if (!hasGuideText && !hasGuideImages)
-            {
-                GuideSection.Visibility = Visibility.Collapsed;
-                return;
-            }
-
-            GuideSection.Visibility = Visibility.Visible;
-
-            // Guide text - show directly in scrollable text block
-            if (hasGuideText)
-            {
-                TxtGuideText.Text = task.GuideText;
-                GuideTextSection.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                GuideTextSection.Visibility = Visibility.Collapsed;
-            }
-
-            // Guide images - lazy load when expander is opened
-            if (hasGuideImages)
-            {
-                _pendingGuideImages = task.GuideImages;
-                _guideImagesLoaded = false;
-                GuideImagesList.ItemsSource = null; // Clear previous images
-                GuideImagesExpander.IsExpanded = false; // Reset to collapsed
-                GuideImagesExpander.Visibility = Visibility.Visible;
-                TxtGuideImagesHeader.Text = $"View Images ({task.GuideImages!.Count})";
-            }
-            else
-            {
-                _pendingGuideImages = null;
-                GuideImagesExpander.Visibility = Visibility.Collapsed;
-                GuideImagesList.ItemsSource = null;
-            }
-        }
-
-        private void GuideImagesExpander_Expanded(object sender, RoutedEventArgs e)
-        {
-            // Load images only when expander is opened for the first time
-            if (!_guideImagesLoaded && _pendingGuideImages != null)
-            {
-                _guideImagesLoaded = true;
-                _ = LoadGuideImagesAsync(_pendingGuideImages);
-            }
-        }
-
-        private async Task LoadGuideImagesAsync(List<GuideImage> guideImages)
-        {
-            // Create ViewModels with loading state first
-            var imageVms = new System.Collections.ObjectModel.ObservableCollection<GuideImageViewModel>();
-
-            foreach (var guideImage in guideImages)
-            {
-                imageVms.Add(new GuideImageViewModel
-                {
-                    FileName = guideImage.FileName,
-                    Caption = guideImage.Caption,
-                    IsLoading = true
-                });
-            }
-
-            // Set ItemsSource immediately to show placeholders
-            if (!_isUnloaded)
-            {
-                Dispatcher.Invoke(() =>
-                {
-                    if (!_isUnloaded)
-                        GuideImagesList.ItemsSource = imageVms;
-                });
-            }
-
-            // Load images in parallel for better performance
-            var loadTasks = imageVms.Select(async (vm, index) =>
-            {
-                if (_isUnloaded) return;
-
-                var image = await _imageCache.GetWikiImageAsync(vm.FileName);
-
-                // Update on UI thread
-                if (!_isUnloaded)
-                {
-                    Dispatcher.Invoke(() =>
-                    {
-                        if (!_isUnloaded)
-                        {
-                            vm.ImageSource = image;
-                            vm.IsLoading = false;
-                        }
-                    });
-                }
-            });
-
-            await Task.WhenAll(loadTasks);
-        }
-
-        private void GuideImage_Click(object sender, MouseButtonEventArgs e)
-        {
-            if (sender is FrameworkElement element && element.DataContext is GuideImageViewModel vm)
-            {
-                // Open wiki image in browser
-                var encodedFileName = Uri.EscapeDataString(vm.FileName.Replace(" ", "_"));
-                var url = $"https://escapefromtarkov.fandom.com/wiki/File:{encodedFileName}";
-
-                try
-                {
-                    Process.Start(new ProcessStartInfo
-                    {
-                        FileName = url,
-                        UseShellExecute = true
-                    });
-                }
-                catch
-                {
-                    // Ignore errors opening browser
                 }
             }
         }

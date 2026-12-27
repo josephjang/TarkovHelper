@@ -102,18 +102,6 @@ namespace TarkovHelper.Models
         public List<string>? Objectives { get; set; }
 
         /// <summary>
-        /// Guide text from wiki (description of how to complete the quest)
-        /// </summary>
-        [JsonPropertyName("guideText")]
-        public string? GuideText { get; set; }
-
-        /// <summary>
-        /// Guide images from wiki gallery (file names)
-        /// </summary>
-        [JsonPropertyName("guideImages")]
-        public List<GuideImage>? GuideImages { get; set; }
-
-        /// <summary>
         /// Required faction for this quest (bear, usec, or null for any)
         /// </summary>
         [JsonPropertyName("faction")]
@@ -281,24 +269,6 @@ namespace TarkovHelper.Models
         /// </summary>
         [JsonPropertyName("groupId")]
         public int GroupId { get; set; }
-    }
-
-    /// <summary>
-    /// Image from wiki guide gallery
-    /// </summary>
-    public class GuideImage
-    {
-        /// <summary>
-        /// Wiki file name (e.g., "Delivery from the past Customs.png")
-        /// </summary>
-        [JsonPropertyName("fileName")]
-        public string FileName { get; set; } = string.Empty;
-
-        /// <summary>
-        /// Caption for the image
-        /// </summary>
-        [JsonPropertyName("caption")]
-        public string? Caption { get; set; }
     }
 
     /// <summary>

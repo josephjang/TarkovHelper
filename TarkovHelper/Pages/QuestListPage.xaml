@@ -568,9 +568,6 @@
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
                                 <Button x:Name="BtnWiki" Content="Wiki" Padding="12,6"
                                         Margin="0,0,8,0" Click="BtnWiki_Click"/>
-                                <Button x:Name="BtnShowOnMap" Content="Show on Map" Padding="12,6"
-                                        Margin="0,0,8,0" Click="BtnShowOnMap_Click"
-                                        ToolTip="Show quest markers on the map"/>
                                 <Button x:Name="BtnComplete" Content="Mark Complete" Padding="12,6"
                                         Margin="0,0,8,0" Click="BtnComplete_Click"/>
                                 <Button x:Name="BtnReset" Content="Reset" Padding="12,6"
@@ -752,85 +749,6 @@
                                                       PreviewMouseWheel="NestedScrollViewer_PreviewMouseWheel">
                                             <StackPanel x:Name="ObjectivesList" Margin="12"/>
                                         </ScrollViewer>
-                                    </Border>
-                                </StackPanel>
-
-                                <!-- Guide Section -->
-                                <StackPanel x:Name="GuideSection" Visibility="Collapsed">
-                                    <TextBlock Text="Guide" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
-                                               Foreground="{StaticResource TextPrimaryBrush}"
-                                               Margin="0,0,0,8"/>
-                                    <Border Background="{StaticResource BackgroundDarkBrush}"
-                                            CornerRadius="4" Padding="12" Margin="0,0,0,16">
-                                        <StackPanel>
-                                            <!-- Guide Text - Scrollable TextBox -->
-                                            <Border x:Name="GuideTextSection" Visibility="Collapsed"
-                                                    Background="{StaticResource BackgroundMediumBrush}"
-                                                    CornerRadius="4" Margin="0,0,0,8">
-                                                <ScrollViewer x:Name="GuideTextScrollViewer" MaxHeight="250"
-                                                              VerticalScrollBarVisibility="Auto"
-                                                              HorizontalScrollBarVisibility="Disabled"
-                                                              PreviewMouseWheel="NestedScrollViewer_PreviewMouseWheel">
-                                                    <TextBlock x:Name="TxtGuideText" FontSize="{DynamicResource FontSizeXSmall}"
-                                                               Foreground="{StaticResource TextPrimaryBrush}"
-                                                               TextWrapping="Wrap" Padding="10"/>
-                                                </ScrollViewer>
-                                            </Border>
-
-                                            <!-- Guide Images with Expander -->
-                                            <Expander x:Name="GuideImagesExpander" IsExpanded="False"
-                                                      Visibility="Collapsed"
-                                                      Expanded="GuideImagesExpander_Expanded">
-                                                <Expander.Header>
-                                                    <TextBlock x:Name="TxtGuideImagesHeader" Text="View Images" FontSize="{DynamicResource FontSizeTiny}"
-                                                               Foreground="{StaticResource TextSecondaryBrush}"/>
-                                                </Expander.Header>
-                                                <ItemsControl x:Name="GuideImagesList" Margin="0,8,0,0">
-                                                    <ItemsControl.ItemsPanel>
-                                                        <ItemsPanelTemplate>
-                                                            <WrapPanel Orientation="Horizontal"/>
-                                                        </ItemsPanelTemplate>
-                                                    </ItemsControl.ItemsPanel>
-                                                    <ItemsControl.ItemTemplate>
-                                                        <DataTemplate>
-                                                            <Border Margin="0,0,8,8" BorderThickness="1"
-                                                                    BorderBrush="{StaticResource BorderBrush}"
-                                                                    CornerRadius="4" Background="{StaticResource BackgroundMediumBrush}"
-                                                                    Cursor="Hand" MouseLeftButtonDown="GuideImage_Click">
-                                                                <StackPanel>
-                                                                    <Grid Width="140" Height="80">
-                                                                        <!-- Loading Placeholder -->
-                                                                        <Border Background="{StaticResource BackgroundDarkBrush}"
-                                                                                Visibility="{Binding LoadingVisibility}">
-                                                                            <StackPanel VerticalAlignment="Center" HorizontalAlignment="Center">
-                                                                                <ProgressBar IsIndeterminate="True"
-                                                                                             Width="60" Height="4"
-                                                                                             Margin="0,0,0,6"/>
-                                                                                <TextBlock Text="Loading..."
-                                                                                           FontSize="{DynamicResource FontSizeTiny}"
-                                                                                           Foreground="{StaticResource TextSecondaryBrush}"
-                                                                                           HorizontalAlignment="Center"/>
-                                                                            </StackPanel>
-                                                                        </Border>
-                                                                        <!-- Actual Image -->
-                                                                        <Image Source="{Binding ImageSource}"
-                                                                               Stretch="UniformToFill"
-                                                                               RenderOptions.BitmapScalingMode="HighQuality"
-                                                                               Visibility="{Binding ImageVisibility}"/>
-                                                                    </Grid>
-                                                                    <TextBlock Text="{Binding Caption}" FontSize="{DynamicResource FontSizeTiny}"
-                                                                               Foreground="{StaticResource TextSecondaryBrush}"
-                                                                               TextTrimming="CharacterEllipsis"
-                                                                               TextAlignment="Center"
-                                                                               MaxWidth="140" Margin="4,2"
-                                                                               Visibility="{Binding CaptionVisibility}"/>
-                                                                </StackPanel>
-                                                            </Border>
-                                                        </DataTemplate>
-                                                    </ItemsControl.ItemTemplate>
-                                                </ItemsControl>
-                                            </Expander>
-                                        </StackPanel>
                                     </Border>
                                 </StackPanel>
 
