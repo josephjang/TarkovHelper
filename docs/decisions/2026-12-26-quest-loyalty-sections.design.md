@@ -290,9 +290,11 @@ documents changed after them.
 
 **Not checked**
 
-- Nobody has compared the English and Japanese headers (R19) or the Fence
-  quests (R2) with the game. The product requirements list both as risks. The
-  first belongs before the release, the second before the data ships.
+- Nobody has compared the English and Japanese headers (R19) with the game. The
+  product requirements list that as a risk. It belongs before the release.
+- The Fence quests (R2) were compared with their conditions in the JSON API, and
+  not with the game's screen. The risks in the product requirements have the
+  result.
 - Nobody has scrolled the grouped list by hand. A test scrolls the map drawer only.
 - R12 from the Items tab and the Collector tab has no test with a collapsed
   section. Both tabs use the navigation code of the tested prerequisite link.
