@@ -1,0 +1,349 @@
+# Change Proposal: Quest detail pane
+
+## Summary
+
+The Quests tab shows the selected quest in a detail pane at the right of the
+list. Today the pane puts its content in one fixed order for every quest. This
+change orders the content by the status of the quest: what opens the quest comes
+first when the quest cannot be started, and what to do comes first otherwise.
+The warning that completing a quest fails another quest moves to the top of the
+pane. The objectives show in full, and a new block lists the quests that the
+shown quest leads to. The texts that the pane writes get Korean and Japanese
+strings, and two elements that never show are removed. Quest status, the
+completion confirmation and the quest list do not change.
+
+## Problem
+
+The detail pane of `QuestListPage` has two parts. The top part is fixed: the
+quest name, the action buttons, the trader, the status badge and the map. The
+bottom part scrolls. It holds titled groups of content, which this document
+calls blocks. The word section stays reserved for the loyalty sections of the
+quest list. A block without content does not show. The order of the blocks is
+the same for every quest:
+
+1. Required Items
+2. Kappa quests, on the Collector quest only
+3. Requirements: the player level, the Scav karma and the trader loyalty levels
+4. Objectives
+5. Guide
+6. Prerequisites
+7. Other Choices: the quests that fail when the shown quest is completed
+
+The counts below come from the published database (db_version 1.3.1), which
+holds 465 quests. 464 quests have objectives, 271 have required items, 211 have
+a line in Requirements and 169 have a prerequisite.
+
+A player opens the pane with different questions. The fixed order answers some
+of them late, and some of them not at all.
+
+**What opens this quest?** A player who selects a quest that cannot be started
+wants the conditions that hold it. The pane shows the required items first and
+the objectives before the prerequisites. 98 quests have both a prerequisite and
+required items. For each of them the prerequisites come after the item rows and
+after the objectives.
+
+**Does this quest fail another quest?** 12 quests have other choices. Completing
+one of them marks the others Failed, and the game does not let the player undo
+that choice. The pane states this in its last block.
+`feature-quest-complete-cascade-confirm.md` added a confirmation at the click.
+It recorded the same weakness: the block is "further down the detail panel that
+the user may never have scrolled to". The confirmation comes at the click. It
+does not help a player who plans which of the two quests to do. In the left
+pane of Figure 1 the warning comes after four item rows, the objectives box and
+the prerequisites. The names in the block are also plain text, so the player
+cannot open the other quest from there.
+
+**What exactly must I do?** The objectives are in a box that is 200 units high
+and has its own scrollbar (`ObjectivesScrollViewer`). The box is inside the
+scrolling part of the pane, so the player works two scrollbars. 16 quests have
+more than eight objectives, which do not fit even at one line each. Most
+objectives need more than one line. The text wraps at a fixed width of 260
+units, the default `maxWidth` of
+`WikiMarkupHelper.CreateRichTextBlockWithoutBullet`. That is about 37
+characters, and 974 of the 1,339 objectives are longer. By that estimate the
+objectives of 87 quests do not fit in the box. The fixed width also ignores the
+width of the pane. The user can drag the pane down to 250 units, and below about
+340 units the end of each line is cut off. In a wider pane the text still wraps
+at 260 units.
+
+**What does this quest lead to?** The app knows the answer and does not show it.
+`QuestDbService.BuildLeadsToReferences` fills `TarkovTask.LeadsTo` on every
+load, and 158 quests are a prerequisite of another quest. `README.md` lists
+follow-ups among the things that the Quests tab shows. The pane shows
+prerequisites only.
+
+Four smaller defects are in the same pane:
+
+- The code never resets the scroll position of the pane. After the player
+  scrolls down in one quest, the next selected quest opens at that position, and
+  its first blocks are out of view.
+- The texts that the pane writes are English literals in `QuestListPage.xaml`
+  and its code-behind. A Korean or Japanese user reads "Objectives",
+  "Prerequisites" and "Mark Complete" beside a localized quest name. The
+  Requirements lines and the Kappa block are already localized.
+- The Guide block never shows. It reads `TarkovTask.GuideText` and
+  `TarkovTask.GuideImages`, and no loader sets either property.
+- The "Show on Map" button never shows. `UpdateDetailPanel` collapses it on
+  every render, and its click handler is empty.
+
+## Goals
+
+- A player who opens a quest that cannot be started sees first what holds it.
+- A player who opens any other quest sees first what to do and what to bring.
+- A player learns that completing a quest fails another quest before the click,
+  and without scrolling.
+- A player reads every objective in full with one scrollbar, at every width of
+  the pane.
+- A player sees which quests a quest leads to, and opens any quest that the pane
+  names with one click.
+- A Korean or Japanese user reads the pane's own texts in the app's language.
+
+## Non-Goals
+
+- Changing quest status. `QuestProgressService.GetStatus` and the gates it
+  applies stay as they are. This change only moves and adds display.
+- Changing the completion confirmation of
+  `feature-quest-complete-cascade-confirm.md`.
+- Showing what a quest gives: reward items, experience or trader unlocks. The
+  published database does not carry rewards.
+- Showing the whole chain after a quest, or a graph of the quest tree (D4).
+- Changing the quest list: its rows, its order, its filters and its loyalty
+  sections.
+- Translating the badges: the status words (Active, Locked, Done, Failed) and
+  the badges that name a requirement, such as "Lv.26". The status chips and the
+  list rows use the same words, and a change of them is a change of the whole
+  tab (D8).
+- Translating text that comes from data. Objective text comes from the wiki in
+  English. Quest and item names follow the rules they follow today.
+- A guide for a quest, or a jump from a quest to the Map tab. The two removed
+  elements gave neither (D7). Each needs its own proposal: a guide needs
+  published data, and a jump needs a decision about the map filters.
+- Blocks that the user can collapse or reorder.
+- The detail panes of the Items, Collector and Hideout tabs.
+
+## Requirements
+
+Figures 1 and 2 are mockups of the layout. They are drawings, not screenshots of
+the app. The quests and their data come from the published database. The player
+level and the statuses are examples. A cyan label names the requirement that a
+part shows, and a dashed cyan frame marks a new element. An underline marks a
+name that is a link. The cyan notes in italics and the line "scrolls below this
+line" only explain the figures. The app does not get them. The figures draw the
+English texts.
+
+Block order:
+
+- R1: The scrolling part of the pane has two block orders, selected by the
+  status of the shown quest.
+  - When the status is Locked, LevelLocked or Unavailable, the order is
+    Requirements, Prerequisites, Objectives, Required Items, Next quests.
+  - When the status is Active, Done or Failed, the order is Objectives, Required
+    Items, Requirements, Prerequisites, Next quests.
+
+  A block without content does not show, as today.
+- R2: The Kappa quests block of the Collector quest comes directly after
+  Prerequisites in both orders.
+- R3: When the status of the shown quest changes, the block order changes in the
+  same refresh as the status badge.
+- R4: When the pane changes to another quest, it shows that quest from the top.
+  A refresh of the same quest keeps the scroll position. Such a refresh follows
+  a change of progress, of the profile values, of the language or of the
+  database.
+
+<img src="images/2026-12-27-quest-detail-pane-before-after.png" width="780"
+     alt="Mockup of the detail pane of one quest today and after this change">
+
+Figure 1 (mockup): the pane of The Price of Independence with the status Active,
+today and after this change. Both panes are drawn whole. The app shows the part
+that fits its window.
+
+The warning:
+
+- R5: The fixed part of the pane shows a warning between the quest name and the
+  action buttons when both of these hold:
+  - The shown quest is not Done.
+  - Completing it would mark at least one of its other choices Failed. That is
+    an other choice that is neither Done nor Failed.
+
+  The warning says that completing this quest fails the listed quests. It lists
+  every other choice of the quest with its trader and its status badge.
+- R6: When a quest has other choices and R5 does not hold, the same list shows
+  as the last block of the scrolling part. The block has the title "Other
+  choices" and the badge "Mutually exclusive", and it has no warning sentence.
+  The list never shows in both places.
+- R7: The rule of R5 reads the plan of
+  `QuestProgressService.GetCompletionCascade`, which the confirmation dialog
+  also shows. The warning therefore shows exactly when the dialog would list a
+  failed quest.
+
+The objectives:
+
+- R8: The Objectives block shows every objective of the quest. It has no height
+  limit and no scrollbar of its own. The pane has one vertical scrollbar.
+- R9: Objective text wraps at the width of the pane, at every width from the
+  minimum of 250 units. No text is cut off. The checkbox and the "Optional"
+  badge of an objective stay.
+
+The quests that follow:
+
+- R10: The Next quests block lists each quest that has a prerequisite row naming
+  the shown quest. It does not list the quests that follow those quests. The
+  rows are in the order of the flat quest list.
+- R11: A row shows the name of the quest and the status badge that the quest
+  list shows for it. A row carries a note when its prerequisite row is not
+  satisfied by completion alone:
+  - "after this quest is accepted", for a row of the type Accept
+  - "after this quest fails", for a row of the type Fail
+  - "after this quest is completed or failed", for a row that accepts both
+- R12: Every quest name in Prerequisites, in Next quests, in the warning and in
+  Other choices is a link. A click behaves as a click on a prerequisite does
+  today. The filters stay, a hidden quest shows with the notice of
+  `feature-preserve-quest-filters-on-navigation.md`, and a collapsed loyalty
+  section opens as R12 of `2026-12-26-quest-loyalty-sections.requirements.md`
+  describes.
+
+<img src="images/2026-12-27-quest-detail-pane-orders.png" width="780"
+     alt="Mockup of the two block orders of the detail pane">
+
+Figure 2 (mockup): the two block orders. The left pane shows Offensive
+Reconnaissance for a player at level 15 with Mechanic at loyalty level 1. The
+right pane shows Chemical - Part 4 with the status Active. Its two other choices
+open when it is accepted, so they are also its next quests.
+
+Removal and wording:
+
+- R13: The Guide block and the "Show on Map" button no longer exist, with the
+  code that only they use. This covers `TarkovTask.GuideText`,
+  `TarkovTask.GuideImages`, `GuideImage`, `UpdateGuideSection`,
+  `LoadGuideImagesAsync`, `BtnShowOnMap_Click` and
+  `NestedScrollViewer_PreviewMouseWheel`. No screen changes because of this
+  requirement.
+- R14: Every text that the pane writes has a string in English, Korean and
+  Japanese, as in the table. The texts follow a change of the app's language
+  without a restart. The words "OR", "FIR" and "LL" and the status words on the
+  badges stay English in every language.
+
+  | Text | English | Korean | Japanese |
+  |---|---|---|---|
+  | Empty pane | Select a quest to view details | 퀘스트를 선택하면 상세 정보가 표시됩니다 | クエストを選択すると詳細が表示されます |
+  | Wiki button | Wiki | 위키 | Wiki |
+  | Complete button | Mark Complete | 완료 처리 | 完了にする |
+  | Reset button | Reset | 리셋 | リセット |
+  | Trader label | Trader: | 트레이더: | トレーダー: |
+  | Status label | Status: | 상태: | ステータス: |
+  | Map label | Map: | 맵: | マップ: |
+  | Block title | Objectives | 목표 | 目標 |
+  | Objective badge | Optional | 선택 | 任意 |
+  | Block title | Required Items | 필요 아이템 | 必要アイテム |
+  | Item kinds | Hand over, Required, Optional | 제출, 필요, 선택 | 納品, 必要, 任意 |
+  | Block title | Requirements | 요구 조건 | 必要条件 |
+  | Block title | Prerequisites | 선행 퀘스트 | 先行クエスト |
+  | Group label | OR group | OR 그룹 | ORグループ |
+  | Block title (new) | Next quests | 후속 퀘스트 | 後続クエスト |
+  | Row note (new) | after this quest is accepted | 이 퀘스트를 수락한 뒤 | このクエストの受注後 |
+  | Row note (new) | after this quest fails | 이 퀘스트가 실패한 뒤 | このクエストの失敗後 |
+  | Row note (new) | after this quest is completed or failed | 이 퀘스트를 완료하거나 실패한 뒤 | このクエストの完了または失敗後 |
+  | Warning | Completing this quest fails these quests: | 이 퀘스트를 완료하면 아래 퀘스트가 실패 처리됩니다. | このクエストを完了すると、以下のクエストは失敗になります。 |
+  | Block title | Other choices | 다른 선택 | 他の選択肢 |
+  | Block badge | Mutually exclusive | 상호 배타 | 相互排他 |
+
+- R15: Automated tests cover these:
+  - the block order of R1 for each of the six statuses
+  - the two cases of R5 and R6
+  - each note of R11
+  - one link of each kind in R12
+
+## Decisions
+
+- **D1: The pane has two block orders, selected by status.** The maintainer
+  chose this on 2026-12-27. Two alternatives were considered. One fixed order
+  (Requirements, Prerequisites, Objectives, Required Items, Next quests) keeps
+  every block in one place. It was rejected because an Active quest then shows
+  conditions that are already met above its objectives. Three orders, with Next
+  quests first for a Done or Failed quest, were rejected because each order is
+  one more layout to learn. A Done quest has little left to read, so its Next
+  quests block is near the top in any order. Revisit if users report that they
+  look for a block in the place of the other order.
+
+- **D2: A quest that cannot be started is one with the status Locked,
+  LevelLocked or Unavailable.** These are the statuses for which the player
+  cannot do the objectives now. Failed is in the other group. A Failed quest has
+  no condition left to meet, and its objectives are the record of what the
+  player did.
+
+- **D3: The warning is in the fixed part, and only while a completion would fail
+  a quest.** Two alternatives were considered. The first is to make the block
+  the first one of the scrolling part. It was rejected because the Mark Complete
+  button is in the fixed part, and the warning must stay beside it when the
+  player scrolls. The second is to show the warning for every quest that has
+  other choices. It was rejected because the sentence is false for a Done quest
+  and for a quest whose other choices are all Done or Failed. A warning that is
+  often false is one that users stop reading. In those cases the list is a
+  record, so it stays as the last block (R6). Revisit if a quest gets more than
+  a few other choices. The published database has two at most.
+
+- **D4: Next quests lists the direct quests only, as links.** The maintainer
+  chose this on 2026-12-27. Listing the whole chain was rejected. It mixes
+  quests that open next with quests that open much later, and the player can
+  follow the links. Showing only a count was rejected because the player must
+  then find the quests in the list. 133 of the 158 quests with a next quest have
+  one, and the largest number is five, so the block stays short.
+
+- **D5: The block is named "Next quests", not "Unlocks".** A listed quest can
+  have other prerequisites, a level or a loyalty requirement. "Unlocks" would
+  promise that it opens. The status badge of each row shows what the quest still
+  waits for.
+
+- **D6: The Objectives block has no height limit.** A higher limit and a block
+  that the user can collapse were considered. A limit of any height keeps the
+  second scrollbar for the longest quests. A collapsible block adds a state to
+  store and a click before the player can read. The cost of no limit is in
+  Risks.
+
+- **D7: The Guide block and the "Show on Map" button are removed in this
+  change.** The maintainer chose this on 2026-12-27. Leaving them was rejected
+  because the Guide block would need a place in both orders although it never
+  shows. Removing them changes no screen. A guide or a jump to the map can come
+  back with its own proposal (Non-Goals).
+
+- **D8: The pane's own texts are localized here, and the status words are
+  not.** The maintainer chose on 2026-12-27 to localize the pane in this change.
+  A new block title in three languages beside English titles would look like a
+  defect in Korean and Japanese. The status words stay English because the
+  status chips and the list rows use the same words. Translating them in the
+  pane alone would give one status two names.
+
+- **D9: The Kappa quests block follows Prerequisites.** The Collector quest
+  waits for two sets of quests: its prerequisites and the Kappa quests.
+  `feature-kappa-collector-1-1.md` keeps the two sets apart, so they stay two
+  blocks, one after the other.
+
+- **D10: The scroll position resets on another quest only.** Resetting on every
+  refresh was rejected. A progress event from the game log would then move the
+  pane while the player reads it.
+
+## Risks
+
+- A block has a different place in the two orders. A user who learned today's
+  places must learn two. The order of a quest can also change while it is shown,
+  when the player enters a new level or completes a prerequisite (R3). Accepted:
+  the change of the order follows a change of the status badge above it.
+- In the order that starts with Objectives, a long list of objectives pushes
+  Required Items down. 16 quests have more than eight objectives, and the
+  Collector quest has 44. Accepted: one scrollbar reaches everything, and the
+  item rows are also on the Items tab. Revisit if users report that they miss
+  the items of such a quest.
+- The warning makes the fixed part higher for the 12 quests that have other
+  choices. At the minimum window height of 400 the scrolling part of those
+  quests gets small. Accepted: the warning is two rows at most with the current
+  data.
+- A person has not checked the Korean and Japanese texts of R14 against the
+  game's own words. The Japanese strings of the app already name a prerequisite
+  in two ways (先行クエスト and 前提クエスト). Check the table before the
+  release.
+- Problem states what fits in the objectives box. Those numbers come from the
+  layout values in the code and from the length of the text. Nobody measured
+  them in the running app.
+- A row in Next quests can read as "this quest opens that quest" although the
+  listed quest waits for more (D5). Accepted: the badge of the row shows its
+  real status.
