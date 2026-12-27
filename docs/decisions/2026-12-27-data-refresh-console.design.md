@@ -150,8 +150,17 @@ still to the editor.
 
 The move is one commit that changes no line of a moved file (TD4). The
 namespaces stay `TarkovDBEditor.Services` and `TarkovDBEditor.Models` (TD2), so
-no file that uses the moved code changes in that commit. This is the main
+no C# file that uses the moved code changes in that commit. This is the main
 evidence for R14.
+
+Two XAML files change in that commit. `CreateTableDialog.xaml` and
+`AddColumnDialog.xaml` find `ColumnType` by its namespace, and XAML looks only in
+the assembly of the editor. Without the name of the library, the build passes and
+the dialog fails when it opens. Both files get `;assembly=TarkovDataPipeline`.
+
+`AddColumnDialog` fails today for another reason: it defines a resource below the
+place that uses it. A commit of its own moves the resource up, because the check
+of R10 opens this dialog.
 
 ### The console program
 
@@ -371,6 +380,8 @@ pipeline tests runs it.
 - `tools/DataRefresh/DataRefresh.csproj`, `Program.cs`, the step class (new)
 - `TarkovDBEditor/TarkovDBEditor.csproj` (reference to the library)
 - `TarkovDBEditor/MainWindow.xaml`, `MainWindow.xaml.cs`, `App.xaml.cs`
+- `TarkovDBEditor/Views/CreateTableDialog.xaml`, `AddColumnDialog.xaml` (the
+  assembly of `ColumnType`, the place of the resource)
 - `TarkovDBEditor/Views/DataPublishWindow.xaml`, `DataPublishWindow.xaml.cs`
   (removed)
 - `TarkovDBEditor/CLAUDE.md`
@@ -504,9 +515,10 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
   returns byte-identical. A publish writes a missing index, and it repairs an
   index that names another data format.
 - R9, R10, R11: Manual. Start the editor on a prepared work directory. Check
-  the menus against R9, open each window that stays, and check the title.
-  Start it on a path without a file and read the message. No test drives the
-  editor.
+  the menus against R9, open each window that stays, and check the title. Open
+  the dialogs of New Table and Add Column too, and check the list of column
+  types. Start it on a path without a file and read the message. No test drives
+  the editor.
 - R12: Unit. `RefreshGuardTests` and `TarkovDevCacheShapeTests` assert the
   step names. One new test reads the sources of the library, the console
   program and the editor. It finds no `Debug >` and no `Tools >` text for a
