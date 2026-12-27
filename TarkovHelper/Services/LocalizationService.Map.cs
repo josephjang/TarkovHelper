@@ -194,19 +194,20 @@ public partial class LocalizationService
     };
 
     /// <summary>
-    /// The drawer's hint when the selected sections have no markers left on the map. It says
-    /// "markers" because a quest can have work on the map without a known position.
+    /// The drawer's hint when the selected sections have no unfinished markers on the map. It says
+    /// "markers" because a quest can have work on the map without a known position. It says
+    /// "unfinished" because the map still draws completed markers when the user does not hide them.
     /// </summary>
-    /// <param name="namesSections">Whether buttons for sections with markers follow the text.</param>
+    /// <param name="namesSections">Whether buttons for sections with unfinished markers follow the text.</param>
     public static string GetMapSectionHint(AppLanguage language, bool namesSections)
         => (language, namesSections) switch
         {
-            (AppLanguage.KO, true) => "선택한 섹션에는 이 맵에 남은 마커가 없습니다. 마커가 남아 있는 섹션:",
-            (AppLanguage.KO, false) => "선택한 섹션에는 이 맵에 남은 마커가 없습니다.",
-            (AppLanguage.JA, true) => "選択したセクションのマーカーは、このマップに残っていません。マーカーが残っているセクション:",
-            (AppLanguage.JA, false) => "選択したセクションのマーカーは、このマップに残っていません。",
-            (_, true) => "The selected sections have no markers left on this map. These sections have some:",
-            (_, false) => "The selected sections have no markers left on this map."
+            (AppLanguage.KO, true) => "이 맵에는 선택한 섹션의 미완료 마커가 없습니다. 미완료 마커가 있는 섹션:",
+            (AppLanguage.KO, false) => "이 맵에는 선택한 섹션의 미완료 마커가 없습니다.",
+            (AppLanguage.JA, true) => "選択したセクションの未完了のマーカーは、このマップにありません。未完了のマーカーがあるセクション:",
+            (AppLanguage.JA, false) => "選択したセクションの未完了のマーカーは、このマップにありません。",
+            (_, true) => "The selected sections have no unfinished markers on this map. These sections have some:",
+            (_, false) => "The selected sections have no unfinished markers on this map."
         };
 
     /// <summary>The button in that hint that adds a section to the selection.</summary>

@@ -35,7 +35,7 @@ public sealed class MapSectionFilter : MapSectionStateBase
     public string SelectionNote { get => _selectionNote; private set => Set(ref _selectionNote, value); }
 
     /// <summary>
-    /// Says that the selected sections have no markers left on this map, or null when one of
+    /// Says that the selected sections have no unfinished markers on this map, or null when one of
     /// them has some.
     /// </summary>
     public string? Hint
@@ -49,7 +49,7 @@ public sealed class MapSectionFilter : MapSectionStateBase
 
     public bool ShowsHint => Hint != null;
 
-    /// <summary>The hint's buttons: each section that has markers left here.</summary>
+    /// <summary>The hint's buttons: each section that has unfinished markers here.</summary>
     public IReadOnlyList<MapSectionOffer> Offers { get => _offers; private set => Set(ref _offers, value); }
 
     /// <summary>

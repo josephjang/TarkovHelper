@@ -285,6 +285,8 @@ documents changed after them.
 - **The app on screen.** The grouped list was viewed in English and Korean, with a
   collapsed section and at window width 600. The drawer was viewed without a
   chip, with one and two chips, and with the hint of R16 in the three languages.
+  The text of the hint changed after that. The layout test ran with the new text,
+  but nobody has viewed it.
 - **Speed.** The times are from a Debug build. `ApplyFilters` over all 465 quests
   takes about 9 ms with grouping on and about 6 ms with grouping off. With the
   layout of the new rows, the times are about 25 ms and 12 ms. One refresh of the
