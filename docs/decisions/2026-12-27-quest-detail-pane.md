@@ -85,8 +85,11 @@ load, and 158 quests are a prerequisite of another quest. `README.md` lists
 follow-ups among the things that the Quests tab shows. The pane shows
 prerequisites only.
 
-Five smaller defects are in the same pane:
+Six smaller defects are in the same pane:
 
+- The rows of Required Items, Prerequisites and Other Choices do not wrap. The
+  badge is the last part of a row, so it is the first part that is cut off in a
+  narrow pane.
 - The code never resets the scroll position of the pane. After the player
   scrolls down in one quest, the next selected quest opens at that position, and
   its first blocks are out of view.
@@ -110,8 +113,8 @@ Five smaller defects are in the same pane:
 - A player who opens any other quest sees first what to do and what to bring.
 - A player learns that completing a quest fails another quest before the click,
   and without scrolling.
-- A player reads every objective in full with one scrollbar, at every width of
-  the pane.
+- A player reads every objective in full with one scrollbar, and every other text
+  and badge of the pane too, at every width of the pane.
 - A player sees which quests a quest leads to, and opens any quest that the pane
   names with one click.
 - A Korean or Japanese user reads the pane's own texts in the app's language.
@@ -209,9 +212,11 @@ The objectives:
 
 - R8: The Objectives block shows every objective of the quest. It has no height
   limit and no scrollbar of its own. The pane has one vertical scrollbar.
-- R9: Objective text wraps at the width of the pane, at every width from the
-  minimum of 250 units. No text is cut off. The checkbox and the "Optional"
-  badge of an objective stay.
+- R9: Every text in the pane wraps at the width of the pane, at every width from
+  the minimum of 250 units: the objectives, the item rows, the quest rows, the
+  requirement lines and the fixed part. No text and no badge is cut off. The
+  checkbox and the "Optional" badge of an objective stay, and so does the line
+  through the text of an objective that the player checks.
 
 The quests that follow:
 
