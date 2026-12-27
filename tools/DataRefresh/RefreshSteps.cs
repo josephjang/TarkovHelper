@@ -1,0 +1,407 @@
+using System.Globalization;
+using TarkovDBEditor.Services;
+
+namespace DataRefresh;
+
+/// <summary>
+/// The steps of a data refresh, on one work directory. Each step hands the work directory to the
+/// services of the pipeline as their base path, so no step reads or writes data beside the
+/// program. Design: docs/decisions/2026-12-27-data-refresh-console.design.md.
+/// </summary>
+public sealed class RefreshSteps
+{
+    private const string Prepare = "prepare";
+    private const string Fetch = "fetch";
+    private const string Refresh = "refresh";
+    private const string Hideout = "hideout";
+    private const string Compare = "compare";
+    private const string Publish = "publish";
+
+    /// <summary>Every step, in the order of a complete refresh.</summary>
+    public static readonly IReadOnlyList<string> Names =
+        new[] { Prepare, Fetch, Refresh, Hideout, Compare, Publish };
+
+    private readonly string _workDirectory;
+    private readonly string? _repositoryRoot;
+    private readonly string? _version;
+    private readonly TextWriter _output;
+    private readonly TextWriter _error;
+
+    /// <summary>The downloads of one step report from several threads.</summary>
+    private readonly object _writeGate = new();
+
+    /// <param name="repositoryRoot">
+    /// Null only when no step of the run needs one, see <see cref="NeedsRepository"/>.
+    /// </param>
+    /// <param name="version">The version token of the command line, or null without one.</param>
+    public RefreshSteps(
+        string workDirectory, string? repositoryRoot, string? version, TextWriter output, TextWriter error)
+    {
+        _workDirectory = workDirectory;
+        _repositoryRoot = repositoryRoot;
+        _version = version;
+        _output = output;
+        _error = error;
+    }
+
+    private string WikiDataDirectory => Path.Combine(_workDirectory, "wiki_data");
+    private string DatabasePath => Path.Combine(_workDirectory, "tarkov_data.db");
+
+    private string RepositoryRoot => _repositoryRoot
+        ?? throw new InvalidOperationException("This step needs the root of the repository.");
+
+    private string AssetsDirectory => Path.Combine(RepositoryRoot, "TarkovHelper", "Assets");
+
+    public static bool NeedsRepository(string step) => step is Prepare or Compare or Publish;
+
+    /// <summary>
+    /// Runs the steps in the order given. Returns false at the first step that fails, after it
+    /// wrote the whole message of the failure. The later steps do not run.
+    /// </summary>
+    public async Task<bool> RunAsync(IEnumerable<string> steps)
+    {
+        foreach (var step in steps)
+        {
+            try
+            {
+                await RunStepAsync(step);
+            }
+            catch (Exception ex)
+            {
+                lock (_writeGate) _error.WriteLine($"DataRefresh: the step {step} failed.\n{Describe(ex)}");
+                return false;
+            }
+        }
+
+        return true;
+    }
+
+    private Task RunStepAsync(string step) => step switch
+    {
+        Prepare => PrepareAsync(),
+        Fetch => FetchAsync(),
+        Refresh => RefreshAsync(),
+        Hideout => HideoutAsync(),
+        Compare => CompareAsync(),
+        Publish => PublishAsync(),
+        _ => throw new ArgumentOutOfRangeException(nameof(step), step, "Unknown step."),
+    };
+
+    #region prepare
+
+    /// <summary>
+    /// Copies the published state into the work directory. The database is the last copy, so a
+    /// work directory with a database has every icon too, and an interrupted run can run again.
+    /// </summary>
+    private Task PrepareAsync()
+    {
+        var log = LogOf(Prepare);
+        if (File.Exists(DatabasePath))
+        {
+            throw new StepFailedException(
+                $"{DatabasePath} exists already, and it can hold corrections by hand. "
+                + "Use another work directory, or delete the file to start again.");
+        }
+
+        int format;
+        string channelDirectory;
+        using (var publish = new DataPublishService(_workDirectory, RepositoryRoot))
+        {
+            format = publish.GetLiveDataFormatVersion();
+            channelDirectory = publish.DataChannelPath;
+        }
+        if (format == 0) throw new StepFailedException($"No data/v<N> directory found under {channelDirectory}.");
+
+        var published = Path.Combine(
+            channelDirectory, $"v{format.ToString(CultureInfo.InvariantCulture)}", "tarkov_data.db");
+        if (!File.Exists(published)) throw new StepFailedException($"The published database is missing: {published}");
+
+        var itemIcons = Path.Combine(AssetsDirectory, "icons");
+        CopyIcons(itemIcons, Path.Combine(WikiDataDirectory, "icons"), "item icons", log);
+        CopyIcons(
+            Path.Combine(itemIcons, "hideout"), Path.Combine(_workDirectory, "icons", "hideout"), "hideout icons", log);
+
+        var unfinished = DatabasePath + ".tmp";
+        File.Copy(published, unfinished, overwrite: true);
+        File.Move(unfinished, DatabasePath);
+        log($"Copied {published} to {DatabasePath}");
+        return Task.CompletedTask;
+    }
+
+    private static void CopyIcons(string source, string target, string label, Action<string> log)
+    {
+        // A refresh downloads every icon that it does not find, so a missed copy would not show.
+        if (!Directory.Exists(source)) throw new StepFailedException($"The folder of the {label} is missing: {source}");
+
+        var files = Directory.GetFiles(source, "*.png", SearchOption.TopDirectoryOnly);
+        log($"Copying {files.Length} {label}...");
+        Directory.CreateDirectory(target);
+        foreach (var file in files)
+            File.Copy(file, Path.Combine(target, Path.GetFileName(file)), overwrite: true);
+    }
+
+    #endregion
+
+    #region fetch, refresh, hideout
+
+    /// <summary>
+    /// Fills the caches of the two sources at the same time: they are different hosts and
+    /// different files. Both downloads run to their end, and the step then reports each failure.
+    /// </summary>
+    private async Task FetchAsync()
+    {
+        var failures = (await Task.WhenAll(FailureOf(CacheGameDataAsync), FailureOf(CrawlWikiQuestsAsync)))
+            .OfType<string>()
+            .ToList();
+        if (failures.Count > 0) throw new StepFailedException(string.Join("\n", failures));
+    }
+
+    private static async Task<string?> FailureOf(Func<Task> download)
+    {
+        try
+        {
+            await download();
+            return null;
+        }
+        catch (Exception ex)
+        {
+            return Describe(ex);
+        }
+    }
+
+    private async Task CacheGameDataAsync()
+    {
+        var log = LogOf(Fetch);
+        using var service = new TarkovDevDataService(WikiDataDirectory);
+        var result = await service.CacheAllDataAsync(log);
+
+        var failures = new List<string>();
+        foreach (var part in result.Parts)
+        {
+            if (part.Success)
+            {
+                log(part.Kept
+                    ? $"{part.Name}: unchanged at the source, kept {part.Count}"
+                    : $"{part.Name}: {part.Count} cached");
+                continue;
+            }
+
+            failures.Add($"{part.Name} did not arrive: {part.Error}"
+                + (part.Kept ? $" (kept the file of {part.CachedAt:yyyy-MM-dd HH:mm})" : ""));
+        }
+
+        // The service keeps the previous file of a part that failed. A refresh from it would mix
+        // the data of two days.
+        if (failures.Count > 0) throw new StepFailedException(string.Join("\n", failures));
+    }
+
+    private async Task CrawlWikiQuestsAsync()
+    {
+        var log = LogOf(Fetch);
+        using var service = new WikiQuestService(WikiDataDirectory);
+        await service.LoadCacheAsync();
+        var pages = await service.GetAllQuestPagesAsync(log);
+        var update = await service.UpdateQuestCacheAsync(pages, log);
+        await service.SaveCacheAsync();
+        var export = await service.ExportQuestsAsync(Path.Combine(WikiDataDirectory, "wiki_quests.json"), log);
+        log($"Quest pages: {export.TotalCount} ({update.NewQuests} new, {update.Updated} updated, "
+            + $"{update.UpToDate} up to date, {export.SeasonalCount} seasonal)");
+    }
+
+    private async Task RefreshAsync()
+    {
+        RequireDatabase();
+        var log = LogOf(Refresh);
+        using var service = new RefreshDataService(_workDirectory);
+        var result = await service.RefreshDataAsync(DatabasePath, log);
+        if (!result.Success) throw new StepFailedException($"{result.ErrorMessage}\nLog: {result.LogPath}");
+
+        log(result.ItemsUpdated ? $"Items: {result.ItemsCount} updated" : "Items: no change");
+        log(result.QuestsUpdated ? $"Quests: {result.QuestsCount} updated" : "Quests: no change");
+        log($"Log: {result.LogPath}");
+    }
+
+    private async Task HideoutAsync()
+    {
+        RequireDatabase();
+        var log = LogOf(Hideout);
+        using var service = new HideoutDataService(_workDirectory);
+        var result = await service.RefreshHideoutDataAsync(DatabasePath, downloadIcons: true, log);
+        if (!result.Success) throw new StepFailedException($"{result.ErrorMessage}\nLog: {result.LogPath}");
+
+        log($"Stations: {result.StationsCount}, levels: {result.LevelsCount}");
+        log($"Requirements: {result.ItemRequirementsCount} items, {result.StationRequirementsCount} stations, "
+            + $"{result.TraderRequirementsCount} traders, {result.SkillRequirementsCount} skills");
+        log($"Icons: {result.IconsDownloaded} downloaded, {result.IconsFailed} failed, {result.IconsCached} there already");
+        log($"Log: {result.LogPath}");
+    }
+
+    #endregion
+
+    #region compare, publish
+
+    private async Task CompareAsync()
+    {
+        RequireDatabase();
+        using var service = new DataPublishService(_workDirectory, RepositoryRoot);
+        await CompareAsync(service, LogOf(Compare));
+    }
+
+    /// <summary>
+    /// Writes the files that the comparison of this same step found, so the comparison is never
+    /// older than the publish.
+    /// </summary>
+    private async Task PublishAsync()
+    {
+        RequireDatabase();
+        var log = LogOf(Publish);
+        using var service = new DataPublishService(_workDirectory, RepositoryRoot);
+        var comparison = await CompareAsync(service, log);
+        if (!comparison.HasAnyChanges) return;
+
+        var problem = DescribeVersionProblem(comparison);
+        if (problem != null) throw new StepFailedException(problem);
+
+        // The rule above leaves the token out only when there is a published one to keep.
+        var result = await service.PublishAsync(comparison, _version ?? comparison.PublishedVersion!, log);
+        if (!result.Success) throw new StepFailedException(result.ErrorMessage ?? "The publish failed.");
+
+        log($"Published version {result.NewVersion}: {result.FilesCopied} files, {result.IconsCopied} icons");
+        log("Commit the files of data/ together. A manifest must never describe another database.");
+    }
+
+    /// <summary>
+    /// Why the version token of the command line does not fit what the comparison found, or null
+    /// when it fits.
+    /// <para>
+    /// <see cref="DataPublishService.PublishAsync"/> keeps the published token when the database
+    /// did not change. It writes the database first and the manifest last, so a publish that
+    /// stopped between them leaves new data under the old token, and a second run would keep that
+    /// token. An install compares only the token, so it would never download the data. This check
+    /// therefore refuses each token that the publish would not write.
+    /// </para>
+    /// </summary>
+    private string? DescribeVersionProblem(DataPublishService.ComparisonResult comparison)
+    {
+        const string AfterInterruption =
+            "If an earlier publish stopped halfway, restore data/ and TarkovHelper/Assets with git, "
+            + "and run the same command again.";
+
+        var published = comparison.PublishedVersion;
+        if (comparison.DbChanged || published == null)
+        {
+            if (_version != null) return null;
+            return (comparison.DbChanged ? "The database changed" : "The data channel has no version token")
+                + ", so the publish needs a version token. Give it with --version <token>.";
+        }
+
+        if (_version == published) return null;
+
+        if (comparison.ManifestNeedsRepair)
+        {
+            return $"The database did not change, but the manifest needs a repair: {comparison.ManifestDriftReason}.\n"
+                + AfterInterruption + "\n"
+                + $"If {published} is the right version and only the manifest is damaged, "
+                + $"publish with --version {published}.";
+        }
+
+        if (_version == null) return null;
+        return $"The database did not change, so the version stays {published} and cannot become {_version}.\n"
+            + AfterInterruption + "\n"
+            + $"To publish the other files, give --version {published} or no version.";
+    }
+
+    /// <summary>Compares and prints the result. Fails when the comparison fails.</summary>
+    private async Task<DataPublishService.ComparisonResult> CompareAsync(
+        DataPublishService service, Action<string> log)
+    {
+        var comparison = await service.CompareAsync(log);
+        if (!comparison.Success) throw new StepFailedException(comparison.ErrorMessage ?? "The comparison failed.");
+
+        foreach (var line in Report(comparison)) log(line);
+        return comparison;
+    }
+
+    private IEnumerable<string> Report(DataPublishService.ComparisonResult comparison)
+    {
+        var channel = $"data/v{comparison.LiveDataFormatVersion.ToString(CultureInfo.InvariantCulture)}";
+        var published = comparison.TargetDbHash == null ? "none" : FormatSize(comparison.TargetDbSize);
+        yield return $"Database: {(comparison.DbChanged ? "changed" : "no change")} "
+            + $"(work directory {FormatSize(comparison.SourceDbSize)}, {channel} {published})";
+        yield return $"Published version: {comparison.PublishedVersion ?? "none"}";
+        if (comparison.ManifestNeedsRepair) yield return $"The manifest needs a repair: {comparison.ManifestDriftReason}";
+        if (comparison.IndexNeedsRepair) yield return $"The index needs a repair: {comparison.IndexDriftReason}";
+        if (comparison.DbChanged) yield return DescribeFile($"{channel}/tarkov_data.db");
+        if (comparison.DbChanged || comparison.ManifestNeedsRepair)
+        {
+            yield return DescribeFile($"{channel}/manifest.json");
+            yield return DescribeFile($"{channel}/db_version.txt");
+        }
+        if (comparison.IndexNeedsRepair) yield return DescribeFile("data/index.json");
+
+        yield return $"Map configuration: {(comparison.MapConfigsChanged ? "changed" : "no change")}";
+        if (comparison.MapConfigsChanged) yield return DescribeFile("TarkovHelper/Assets/DB/Data/map_configs.json");
+
+        foreach (var line in ReportGroup("Map drawings", comparison.MapSvg)) yield return line;
+        foreach (var line in ReportGroup("Marker icons", comparison.MarkerIcon)) yield return line;
+        foreach (var line in ReportGroup("Item icons", comparison.ItemIcon)) yield return line;
+        foreach (var name in comparison.ItemIconsWithoutItem)
+            yield return $"  left out: {name} (the database has no item for it)";
+        foreach (var line in ReportGroup("Hideout icons", comparison.HideoutIcon)) yield return line;
+
+        yield return comparison.HasAnyChanges
+            ? $"Changes to publish: {comparison.TotalChanges}"
+            : "Nothing to publish.";
+    }
+
+    private IEnumerable<string> ReportGroup(string label, DataPublishService.FileGroupComparison group)
+    {
+        yield return $"{label}: {group.Added} added, {group.Updated} updated, {group.Unchanged} unchanged";
+        foreach (var change in group.Changes.OrderBy(change => change.FileName, StringComparer.Ordinal))
+            yield return DescribeFile(Path.GetRelativePath(RepositoryRoot, change.TargetPath).Replace('\\', '/'));
+    }
+
+    /// <summary>One file that a publish writes, by its path in the repository.</summary>
+    private string DescribeFile(string relativePath) =>
+        $"  {(File.Exists(Path.Combine(RepositoryRoot, relativePath)) ? "update" : "add")}: {relativePath}";
+
+    private static string FormatSize(long bytes) =>
+        (bytes / (1024.0 * 1024.0)).ToString("F1", CultureInfo.InvariantCulture) + " MB";
+
+    #endregion
+
+    /// <summary>
+    /// The services accept a missing database. A refresh would then find no previous quest and
+    /// give each quest a new key, and a comparison would report no change for a wrong path.
+    /// </summary>
+    private void RequireDatabase()
+    {
+        if (File.Exists(DatabasePath)) return;
+
+        throw new StepFailedException(
+            $"The work directory has no database: {DatabasePath}. Run the step '{Prepare}' first.");
+    }
+
+    /// <summary>Prints each message as one line with the time and the step.</summary>
+    private Action<string> LogOf(string step) => message =>
+    {
+        lock (_writeGate) _output.WriteLine($"{DateTime.Now:HH:mm:ss} [{step}] {message}");
+    };
+
+    /// <summary>The message of a failure and of each failure that caused it.</summary>
+    private static string Describe(Exception ex)
+    {
+        var messages = new List<string>();
+        for (var current = ex; current != null; current = current.InnerException)
+        {
+            if (!messages.Contains(current.Message)) messages.Add(current.Message);
+        }
+
+        return string.Join("\n", messages);
+    }
+
+    private sealed class StepFailedException : Exception
+    {
+        public StepFailedException(string message) : base(message) { }
+    }
+}
