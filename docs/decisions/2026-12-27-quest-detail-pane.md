@@ -238,7 +238,9 @@ The quests that follow:
   with the notice of `feature-preserve-quest-filters-on-navigation.md`, and a
   collapsed loyalty section opens as R12 of
   `2026-12-26-quest-loyalty-sections.requirements.md` describes. After a link
-  opens a quest, the keyboard focus stays in the pane.
+  opens a quest, the keyboard focus stays in the pane. While the app's window is
+  active, the focus also stays there when a refresh (R4) replaces the focused
+  link or objective checkbox.
 
 <img src="images/2026-12-27-quest-detail-pane-orders.png" width="780"
      alt="Mockup of the two block orders of the detail pane">
