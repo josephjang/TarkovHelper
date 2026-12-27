@@ -1039,6 +1039,133 @@ public sealed class DataPublishChannelTests : IDisposable
         Assert.Equal("1.0.10", await File.ReadAllTextAsync(Path.Combine(ChannelDir(repo, 1), VersionFile)));
     }
 
+    /// <summary>
+    /// A database whose rows all carry the number of the transaction that wrote them last. It
+    /// is 16 MB with one row on each page, so a commit rewrites the whole file, and a copy takes
+    /// long enough for a commit to land inside.
+    /// </summary>
+    private static byte[] NewGenerationDatabase() => TestSqlite.BuildDatabase(
+        "PRAGMA user_version = 1;"
+        + "CREATE TABLE Generation (Id INTEGER PRIMARY KEY, Number INTEGER NOT NULL, Padding TEXT NOT NULL);"
+        + "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 4000) "
+        + "INSERT INTO Generation SELECT i, 0, printf('%.3600c', 'p') FROM n;");
+
+    private static List<long> GenerationsIn(string databasePath)
+    {
+        using var connection = new SqliteConnection($"Data Source={databasePath};Mode=ReadOnly;Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        command.CommandText = "SELECT DISTINCT Number FROM Generation ORDER BY Number";
+        using var reader = command.ExecuteReader();
+        var generations = new List<long>();
+        while (reader.Read()) generations.Add(reader.GetInt64(0));
+        return generations;
+    }
+
+    [Fact]
+    public async Task A_publish_beside_a_program_that_commits_holds_rows_of_one_transaction()
+    {
+        // The editor can be open on the work database in another window. A copy that a commit
+        // interrupts holds pages of two transactions, and its digest still matches.
+        var repo = NewRepo();
+        WritePublishedChannel(ChannelDir(repo, 1), 1, "1.0.10", OldDb);
+        var source = NewSource(NewGenerationDatabase());
+        using var service = new DataPublishService(source, repo);
+        var comparison = await service.CompareAsync();
+        Assert.True(comparison.Success, comparison.ErrorMessage);
+
+        using var stop = new CancellationTokenSource();
+        var writer = Task.Run(async () =>
+        {
+            var commits = 0;
+            await using var connection = new SqliteConnection(
+                $"Data Source={Path.Combine(source, DatabaseFile)};Pooling=False");
+            await connection.OpenAsync();
+            // The journal stays off the disk, so most of a commit is the write to the database.
+            // That is the part that a copy can meet.
+            await using (var settings = connection.CreateCommand())
+            {
+                settings.CommandText = "PRAGMA journal_mode = MEMORY; PRAGMA synchronous = OFF;";
+                await settings.ExecuteNonQueryAsync();
+            }
+
+            while (!stop.IsCancellationRequested)
+            {
+                await using var command = connection.CreateCommand();
+                command.CommandText = "BEGIN IMMEDIATE; UPDATE Generation SET Number = Number + 1; COMMIT;";
+                await command.ExecuteNonQueryAsync();
+                commits++;
+                await Task.Delay(5);
+            }
+
+            return commits;
+        });
+
+        var published = new List<(DataPublishService.PublishResult Result, List<long> Generations)>();
+        try
+        {
+            for (var run = 0; run < 12; run++)
+            {
+                var result = await service.PublishAsync(comparison, "1.0.11");
+                published.Add((result, GenerationsIn(Path.Combine(ChannelDir(repo, 1), DatabaseFile))));
+            }
+        }
+        finally
+        {
+            stop.Cancel();
+        }
+
+        Assert.True(await writer > 1, "the other program committed nothing, so this tested nothing");
+        Assert.All(published, publish =>
+        {
+            Assert.True(publish.Result.Success, publish.Result.ErrorMessage);
+            Assert.Single(publish.Generations);
+        });
+    }
+
+    [Theory]
+    [InlineData("Checking publish constraints...")]
+    [InlineData("Copying database...")]
+    public async Task No_program_can_commit_to_the_source_while_a_publish_checks_and_copies_it(string step)
+    {
+        var repo = NewRepo();
+        WritePublishedChannel(ChannelDir(repo, 1), 1, "1.0.10", OldDb);
+        var source = NewSource(PublishedNewDb);
+        using var service = new DataPublishService(source, repo);
+        var comparison = await service.CompareAsync();
+
+        // Open and idle before the publish starts, as an editor window is.
+        await using var editor = new SqliteConnection(
+            $"Data Source={Path.Combine(source, DatabaseFile)};Pooling=False;Default Timeout=1");
+        await editor.OpenAsync();
+        async Task<int> CommitAsync()
+        {
+            await using var command = editor.CreateCommand();
+            command.CommandText = "INSERT INTO Marker VALUES ('edited')";
+            try
+            {
+                await command.ExecuteNonQueryAsync();
+                return 0;
+            }
+            catch (SqliteException ex)
+            {
+                return ex.SqliteErrorCode;
+            }
+        }
+
+        int? duringThePublish = null;
+        var published = await service.PublishAsync(comparison, "1.0.11", message =>
+        {
+            if (message == step) duringThePublish = CommitAsync().GetAwaiter().GetResult();
+        });
+
+        Assert.Equal(5, duringThePublish); // SQLITE_BUSY
+        Assert.True(published.Success, published.ErrorMessage);
+        Assert.Equal(PublishedNewDb, await File.ReadAllBytesAsync(Path.Combine(ChannelDir(repo, 1), DatabaseFile)));
+        // The publish lets the database go when it is done.
+        Assert.Equal(0, await CommitAsync());
+    }
+
     #endregion
 
     #region Publishing a later format
