@@ -1529,9 +1529,10 @@ namespace TarkovHelper.Pages
             // Kappa Progress Section (for Collector quest), counted within this same pass
             UpdateKappaProgressSection(task, pass);
 
-            // Requirements - one line per gate the quest carries (level, Scav karma, each trader
-            // loyalty row), in the badge's precedence order. One list, so the section appears
-            // exactly when it has something to say instead of on a term-per-kind condition.
+            // Requirements - one line per gate the quest carries (edition, prestige, faction,
+            // level, Scav karma, each trader loyalty row), in the badge's precedence order. One
+            // list, so the section appears exactly when it has something to say instead of on a
+            // term-per-kind condition.
             var requirementLines = BuildRequirementLines(task, pass);
             RequirementsList.ItemsSource = requirementLines;
             RequirementsSectionWrapper.Visibility =

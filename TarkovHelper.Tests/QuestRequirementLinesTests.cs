@@ -75,6 +75,174 @@ public sealed class QuestRequirementLinesTests
             TextsFor(task, Settings(playerLevel: 15, scavRep: 1.0)));
     }
 
+    // The edition, the prestige level and the faction make a quest Unavailable, and the pane had
+    // no line for them: a player without the EOD edition read one met line on Airmail, the level.
+
+    [Theory]
+    [InlineData("EOD", false, false, false)]
+    [InlineData("EOD", true, false, true)]
+    [InlineData("edge_of_darkness", false, true, false)]
+    [InlineData("Unheard", false, true, true)]
+    [InlineData("the_unheard", true, false, false)]
+    public void A_required_edition_is_a_line_and_it_is_met_when_the_account_owns_that_edition(
+        string edition, bool hasEod, bool hasUnheard, bool met)
+    {
+        var task = Quest("Prapor");
+        task.RequiredEdition = edition;
+
+        var line = LinesFor(task, Settings(hasEod: hasEod, hasUnheard: hasUnheard)).Single();
+
+        var name = edition is "EOD" or "edge_of_darkness" ? "EOD" : "Unheard";
+        Assert.Equal($"Edition: {name}", line.DisplayText);
+        Assert.Equal(met ? Met : Unmet, line.Foreground);
+    }
+
+    [Theory]
+    [InlineData("Unheard", false, true)]
+    [InlineData("Unheard", true, false)]
+    public void An_excluded_edition_is_a_line_and_it_is_met_when_the_account_does_not_own_it(
+        string edition, bool hasUnheard, bool met)
+    {
+        var task = Quest("Prapor");
+        task.ExcludedEdition = edition;
+
+        // The EOD edition beside it changes nothing: the two editions are independent.
+        var line = LinesFor(task, Settings(hasEod: true, hasUnheard: hasUnheard)).Single();
+
+        Assert.Equal("Not for the Unheard edition", line.DisplayText);
+        Assert.Equal(met ? Met : Unmet, line.Foreground);
+    }
+
+    [Theory]
+    [InlineData(0, false)]
+    [InlineData(1, false)]
+    [InlineData(2, true)]
+    [InlineData(3, true)]
+    public void A_prestige_level_is_a_line_with_the_entered_level_beside_it(int entered, bool met)
+    {
+        var task = Quest("Prapor");
+        task.RequiredPrestigeLevel = 2;
+
+        var line = LinesFor(task, Settings(prestige: entered)).Single();
+
+        Assert.Equal($"Prestige 2 (Current: {entered})", line.DisplayText);
+        Assert.Equal(met ? Met : Unmet, line.Foreground);
+    }
+
+    [Theory]
+    [InlineData("Bear", "BEAR", "bear", true)]
+    [InlineData("Bear", "BEAR", "usec", false)]
+    [InlineData("Usec", "USEC", "usec", true)]
+    [InlineData("Usec", "USEC", "bear", false)]
+    public void A_faction_is_a_line_named_as_the_game_writes_it(
+        string faction, string name, string player, bool met)
+    {
+        var task = Quest("Prapor");
+        task.Faction = faction;
+
+        var line = LinesFor(task, Settings(faction: player)).Single();
+
+        Assert.Equal($"Faction: {name}", line.DisplayText);
+        Assert.Equal(met ? Met : Unmet, line.Foreground);
+    }
+
+    [Fact]
+    public void A_value_that_gates_nothing_is_not_a_line()
+    {
+        // The status engine lets a quest with an edition it does not know through, and treats a
+        // prestige level of zero as met. A line about either would name a condition that holds
+        // nothing.
+        var task = Quest("Prapor");
+        task.RequiredEdition = "collector";
+        task.ExcludedEdition = "";
+        task.RequiredPrestigeLevel = 0;
+        task.Faction = "";
+
+        Assert.Empty(LinesFor(task, Settings()));
+    }
+
+    [Fact]
+    public void The_edition_prestige_and_faction_lines_have_their_own_words_in_each_language()
+    {
+        var task = Quest("Prapor");
+        task.RequiredEdition = "EOD";
+        task.ExcludedEdition = "Unheard";
+        task.RequiredPrestigeLevel = 2;
+        task.Faction = "Bear";
+
+        string[] LinesIn(AppLanguage language) => RequirementLineViewModel.BuildFor(
+                task, Settings(), TestLocalization.WithLanguage(language),
+                requirement => requirement.TraderName, Palette)
+            .Select(line => line.DisplayText).ToArray();
+
+        Assert.Equal(
+            new[]
+            {
+                "Edition: EOD", "Not for the Unheard edition", "Prestige 2 (Current: 0)",
+                "Faction: BEAR",
+            },
+            LinesIn(AppLanguage.EN));
+        Assert.Equal(
+            new[]
+            {
+                "에디션: EOD", "Unheard 에디션은 진행할 수 없음", "프레스티지 2 (현재: 0)", "진영: BEAR",
+            },
+            LinesIn(AppLanguage.KO));
+        Assert.Equal(
+            new[]
+            {
+                "エディション: EOD", "Unheardエディションは対象外", "プレステージ 2 (現在: 0)", "陣営: BEAR",
+            },
+            LinesIn(AppLanguage.JA));
+    }
+
+    /// <summary>
+    /// The first unmet line is the condition the status walk stops at, for every condition that
+    /// has a line. The quest carries all of them and the player meets none. Each step then meets
+    /// the condition that the walk named, and the first unmet line must move down with it.
+    /// </summary>
+    [Fact]
+    public void The_first_unmet_line_is_always_the_condition_the_status_walk_names()
+    {
+        var task = Quest("Prapor", (Prapor, "Prapor", 3));
+        task.RequiredEdition = "EOD";
+        task.ExcludedEdition = "Unheard";
+        task.RequiredPrestigeLevel = 2;
+        task.Faction = "Bear";
+        task.RequiredLevel = 20;
+        task.RequiredScavKarma = 2.0;
+
+        var service = ProgressServiceHarness.Create(
+            new ProgressStoreFake(), AppProfile.PvpSeason, task);
+        var steps = new (ProfileSettingsSnapshot Settings, QuestGate Gate, string? FirstUnmet)[]
+        {
+            (Settings(15, 1.0, "usec", false, true, 0), QuestGate.RequiredEdition, "Edition: EOD"),
+            (Settings(15, 1.0, "usec", true, true, 0),
+                QuestGate.ExcludedEdition, "Not for the Unheard edition"),
+            (Settings(15, 1.0, "usec", true, false, 0),
+                QuestGate.PrestigeLevel, "Prestige 2 (Current: 0)"),
+            (Settings(15, 1.0, "usec", true, false, 2), QuestGate.Faction, "Faction: BEAR"),
+            (Settings(15, 1.0, "bear", true, false, 2),
+                QuestGate.PlayerLevel, "Level 20 (Current: 15)"),
+            (Settings(20, 1.0, "bear", true, false, 2),
+                QuestGate.ScavKarma, "Scav Karma ≥ 2 (Current: 1)"),
+            (Settings(20, 2.0, "bear", true, false, 2),
+                QuestGate.TraderLoyalty, "Prapor LL3 (Current: 1)"),
+            (Settings(20, 2.0, "bear", true, false, 2, (Prapor, 3)), QuestGate.None, null),
+        };
+
+        foreach (var step in steps)
+        {
+            service.GetStatus(task, service.Snapshot, step.Settings, out var gate);
+
+            Assert.Equal(step.Gate, gate);
+            Assert.Equal(
+                step.FirstUnmet,
+                LinesFor(task, step.Settings)
+                    .FirstOrDefault(line => line.Foreground == Unmet)?.DisplayText);
+        }
+    }
+
     [Fact]
     public void The_lines_come_in_the_badges_precedence_order()
     {

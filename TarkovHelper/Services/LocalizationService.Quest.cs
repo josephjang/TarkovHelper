@@ -430,6 +430,38 @@ public partial class LocalizationService
     // localized line beside two unlocalized ones reads as a defect in KO and JA, and the section
     // is being rebuilt anyway.
 
+    /// <summary>{0} = the edition the quest needs, "EOD" or "Unheard" as on its badge.</summary>
+    public string RequirementEditionFormat => CurrentLanguage switch
+    {
+        AppLanguage.KO => "에디션: {0}",
+        AppLanguage.JA => "エディション: {0}",
+        _ => "Edition: {0}"
+    };
+
+    /// <summary>{0} = the edition whose owner cannot take the quest, named as above.</summary>
+    public string RequirementExcludedEditionFormat => CurrentLanguage switch
+    {
+        AppLanguage.KO => "{0} 에디션은 진행할 수 없음",
+        AppLanguage.JA => "{0}エディションは対象外",
+        _ => "Not for the {0} edition"
+    };
+
+    /// <summary>{0} = required prestige level, {1} = the profile's current one.</summary>
+    public string RequirementPrestigeFormat => CurrentLanguage switch
+    {
+        AppLanguage.KO => "프레스티지 {0} (현재: {1})",
+        AppLanguage.JA => "プレステージ {0} (現在: {1})",
+        _ => "Prestige {0} (Current: {1})"
+    };
+
+    /// <summary>{0} = "BEAR" or "USEC", as the game writes them in every language.</summary>
+    public string RequirementFactionFormat => CurrentLanguage switch
+    {
+        AppLanguage.KO => "진영: {0}",
+        AppLanguage.JA => "陣営: {0}",
+        _ => "Faction: {0}"
+    };
+
     /// <summary>{0} = required player level, {1} = the player's current level.</summary>
     public string RequirementLevelFormat => CurrentLanguage switch
     {
