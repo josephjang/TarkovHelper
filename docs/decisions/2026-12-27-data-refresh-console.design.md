@@ -153,7 +153,13 @@ namespaces stay `TarkovDBEditor.Services` and `TarkovDBEditor.Models` (TD2), so
 no C# file that uses the moved code changes in that commit. This is the main
 evidence for R14.
 
-Two XAML files change in that commit. `CreateTableDialog.xaml` and
+The function that cuts the dogtag picture goes in the commit before the move,
+with its three `using` lines for WPF. The library has no window framework, so a
+move before that commit would not build. `QuestIdentityResolverTests` reads the
+overrides file by its path in the repository, and that path changes in the
+commit of the move.
+
+Two XAML files change in the commit of the move. `CreateTableDialog.xaml` and
 `AddColumnDialog.xaml` find `ColumnType` by its namespace, and XAML looks only in
 the assembly of the editor. Without the name of the library, the build passes and
 the dialog fails when it opens. Both files get `;assembly=TarkovDataPipeline`.
@@ -391,6 +397,8 @@ pipeline tests runs it.
 - `TarkovHelper.Tests/DataPublishChannelTests.cs` (the two repairs, the path
   of the map files)
 - `TarkovHelper.Tests/DogtagFactionIconTests.cs`
+- `TarkovHelper.Tests/QuestIdentityResolverTests.cs` (the path of the overrides
+  file)
 - `TarkovHelper.Tests/RefreshGuardTests.cs`, `TarkovDevCacheShapeTests.cs`
   (messages)
 - `TarkovHelper.Tests/BsgIdBackfillTests.cs` (removed)
@@ -555,8 +563,9 @@ No check has run yet. This document is a draft that precedes the code.
 - **A moved file can depend on an implicit `using` of the editor project.** A
   project with Windows Forms gets `System.Drawing` and `System.Windows.Forms`
   as implicit namespaces. A moved file that uses one of them without a `using`
-  line fails to build in the library. The build shows each case, and the
-  repair is in the commit after the move.
+  line fails to build in the library. The build shows each case. The repair is a
+  commit before the move, so that each commit builds. The design review built
+  the move in a copy and found no such file after the dogtag function was gone.
 - **The manifest can show the same effect as the index.** A publish that
   leaves the database as it is writes `manifest.json` again with the same
   content. On a fresh checkout with `core.autocrlf` set, git then lists the
