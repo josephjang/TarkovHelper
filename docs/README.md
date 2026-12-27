@@ -22,7 +22,7 @@ Context 섹션으로 남깁니다. 코드베이스 전반을 훑는 시점 평�
 ## 참고 문서 목록
 
 - [database-schema.md](database-schema.md): tarkov_data.db 스키마
-  (TarkovDBEditor가 생성, TarkovHelper가 소비)
+  (TarkovDataPipeline이 생성, TarkovHelper가 소비)
 - [database-update-mechanism.md](database-update-mechanism.md): 앱과 DB의
   자동 업데이트 메커니즘
 - [eft-1-1-profile-selection-log-analysis.md](eft-1-1-profile-selection-log-analysis.md):
