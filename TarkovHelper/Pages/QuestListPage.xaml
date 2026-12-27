@@ -151,9 +151,9 @@
         </DataTemplate>
 
         <!-- The dashed frame that WPF draws around the element with the keyboard focus is black.
-             Black does not show on the dark background of the detail pane. Every element of the
-             pane that takes the focus has this frame instead, and so has the map filter. -->
-        <Style x:Key="DetailFocusVisual">
+             Black does not show on the dark background of the page. The detail pane and the map
+             filter use this frame instead. -->
+        <Style x:Key="AccentFocusVisual">
             <Setter Property="Control.Template">
                 <Setter.Value>
                     <ControlTemplate>
@@ -169,7 +169,7 @@
         <Style x:Key="MapFilterOptionItem" TargetType="ListBoxItem">
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{StaticResource DetailFocusVisual}"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource AccentFocusVisual}"/>
             <Setter Property="AutomationProperties.AutomationId" Value="{Binding AutomationId}"/>
             <Setter Property="AutomationProperties.Name" Value="{Binding AccessibleName}"/>
             <Setter Property="Template">
@@ -205,7 +205,7 @@
         <Style x:Key="MapFilterClearButton" TargetType="Button">
             <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{StaticResource DetailFocusVisual}"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource AccentFocusVisual}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="Button">
@@ -232,7 +232,7 @@
              Clear, then gives up the height. -->
         <Style x:Key="MapFilterStyle" TargetType="components:MapFilterBox"
                BasedOn="{StaticResource {x:Type ComboBox}}">
-            <Setter Property="FocusVisualStyle" Value="{StaticResource DetailFocusVisual}"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource AccentFocusVisual}"/>
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="components:MapFilterBox">
@@ -276,7 +276,7 @@
             <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
             <Setter Property="TextDecorations" Value="Underline"/>
             <Setter Property="Cursor" Value="Hand"/>
-            <Setter Property="FocusVisualStyle" Value="{StaticResource DetailFocusVisual}"/>
+            <Setter Property="FocusVisualStyle" Value="{StaticResource AccentFocusVisual}"/>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
                     <Setter Property="Foreground" Value="{StaticResource AccentBrush}"/>
@@ -715,14 +715,14 @@
                         <Setter Property="Margin" Value="0,0,0,16"/>
                     </Style>
                     <Style TargetType="CheckBox" BasedOn="{StaticResource {x:Type CheckBox}}">
-                        <Setter Property="FocusVisualStyle" Value="{StaticResource DetailFocusVisual}"/>
+                        <Setter Property="FocusVisualStyle" Value="{StaticResource AccentFocusVisual}"/>
                     </Style>
                     <!-- The wiki links in the objectives. A quest link has a style of its own. -->
                     <Style TargetType="Hyperlink">
-                        <Setter Property="FocusVisualStyle" Value="{StaticResource DetailFocusVisual}"/>
+                        <Setter Property="FocusVisualStyle" Value="{StaticResource AccentFocusVisual}"/>
                     </Style>
                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
-                        <Setter Property="FocusVisualStyle" Value="{StaticResource DetailFocusVisual}"/>
+                        <Setter Property="FocusVisualStyle" Value="{StaticResource AccentFocusVisual}"/>
                         <Setter Property="ContentTemplate">
                             <Setter.Value>
                                 <DataTemplate>
@@ -847,7 +847,7 @@
                         <ScrollViewer x:Name="DetailScrollViewer" Grid.Row="1"
                                       VerticalScrollBarVisibility="Auto"
                                       HorizontalScrollBarVisibility="Disabled"
-                                      FocusVisualStyle="{StaticResource DetailFocusVisual}">
+                                      FocusVisualStyle="{StaticResource AccentFocusVisual}">
                             <!-- The blocks. Their order here has no effect: QuestDetailBlocks puts
                                  them in the order that the status of the shown quest selects. -->
                             <StackPanel>
