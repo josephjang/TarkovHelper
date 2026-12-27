@@ -28,6 +28,8 @@
          core is unit-tested here rather than trusted. Referencing the console project is
          deliberate: the tool has no separate library assembly to keep in step. -->
     <ProjectReference Include="..\tools\DataDiff\DataDiff.csproj" />
+    <!-- The rules of the refresh steps are in a class of the console project, for the same reason. -->
+    <ProjectReference Include="..\tools\DataRefresh\DataRefresh.csproj" />
   </ItemGroup>
 
   <!-- Seed database under test. Nothing here copies or includes it: the app project already
