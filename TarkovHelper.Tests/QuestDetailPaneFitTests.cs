@@ -285,6 +285,9 @@ public sealed class QuestDetailPaneFitTests
         Button("BtnWiki", loc.QuestDetailWikiButton);
         Button("BtnComplete", loc.QuestDetailCompleteButton);
         Button("BtnReset", loc.QuestDetailResetButton);
+        pane.Show("PnlFailsWarning");
+        Text("TxtFailsWarning", loc.QuestDetailFailsWarning);
+        Rows("FailsWarningList", Link(quest, loyaltyBadge, trader));
         Text("TxtDetailTraderLabel", loc.QuestDetailTraderLabel);
         Text("TxtDetailTrader", trader);
         Text("TxtDetailStatusLabel", loc.QuestDetailStatusLabel);
@@ -338,8 +341,7 @@ public sealed class QuestDetailPaneFitTests
         pane.Show("AlternativeQuestsSectionWrapper");
         Text("TxtOtherChoicesHeader", loc.QuestDetailOtherChoices);
         Text("TxtMutuallyExclusive", loc.QuestDetailMutuallyExclusive);
-        Text("TxtFailsWarning", loc.QuestDetailFailsWarning);
-        Rows("AlternativeQuestsList", Link(quest, loyaltyBadge, trader));
+        Rows("AlternativeQuestsList", Link(quest, "Failed", trader));
 
         return pane;
     }

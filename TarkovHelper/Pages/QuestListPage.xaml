@@ -656,6 +656,24 @@
                                         Margin="0,0,8,4" Click="BtnReset_Click"/>
                             </WrapPanel>
 
+                            <!-- The warning, below the buttons so that they keep their place, and
+                                 in the fixed part so that it stays beside Mark Complete. It shows
+                                 only while a completion would fail a quest: a warning that is
+                                 often false is one that players stop reading. -->
+                            <Border x:Name="PnlFailsWarning" Visibility="Collapsed"
+                                    Background="#26FF5722"
+                                    BorderBrush="{StaticResource AlternativeQuestBrush}" BorderThickness="1"
+                                    CornerRadius="4" Padding="10,8" Margin="0,0,0,12">
+                                <StackPanel>
+                                    <TextBlock x:Name="TxtFailsWarning"
+                                               FontSize="{DynamicResource FontSizeXSmall}"
+                                               Foreground="{StaticResource AlternativeQuestBrush}"
+                                               Margin="0,0,0,4"/>
+                                    <ItemsControl x:Name="FailsWarningList" Focusable="False"
+                                                  ItemTemplate="{StaticResource QuestLinkRow}"/>
+                                </StackPanel>
+                            </Border>
+
                             <!-- Trader & Status. Each label is docked beside its value, so the
                                  status goes to the next line together with its label. -->
                             <WrapPanel Margin="0,0,0,8">
@@ -877,7 +895,8 @@
                                     </Border>
                                 </StackPanel>
 
-                                <!-- Alternative Quests Section (Mutually Exclusive) -->
+                                <!-- Alternative Quests Section (Mutually Exclusive): the other
+                                     choices that the warning above does not list. -->
                                 <StackPanel x:Name="AlternativeQuestsSectionWrapper" Visibility="Collapsed">
                                     <WrapPanel Margin="0,0,0,8">
                                         <TextBlock x:Name="TxtOtherChoicesHeader" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
@@ -890,14 +909,8 @@
                                     </WrapPanel>
                                     <Border Background="{StaticResource BackgroundDarkBrush}"
                                             CornerRadius="4" Padding="12" Margin="0,0,0,16">
-                                        <StackPanel>
-                                            <TextBlock x:Name="TxtFailsWarning"
-                                                       FontSize="{DynamicResource FontSizeTiny}"
-                                                       Foreground="{StaticResource AlternativeQuestBrush}" FontStyle="Italic"
-                                                       Margin="0,0,0,8"/>
-                                            <ItemsControl x:Name="AlternativeQuestsList" Focusable="False"
-                                                          ItemTemplate="{StaticResource QuestLinkRow}"/>
-                                        </StackPanel>
+                                        <ItemsControl x:Name="AlternativeQuestsList" Focusable="False"
+                                                      ItemTemplate="{StaticResource QuestLinkRow}"/>
                                     </Border>
                                 </StackPanel>
                             </StackPanel>
