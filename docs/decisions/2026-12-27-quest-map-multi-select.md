@@ -175,7 +175,8 @@ The closed control and the rest of the tab:
   focus then goes to the first option, because "Clear" is disabled. Escape
   closes the list and returns the focus to the control. UI Automation gets the
   name, the count and the selected state of each option, and whether the list is
-  open.
+  open. From the control it also gets the selected options, with the list open
+  or closed.
 - R12: The control has one fixed width at every selection: 160 units, where
   today's combo box has 120. At the default font size this is enough for "All
   Maps" and "Any location" in the three languages. A longer text, such as a long
@@ -218,8 +219,8 @@ Persistence, wording and tests:
     "Any location" and a name that the database does not have
   - a database update that removes one of two selected maps (R13)
   - the control: selecting with the mouse and with the keyboard, "Clear", the
-    text of the closed control for no, one and several options, and the dimmed
-    option (R4, R8, R9, R11)
+    text of the closed control for no, one and several options, the dimmed
+    option, and the selected options that UI Automation gets (R4, R8, R9, R11)
   - a refresh while the list is open: it stays open, with the same focused option
     and new counts (R3)
   - the width of the filter bar at the minimum window, in each language, and
@@ -337,11 +338,14 @@ Persistence, wording and tests:
   items of its own, because a combo box selects only one. WPF still gives the
   button, the closing on a click outside, the return of the focus and the
   expanded state. A list box with multiple selection holds the options. It gives
-  most of their keyboard and screen reader support. Three parts are new: the
-  "Clear" command, the Enter and Space keys that open the list, and some moves
-  of the focus. The focus goes to the first selected option when the list opens,
-  or to the first option when none is selected. It goes to the first option when
-  the focused option goes and after "Clear". R11 and R15 cover the new parts.
+  most of their keyboard and screen reader support. Four parts are new: the
+  "Clear" command, the Enter and Space keys that open the list, some moves of
+  the focus, and the selection that the control reports to UI Automation. A
+  combo box reports only its own items as selected, so the control passes on the
+  selection of the list box. The focus goes to the first selected option when
+  the list opens, or to the first option when none is selected. It goes to the
+  first option when the focused option goes and after "Clear". R11 and R15 cover
+  the new parts.
 - The wider control moves the point where the filter bar wraps. In a layout run
   the bar kept its height at the minimum and at the default window width. At a
   bar width of 852 it got one more line in English and Korean. Accepted: the bar

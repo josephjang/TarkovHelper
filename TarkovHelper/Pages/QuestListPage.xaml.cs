@@ -275,8 +275,9 @@ namespace TarkovHelper.Pages
 
         private async void QuestListPage_Loaded(object sender, RoutedEventArgs e)
         {
-            // Before the data loads, because both already show a text then. On every return
-            // to the tab too: the page does not hear a language change while another tab shows.
+            // Before the data loads, because the detail pane and the map filter already show a
+            // text then. On every return to the tab too: the page does not hear a language
+            // change while another tab shows.
             UpdateFixedTexts();
 
             // Re-subscribe events if page was previously unloaded
