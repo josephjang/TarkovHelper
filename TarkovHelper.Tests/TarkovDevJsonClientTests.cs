@@ -851,6 +851,51 @@ public sealed class TarkovDevJsonClientTests
     }
 
     [Fact]
+    public async Task A_timeout_of_one_part_is_its_failure_and_the_later_parts_still_run()
+    {
+        // HttpClient reports its own timeout as a TaskCanceledException, although nobody
+        // cancelled. The parts are independent, so it must not end the whole fill.
+        using var server = FakeServer.WithTasks();
+        server.SetFailure(TarkovDevJsonClient.ItemsPath, () => new TaskCanceledException(
+            "The request was canceled due to the configured HttpClient.Timeout.", new TimeoutException()));
+        var baseDir = NewCacheDir();
+        var cacheDir = Path.Combine(baseDir, "cache");
+        Directory.CreateDirectory(cacheDir);
+        var itemsPath = Path.Combine(cacheDir, "tarkov_dev_items.json");
+        File.WriteAllText(itemsPath, "the file of an earlier run");
+        using var client = server.CreateClient(cacheDir);
+        using var service = new TarkovDevDataService(baseDir, client);
+
+        var result = await service.CacheAllDataAsync();
+
+        Assert.False(result.Items.Success);
+        Assert.Contains("HttpClient.Timeout", result.Items.Error);
+        Assert.True(result.Items.Kept);
+        Assert.Equal("the file of an earlier run", File.ReadAllText(itemsPath));
+        Assert.Contains(TarkovDevJsonClient.TradersPath, server.Requested);
+        Assert.True(result.Quests.Success, result.Quests.Error);
+    }
+
+    [Fact]
+    public async Task A_cancellation_by_the_caller_ends_the_whole_fill()
+    {
+        using var server = FakeServer.WithTasks();
+        using var cancellation = new CancellationTokenSource();
+        server.SetFailure(TarkovDevJsonClient.ItemsPath, () =>
+        {
+            cancellation.Cancel();
+            return new TaskCanceledException();
+        });
+        using var client = server.CreateClient();
+        using var service = new TarkovDevDataService(NewCacheDir(), client);
+
+        await Assert.ThrowsAnyAsync<OperationCanceledException>(
+            () => service.CacheAllDataAsync(cancellationToken: cancellation.Token));
+
+        Assert.Equal(new[] { TarkovDevJsonClient.ItemsPath }, server.Requested);
+    }
+
+    [Fact]
     public async Task Disposing_the_service_leaves_a_client_it_was_handed_usable()
     {
         // A client passed in belongs to the caller, the same rule the client applies to a
@@ -889,6 +934,10 @@ public sealed class TarkovDevJsonClientTests
         private readonly Dictionary<string, string> _originalBodies = new(StringComparer.Ordinal);
         private readonly Dictionary<string, HttpStatusCode> _statuses = new(StringComparer.Ordinal);
         private readonly HashSet<string> _notModified = new(StringComparer.Ordinal);
+        private readonly Dictionary<string, Func<Exception>> _failures = new(StringComparer.Ordinal);
+
+        /// <summary>The paths that were asked for, in order.</summary>
+        public List<string> Requested { get; } = new();
 
         public Dictionary<string, string> LastIfNoneMatch { get; } = new(StringComparer.Ordinal);
 
@@ -897,6 +946,9 @@ public sealed class TarkovDevJsonClientTests
         public void SetStatus(string path, HttpStatusCode status) => _statuses[path] = status;
 
         public void NotModifiedFor(string path) => _notModified.Add(path);
+
+        /// <summary>Makes the request itself fail, as a lost connection or a timeout does.</summary>
+        public void SetFailure(string path, Func<Exception> failure) => _failures[path] = failure;
 
         public void Reset()
         {
@@ -913,6 +965,10 @@ public sealed class TarkovDevJsonClientTests
         protected override Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
         {
             var path = request.RequestUri!.AbsolutePath.TrimStart('/');
+            Requested.Add(path);
+
+            if (_failures.TryGetValue(path, out var failure))
+                return Task.FromException<HttpResponseMessage>(failure());
 
             if (request.Headers.IfNoneMatch.Count > 0)
                 LastIfNoneMatch[path] = request.Headers.IfNoneMatch.First().ToString();
