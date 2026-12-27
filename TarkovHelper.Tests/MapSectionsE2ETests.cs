@@ -25,12 +25,10 @@ public sealed class MapSectionsE2ETests : E2ETestBase
 
     private static MapConfig Map(string key) => MapSectionsTests.Maps.Single(map => map.Key == key);
 
-    /// <summary>A fresh profile that no game log of this machine can switch, with a map to open.</summary>
+    /// <summary>A quiet config dir (<see cref="E2ETestBase.NewQuietConfigDir"/>) with a map to open.</summary>
     private string NewQuietConfigDir(string mapKey)
     {
-        var configDir = NewConfigDir();
-        E2EDb.CreateUserDataDb(configDir);
-        E2EDb.SeedSetting(configDir, "app.logMonitoringEnabled", "False");
+        var configDir = base.NewQuietConfigDir();
         E2EDb.SeedSetting(configDir, "map.lastSelectedMap", mapKey);
         return configDir;
     }

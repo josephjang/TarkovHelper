@@ -21,13 +21,12 @@ namespace TarkovHelper.Tests;
 public sealed class QuestLoyaltyE2ETests : E2ETestBase
 {
     /// <summary>
-    /// A config dir with log monitoring off, so the machine's own EFT logs cannot switch the
-    /// profile out from under a test that asserts which profile a row landed in.
+    /// A quiet config dir (<see cref="E2ETestBase.NewQuietConfigDir"/>) with a flat quest list.
     /// </summary>
-    private string NewQuietConfigDir()
+    private string NewQuietFlatListConfigDir()
     {
-        var configDir = NewFlatListConfigDir();
-        E2EDb.SeedSetting(configDir, "app.logMonitoringEnabled", "False");
+        var configDir = NewQuietConfigDir();
+        E2EDb.SeedFlatQuestList(configDir);
         return configDir;
     }
 
@@ -38,7 +37,7 @@ public sealed class QuestLoyaltyE2ETests : E2ETestBase
     public void A_loyalty_gated_quest_unlocks_when_its_traders_level_is_entered()
     {
         var (questName, _, trader, level) = E2EQuestData.FindLoyaltyGatedQuest();
-        var configDir = NewQuietConfigDir();
+        var configDir = NewQuietFlatListConfigDir();
         using var app = LaunchMaximized(configDir);
 
         // Locked, with a badge naming the level rather than the bare word "Level": before this
@@ -61,7 +60,7 @@ public sealed class QuestLoyaltyE2ETests : E2ETestBase
     public void An_entered_loyalty_level_survives_a_restart()
     {
         var (questName, _, trader, level) = E2EQuestData.FindLoyaltyGatedQuest();
-        var configDir = NewQuietConfigDir();
+        var configDir = NewQuietFlatListConfigDir();
 
         using (var app = LaunchMaximized(configDir))
         {
@@ -102,7 +101,7 @@ public sealed class QuestLoyaltyE2ETests : E2ETestBase
     public void A_level_entered_in_one_profile_does_not_reach_another()
     {
         var (questName, _, trader, level) = E2EQuestData.FindLoyaltyGatedQuest();
-        var configDir = NewQuietConfigDir();
+        var configDir = NewQuietFlatListConfigDir();
         using var app = LaunchMaximized(configDir);
 
         ProfileDrawerDriver.EnterLoyalty(app, trader, level);
@@ -137,7 +136,7 @@ public sealed class QuestLoyaltyE2ETests : E2ETestBase
     public void Unlocking_a_quest_moves_it_from_the_locked_chip_to_the_active_chip()
     {
         var (_, _, trader, level) = E2EQuestData.FindLoyaltyGatedQuest();
-        using var app = LaunchMaximized(NewQuietConfigDir());
+        using var app = LaunchMaximized(NewQuietFlatListConfigDir());
 
         app.SelectTab("TabQuests", "LstQuests");
         QuestTabDriver.SelectStatusChip(app, QuestStatusTags.All);
@@ -172,7 +171,7 @@ public sealed class QuestLoyaltyE2ETests : E2ETestBase
     public void The_row_badge_and_the_detail_badge_are_the_same_string_in_either_language()
     {
         var quest = FindCrossTraderLoyaltyQuest();
-        var configDir = NewQuietConfigDir();
+        var configDir = NewQuietFlatListConfigDir();
         E2EDb.SeedSetting(configDir, "app.language", nameof(AppLanguage.EN));
         using var app = LaunchMaximized(configDir);
 

@@ -19,13 +19,13 @@ namespace TarkovHelper.Tests;
 public sealed class KappaCollectorE2ETests : E2ETestBase
 {
     /// <summary>
-    /// A config dir with log monitoring off, so the machine's own EFT logs cannot switch the
-    /// profile out from under a test that seeded rows into one profile.
+    /// A quiet config dir (<see cref="E2ETestBase.NewQuietConfigDir"/>) with a flat quest list, in
+    /// English.
     /// </summary>
-    private string NewQuietConfigDir()
+    private string NewQuietFlatListConfigDir()
     {
-        var configDir = NewFlatListConfigDir();
-        E2EDb.SeedSetting(configDir, "app.logMonitoringEnabled", "False");
+        var configDir = NewQuietConfigDir();
+        E2EDb.SeedFlatQuestList(configDir);
         E2EDb.SeedSetting(configDir, "app.language", nameof(AppLanguage.EN));
         return configDir;
     }
@@ -53,7 +53,7 @@ public sealed class KappaCollectorE2ETests : E2ETestBase
         var total = E2EQuestData.KappaFlagCount();
         var first = collector.Traders[0];
 
-        var configDir = NewQuietConfigDir();
+        var configDir = NewQuietFlatListConfigDir();
         foreach (var quest in kappaQuests)
         {
             E2EDb.SeedQuestProgress(
@@ -110,7 +110,7 @@ public sealed class KappaCollectorE2ETests : E2ETestBase
     {
         var total = E2EQuestData.KappaFlagCount();
         var one = E2EQuestData.KappaQuests()[0];
-        var configDir = NewQuietConfigDir();
+        var configDir = NewQuietFlatListConfigDir();
 
         using (var app = LaunchMaximized(configDir))
         {
