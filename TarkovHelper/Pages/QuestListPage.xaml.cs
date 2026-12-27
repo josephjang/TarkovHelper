@@ -1578,35 +1578,26 @@ namespace TarkovHelper.Pages
             // list, so the section appears exactly when it has something to say instead of on a
             // term-per-kind condition.
             var requirementLines = BuildRequirementLines(task, pass);
-            RequirementsList.ItemsSource = requirementLines;
-            RequirementsSectionWrapper.Visibility =
-                requirementLines.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ShowBlock(RequirementsList, RequirementsSectionWrapper, requirementLines);
 
             // Prerequisites - show direct prerequisites with OR/AND grouping
             var prerequisiteGroups = PrerequisiteGroupViewModel.BuildFor(
                 task, _progressService.ResolveRequirementTask, quest => CreateQuestLink(quest, pass), _loc);
-            PrerequisitesList.ItemsSource = prerequisiteGroups;
-            PrerequisitesSectionWrapper.Visibility =
-                prerequisiteGroups.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ShowBlock(PrerequisitesList, PrerequisitesSectionWrapper, prerequisiteGroups);
 
             // Next Quests - the quests that this one leads to directly
             var nextQuests = QuestLinkViewModel.NextQuests(
                 task, _progressService.GetFollowUpQuests(task), _progressService.ResolveRequirementTask,
                 quest => CreateQuestLink(quest, pass), _unlockRank, _loc);
-            NextQuestsList.ItemsSource = nextQuests;
-            NextQuestsSectionWrapper.Visibility =
-                nextQuests.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ShowBlock(NextQuestsList, NextQuestsSectionWrapper, nextQuests);
 
             // The other choices: the ones that a completion fails go into the warning below the
             // action buttons, the rest into the last block.
             var (toFail, others) = pass.OtherChoicesOf(task);
-            FailsWarningList.ItemsSource =
-                toFail.Select(quest => CreateQuestLinkWithTrader(quest, pass)).ToList();
-            PnlFailsWarning.Visibility = toFail.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-            AlternativeQuestsList.ItemsSource =
-                others.Select(quest => CreateQuestLinkWithTrader(quest, pass)).ToList();
-            AlternativeQuestsSectionWrapper.Visibility =
-                others.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
+            ShowBlock(FailsWarningList, PnlFailsWarning,
+                toFail.Select(quest => CreateQuestLinkWithTrader(quest, pass)).ToList());
+            ShowBlock(AlternativeQuestsList, AlternativeQuestsSectionWrapper,
+                others.Select(quest => CreateQuestLinkWithTrader(quest, pass)).ToList());
 
             // Objectives Section
             UpdateObjectivesSection(task);
@@ -1627,6 +1618,17 @@ namespace TarkovHelper.Pages
             BtnComplete.Visibility = status == QuestStatus.Done ? Visibility.Collapsed : Visibility.Visible;
             BtnReset.Visibility = status == QuestStatus.Done || status == QuestStatus.Failed
                 ? Visibility.Visible : Visibility.Collapsed;
+        }
+
+        /// <summary>
+        /// Fills one block of the detail pane, and shows it only when it has rows. The two writes
+        /// stand together so that a block cannot be filled and left hidden.
+        /// </summary>
+        private static void ShowBlock<T>(
+            ItemsControl list, FrameworkElement block, IReadOnlyCollection<T> rows)
+        {
+            list.ItemsSource = rows;
+            block.Visibility = rows.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         private void CompleteButton_Click(object sender, RoutedEventArgs e)
