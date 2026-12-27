@@ -87,6 +87,28 @@ public sealed class E2EQuestDataTests
     }
 
     /// <summary>
+    /// The detail pane suite completes the quest, resets it, and expects it Active then: the
+    /// completion took the prerequisite with it, and nothing else holds the quest.
+    /// </summary>
+    [Fact]
+    public async Task Locked_quest_with_active_prereq_and_long_panes_exists()
+    {
+        var (questName, prereqName) = E2EQuestData.FindLockedQuestWithActivePrereqAndLongPanes();
+        await AssertLockedByOneActivePrereq(questName, prereqName);
+
+        var quests = QuestDbService.Instance.AllQuests.ToArray();
+        var quest = quests.Single(q => q.Name == questName);
+        var prereq = quests.Single(q => q.Name == prereqName);
+        Assert.All(new[] { quest, prereq }, q => Assert.True(q.Objectives!.Count >= 5, q.Name));
+
+        var service = ProgressServiceHarness.Create(new ProgressStoreFake(), AppProfile.PvpSeason, quests);
+        service.CompleteQuest(prereq);
+        Assert.Equal(
+            QuestStatus.Active,
+            service.GetStatus(quest, service.Snapshot, ProfileSettingsSnapshot.Defaults("fresh", 0)));
+    }
+
+    /// <summary>
     /// The map suite raises the level by one with the Map tab open and expects one more quest, so
     /// the level alone has to hold the quest back.
     /// </summary>
@@ -194,6 +216,8 @@ public sealed class E2EQuestDataTests
 
         // The app's traversal previews exactly the one guaranteed auto-failure.
         Assert.Equal(new[] { altName }, (await Cascade(questName)).Failures);
+        // The other way round too: the detail pane suite follows the warning's links there and back.
+        Assert.Equal(new[] { questName }, (await Cascade(altName)).Failures);
     }
 
     #region Kappa and Collector (feature-kappa-collector-1-1.spec.md)

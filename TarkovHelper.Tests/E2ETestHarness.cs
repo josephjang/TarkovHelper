@@ -444,11 +444,23 @@ internal sealed class AppDriver : IDisposable
 
     /// <summary>
     /// Finds a Text element (TextBlock) by its rendered text, optionally scoped under
-    /// another element, and returns it. TextBlock link "buttons" in this app are wired
-    /// via MouseLeftButtonDown, which UIA cannot invoke, so pair with ClickElement.
+    /// another element, and returns it. The quest names on the Items and Collector tabs
+    /// are TextBlocks wired via MouseLeftButtonDown, which UIA cannot invoke, so pair with
+    /// ClickElement.
     /// </summary>
     public AutomationElement WaitForTextElement(string text, string? scopeAutomationId = null,
         int timeoutSeconds = 30)
+        => WaitForNamedElement(ControlType.Text, text, scopeAutomationId, timeoutSeconds);
+
+    /// <summary>
+    /// Finds a link (a Hyperlink, as the quest detail pane has them) by its text under another
+    /// element. The text is the link alone, without what stands after it in the same TextBlock.
+    /// </summary>
+    public AutomationElement WaitForLink(string text, string scopeAutomationId, int timeoutSeconds = 30)
+        => WaitForNamedElement(ControlType.Hyperlink, text, scopeAutomationId, timeoutSeconds);
+
+    private AutomationElement WaitForNamedElement(
+        ControlType type, string text, string? scopeAutomationId, int timeoutSeconds)
     {
         var scope = scopeAutomationId == null ? _uiaRoot : WaitForElement(scopeAutomationId);
         AutomationElement? element = null;
@@ -456,19 +468,19 @@ internal sealed class AppDriver : IDisposable
         {
             element = scope.FindFirst(TreeScope.Descendants, new AndCondition(
                 new PropertyCondition(AutomationElement.NameProperty, text),
-                new PropertyCondition(AutomationElement.ControlTypeProperty, ControlType.Text)));
+                new PropertyCondition(AutomationElement.ControlTypeProperty, type)));
             return element != null;
         }, DateTime.UtcNow + TimeSpan.FromSeconds(timeoutSeconds),
-            () => $"text element '{text}' did not appear" +
+            () => $"{(type == ControlType.Text ? "text element" : "link")} '{text}' did not appear" +
                   (scopeAutomationId == null ? "" : $" under '{scopeAutomationId}'"));
         return element!;
     }
 
     /// <summary>
     /// Clicks an element with the real mouse (foregrounds the window first). Needed for
-    /// elements without InvokePattern: the app's TextBlock links handle
-    /// MouseLeftButtonDown directly. Requires the element to be on screen; scroll it
-    /// into view first (see ClickTextElementWithScroll).
+    /// elements without InvokePattern, such as a TextBlock that handles MouseLeftButtonDown
+    /// directly, and for a test that is about the mouse. Requires the element to be on
+    /// screen; scroll it into view first (see ClickWithScroll).
     /// </summary>
     public void ClickElement(AutomationElement element)
     {
@@ -523,16 +535,21 @@ internal sealed class AppDriver : IDisposable
     }
 
     /// <summary>
-    /// Clicks a TextBlock link that may sit outside its ScrollViewer's viewport: tries
-    /// the current scroll position first, then walks the viewer's scroll positions until
-    /// the element reports a clickable point.
+    /// Finds a TextBlock by its text and clicks it (see <see cref="ClickWithScroll"/>).
     /// </summary>
     public void ClickTextElementWithScroll(string text, string scopeAutomationId,
         string scrollViewerAutomationId)
+        => ClickWithScroll(WaitForTextElement(text, scopeAutomationId), scrollViewerAutomationId);
+
+    /// <summary>
+    /// Clicks an element that may sit outside its ScrollViewer's viewport: tries
+    /// the current scroll position first, then walks the viewer's scroll positions until
+    /// the element reports a clickable point.
+    /// </summary>
+    public void ClickWithScroll(AutomationElement element, string scrollViewerAutomationId)
     {
         var viewer = WaitForElement(scrollViewerAutomationId);
         var scroll = (ScrollPattern)viewer.GetCurrentPattern(ScrollPattern.Pattern);
-        var element = WaitForTextElement(text, scopeAutomationId);
 
         // The current scroll position first, since most links are already in view.
         if (TryClickElement(element)) return;
@@ -547,7 +564,31 @@ internal sealed class AppDriver : IDisposable
             }
         }
         throw new InvalidOperationException(
-            $"could not bring text element '{text}' into view inside '{scrollViewerAutomationId}'");
+            $"could not bring '{element.Current.Name}' into view inside '{scrollViewerAutomationId}'");
+    }
+
+    /// <summary>
+    /// Opens a link as a keyboard user does: Tab from the element with this id until the link has
+    /// the focus, and then Enter. Every key waits for the app window to be in front, as every
+    /// click does (see <see cref="EnsureForeground"/>).
+    /// </summary>
+    public void OpenWithKeyboard(string startAutomationId, AutomationElement link)
+    {
+        EnsureForeground();
+        WaitForElement(startAutomationId).SetFocus();
+
+        const int mostTabs = 60;
+        for (var tabs = 0; !link.Current.HasKeyboardFocus; tabs++)
+        {
+            Assert.True(tabs < mostTabs,
+                $"{mostTabs} presses of Tab from '{startAutomationId}' did not reach '{link.Current.Name}'");
+            EnsureForeground();
+            Win32.PressTab();
+            Thread.Sleep(50); // let the app move the focus before the next look at it
+        }
+
+        EnsureForeground();
+        Win32.PressEnter();
     }
 
     /// <summary>ClickElement, but false instead of throwing when the element is off screen.</summary>
@@ -1028,12 +1069,22 @@ internal static class Win32
     /// Presses and releases Escape as real keyboard input to the foreground window,
     /// for exercising a dialog's IsCancel keyboard path (InvokePattern cannot).
     /// </summary>
-    public static void PressEscape()
+    public static void PressEscape() => Press(VK_ESCAPE);
+
+    /// <summary>Presses and releases Tab, like <see cref="PressEscape"/>.</summary>
+    public static void PressTab() => Press(VK_TAB);
+
+    /// <summary>Presses and releases Enter, like <see cref="PressEscape"/>.</summary>
+    public static void PressEnter() => Press(VK_RETURN);
+
+    private static void Press(byte key)
     {
-        keybd_event(VK_ESCAPE, 0, 0, UIntPtr.Zero);
-        keybd_event(VK_ESCAPE, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
+        keybd_event(key, 0, 0, UIntPtr.Zero);
+        keybd_event(key, 0, KEYEVENTF_KEYUP, UIntPtr.Zero);
     }
 
+    private const byte VK_TAB = 0x09;
+    private const byte VK_RETURN = 0x0D;
     private const byte VK_CONTROL = 0x11;
     private const byte VK_ESCAPE = 0x1B;
     private const uint KEYEVENTF_KEYUP = 0x0002;

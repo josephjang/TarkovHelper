@@ -91,9 +91,7 @@ public sealed class QuestCascadeConfirmE2ETests : E2ETestBase
         Assert.False(app.IsElementVisible("BtnReset"), "quest gained a Reset button after dismissing");
 
         // The prerequisite is untouched too: its detail still offers Mark Complete.
-        app.ClickTextElementWithScroll(prereqName, "PrerequisitesList", "DetailScrollViewer");
-        WaitUntil(() => app.GetElementText("TxtDetailName") == prereqName,
-            $"detail panel to show prerequisite '{prereqName}'");
+        OpenQuestLink(app, prereqName, "PrerequisitesList");
         app.WaitForElementVisibility("BtnComplete", visible: true);
         Assert.False(app.IsElementVisible("BtnReset"), "prerequisite gained a Reset button after dismissing");
     }
@@ -117,9 +115,7 @@ public sealed class QuestCascadeConfirmE2ETests : E2ETestBase
         app.WaitForElementVisibility("BtnReset", visible: true);
 
         // The prerequisite was auto-completed with it (its detail offers Reset only).
-        app.ClickTextElementWithScroll(prereqName, "PrerequisitesList", "DetailScrollViewer");
-        WaitUntil(() => app.GetElementText("TxtDetailName") == prereqName,
-            $"detail panel to show prerequisite '{prereqName}'");
+        OpenQuestLink(app, prereqName, "PrerequisitesList");
         app.WaitForElementVisibility("BtnComplete", visible: false);
         app.WaitForElementVisibility("BtnReset", visible: true);
 
@@ -141,6 +137,8 @@ public sealed class QuestCascadeConfirmE2ETests : E2ETestBase
         using var app = LaunchMaximized(configDir);
 
         ShowQuestDetail(app, questName, "All");
+        // The warning beside Mark Complete lists the quest before the dialog does.
+        app.WaitForLink(altName, "FailsWarningList");
         var dialog = OpenCascadeDialog(app);
 
         // The red failed section previews exactly the one guaranteed alternative.
@@ -159,6 +157,10 @@ public sealed class QuestCascadeConfirmE2ETests : E2ETestBase
             $"'{questName}' Done row to persist");
         WaitUntil(() => E2EDb.ReadQuestProgress(configDir, altId) == "Failed",
             $"'{altName}' Failed row to persist");
+
+        // A failed quest is a record and no warning, so it moved to Other Choices.
+        app.WaitForLink(altName, "AlternativeQuestsList");
+        Assert.Empty(app.TryGetTextElements("FailsWarningList"));
     }
 
     [E2EFact]

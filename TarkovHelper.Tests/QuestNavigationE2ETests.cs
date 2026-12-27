@@ -37,10 +37,7 @@ public sealed class QuestNavigationE2ETests : E2ETestBase
     private static void NavigateToHiddenPrereq(AppDriver app, string questName, string prereqName)
     {
         ShowQuestDetail(app, questName, "Locked");
-
-        app.ClickTextElementWithScroll(prereqName, "PrerequisitesList", "DetailScrollViewer");
-        WaitUntil(() => app.GetElementText("TxtDetailName") == prereqName,
-            $"detail panel to show prerequisite '{prereqName}'");
+        OpenQuestLink(app, prereqName, "PrerequisitesList");
     }
 
     // ---------- tests ----------
