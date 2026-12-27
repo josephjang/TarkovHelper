@@ -68,7 +68,7 @@ namespace TarkovDBEditor.Services
                 // 1. tarkov.dev 캐시에서 Hideout 데이터 로드 (네트워크 요청 없음).
                 // The live fallback that used to sit here is gone: the JSON endpoint names a
                 // level's items and traders by id only, so filling it needs the item and trader
-                // caches too, which is exactly what 'Cache Tarkov Dev Data' does in one pass.
+                // caches too, which is exactly what the step 'fetch' does in one pass.
                 // Fetching a second copy here would also be a second answer to "how old is this
                 // data", which the refresh guards read.
                 progress?.Invoke("Loading hideout data from the tarkov.dev cache...");
@@ -77,7 +77,7 @@ namespace TarkovDBEditor.Services
                 if (stations == null || stations.Count == 0)
                 {
                     throw new InvalidOperationException(
-                        "tarkov.dev hideout cache is empty or missing. Run 'Debug > Cache Tarkov Dev Data' first.");
+                        "tarkov.dev hideout cache is empty or missing. Run the step 'fetch' first.");
                 }
 
                 logBuilder.AppendLine($"Hideout stations loaded: {stations.Count}");

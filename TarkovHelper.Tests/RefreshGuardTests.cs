@@ -75,7 +75,7 @@ public sealed class RefreshGuardTests
         var result = await fixture.RefreshAsync();
 
         Assert.False(result.Success);
-        Assert.Contains("Cache Tarkov Dev Data", result.ErrorMessage);
+        Assert.Contains("Run the step 'fetch'", result.ErrorMessage);
     }
 
     [Fact]
@@ -116,7 +116,7 @@ public sealed class RefreshGuardTests
     /// at the first message of the crawl, so this test never reaches the network.
     /// </summary>
     [Theory]
-    [InlineData("tarkov_dev_quests.json", "{\"Shape\":0,\"Quests\":[]}", "another version of the editor")]
+    [InlineData("tarkov_dev_quests.json", "{\"Shape\":0,\"Quests\":[]}", "another version of the pipeline")]
     [InlineData("tarkov_dev_quests.json", "{", "not a readable tarkov.dev cache file")]
     [InlineData("tarkov_dev_quests.json", null, "task cache is empty or missing")]
     [InlineData("tarkov_dev_traders.json", "{", "not a readable tarkov.dev cache file")]
@@ -236,7 +236,7 @@ public sealed class RefreshGuardTests
         var result = await fixture.RefreshAsync();
 
         Assert.False(result.Success);
-        Assert.Contains("Backfill external IDs from snapshot", result.ErrorMessage);
+        Assert.Contains("run the step 'prepare'", result.ErrorMessage);
     }
 
     [Fact]
@@ -1858,11 +1858,11 @@ public sealed class RefreshGuardTests
     [Fact]
     public async Task A_task_cache_written_before_fail_conditions_were_carried_still_runs()
     {
-        // The cache file shape changes with this field, and the editor keeps its caches on disk
+        // The cache file shape changes with this field, and a work directory keeps its caches on disk
         // between runs. A file written by an older build has no failConditions key at all, which
         // has to read back as "nothing fails it" rather than throw: the run then publishes the
         // bare AND row it always did and names the prerequisite it could not expand, and
-        // 'Debug > Cache Tarkov Dev Data' refills the field.
+        // the step 'fetch' refills the field.
         using var fixture = new RefreshPipelineFixture()
             .WithWikiPages(
                 ("Building Foundations", RefreshPipelineFixture.Page()),

@@ -173,9 +173,9 @@ namespace TarkovDBEditor.Services
                     if (cache.Shape != shape)
                     {
                         throw new InvalidOperationException(
-                            $"{path} was written by another version of the editor (shape {cache.Shape}, this "
+                            $"{path} was written by another version of the pipeline (shape {cache.Shape}, this "
                             + $"version reads shape {shape}), so values that a refresh publishes can be missing "
-                            + "from it. Run 'Debug > Cache Tarkov Dev Data'.");
+                            + "from it. Run the step 'fetch'.");
                     }
 
                     return read(cache);
@@ -230,7 +230,7 @@ namespace TarkovDBEditor.Services
             {
                 throw new InvalidOperationException(
                     $"{path} is not a readable tarkov.dev cache file ({ex.Message}). " +
-                    "Delete it and run 'Debug > Cache Tarkov Dev Data'.", ex);
+                    "Delete it and run the step 'fetch'.", ex);
             }
         }
 
