@@ -762,13 +762,21 @@ internal sealed class AppDriver : IDisposable
     /// Clicks the middle of an element with the real mouse while a drop-down list is open.
     /// <see cref="ClickElement"/> first raises the main window, and that closes the list. This one
     /// refuses to click when another program has the foreground, for the reason that
-    /// <see cref="EnsureForeground"/> gives.
+    /// <see cref="EnsureForeground"/> gives. A list slides open, so the click waits until the
+    /// element stands still. A place read before that belongs to another option at the click.
     /// </summary>
     public void ClickWhileListIsOpen(AutomationElement element)
     {
+        var rect = element.Current.BoundingRectangle; // physical screen px
+        PollUntil(() =>
+        {
+            var before = rect;
+            Thread.Sleep(100);
+            rect = element.Current.BoundingRectangle;
+            return rect == before;
+        }, "the element to stand still");
         Assert.True(Win32.VisibleTopLevelWindows(_process.Id).Contains(Win32.GetForegroundWindow()),
             "another program has the foreground, so no click was injected");
-        var rect = element.Current.BoundingRectangle; // physical screen px
         Win32.ClickAt((int)(rect.Left + rect.Width / 2), (int)(rect.Top + rect.Height / 2));
         Thread.Sleep(150);
     }
