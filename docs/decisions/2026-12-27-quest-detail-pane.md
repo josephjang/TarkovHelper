@@ -68,16 +68,15 @@ cannot open the other quest from there.
 
 **What exactly must I do?** The objectives are in a box that is 200 units high
 and has its own scrollbar (`ObjectivesScrollViewer`). The box is inside the
-scrolling part of the pane, so the player works two scrollbars. 16 quests have
-more than eight objectives, which do not fit even at one line each. Most
-objectives need more than one line. The text wraps at a fixed width of 260
-units, the default `maxWidth` of
-`WikiMarkupHelper.CreateRichTextBlockWithoutBullet`. That is about 37
-characters, and 974 of the 1,339 objectives are longer. By that estimate the
-objectives of 87 quests do not fit in the box. The fixed width also ignores the
-width of the pane. The user can drag the pane down to 250 units, and below about
-340 units the end of each line is cut off. In a wider pane the text still wraps
-at 260 units.
+scrolling part of the pane, so the player works two scrollbars. The text wraps at
+a fixed width of 260 units, the default `maxWidth` of
+`WikiMarkupHelper.CreateRichTextBlockWithoutBullet`. At that width 918 of the
+1,339 objectives need more than one line, and the objectives of 59 quests do not
+fit in the box. The fixed width also ignores the width of the pane. At the
+default width of 350 units, 60 quests have an objective whose end is cut off,
+and 192 when the pane shows its own scrollbar. The user can drag the pane down to
+250 units, and there almost every quest has one. In a wider pane the text still
+wraps at 260 units.
 
 **What does this quest lead to?** The app knows the answer and does not show it.
 `QuestDbService.BuildLeadsToReferences` fills `TarkovTask.LeadsTo` on every
@@ -415,9 +414,10 @@ Removal and wording:
   game's own words. The Japanese strings of the app already name a prerequisite
   in two ways (先行クエスト and 前提クエスト). Check the table before the
   release.
-- Problem states what fits in the objectives box. Those numbers come from the
-  layout values in the code and from the length of the text. Nobody measured
-  them in the running app.
+- Problem states how many quests have objectives that do not fit. Those numbers
+  come from a measurement outside the app, with the app's fonts, its styles and
+  its text code at the default font size, in English. Nobody counted them in the
+  running app.
 - A row in Next quests can read as "this quest opens that quest" although the
   listed quest waits for more (D5). Accepted: the badge of the row shows its
   real status.
