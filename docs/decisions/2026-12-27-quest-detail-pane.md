@@ -1,5 +1,12 @@
 # Change Proposal: Quest detail pane
 
+<!-- Draft state on 2026-12-27. Delete this comment before the proposal merges.
+     The maintainer chose D1, D4, D7 and D8. The maintainer also chose to include
+     R4, R9, R14 and the links of R12 for other choices.
+     The maintainer has not yet confirmed D2, D3, D5, D6, D9, D10, R15 or the
+     wording table of R14. The author of the draft proposed them.
+     No design review has run, and nobody has approved the draft. -->
+
 ## Summary
 
 The Quests tab shows the selected quest in a detail pane at the right of the
