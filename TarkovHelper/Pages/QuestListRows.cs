@@ -65,7 +65,9 @@ namespace TarkovHelper.Pages
         /// <summary>
         /// The numbers of the section headers. They are the status chips' own count
         /// (<see cref="QuestListFilter.CountByStatusTag"/>) run once per section with the chips'
-        /// criteria, so the headers add up to the chips whatever the filter bar says.
+        /// criteria, so the counts of all sections add up to the chips whatever the filter bar
+        /// says. The headers on screen can add up to less, because <see cref="Build"/> shows no
+        /// header for a section without a quest to show.
         /// </summary>
         public static IReadOnlyDictionary<LoyaltySection, QuestSectionCounts> CountSections(
             IReadOnlyList<QuestViewModel> viewModels, QuestFilterCriteria criteria)
