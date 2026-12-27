@@ -9,8 +9,8 @@ namespace TarkovHelper.Tests;
 /// <summary>
 /// A throwaway copy of everything a refresh reads: the wiki quest cache, the tarkov.dev task and
 /// trader caches, and a database to start from. Lets the real
-/// <see cref="RefreshDataService"/> run end to end without a network or the editor's own
-/// working folder.
+/// <see cref="RefreshDataService"/> run end to end without a network or a prepared work
+/// directory.
 /// </summary>
 internal sealed class RefreshPipelineFixture : IDisposable
 {
@@ -27,7 +27,7 @@ internal sealed class RefreshPipelineFixture : IDisposable
 
     public string BasePath { get; }
 
-    /// <summary>What the editor calls its working folder: the caches and the logs live under it.</summary>
+    /// <summary>The <c>wiki_data</c> folder of the work directory: the caches and the logs live under it.</summary>
     public string WikiDataDir => Path.Combine(BasePath, "wiki_data");
 
     public string CacheDir { get; }

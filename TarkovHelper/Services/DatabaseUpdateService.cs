@@ -227,7 +227,7 @@ public sealed class DatabaseUpdateService : IDisposable
     /// 버전"을 적어 두는 북마크이므로 토큰 한 줄만 담는다.
     /// <para>
     /// Only the first non-blank line is the token, which is how the publisher
-    /// (TarkovDBEditor's DataPublishService) reads the same file. Reading the whole file
+    /// (TarkovDataPipeline's DataPublishService) reads the same file. Reading the whole file
     /// instead would turn any trailing line into part of the version, making the
     /// bookmark compare unequal to every published version and re-download the whole
     /// database on every check.

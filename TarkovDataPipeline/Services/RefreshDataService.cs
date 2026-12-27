@@ -393,7 +393,7 @@ namespace TarkovDBEditor.Services
         {
             // tarkov.dev 데이터로 enrichment (캐시 우선)
             // Read before the crawl, not after it: a missing file or one of another version of the
-            // editor should cost the operator a message, not an hour of network.
+            // pipeline should cost the operator a message, not an hour of network.
             progress?.Invoke("Loading tarkov.dev item data (from cache)...");
             using var devService = new TarkovDevDataService(_wikiDataDir);
             var devItems = await devService.LoadCachedItemsAsync(cancellationToken);
@@ -566,9 +566,9 @@ namespace TarkovDBEditor.Services
         }
 
         /// <summary>
-        /// Refuses the run when an item with a game record has no icon file. The error goes into a
-        /// dialog and names only the first items, so the run log gets all of them first, each with
-        /// its picture link and the file name that a picture added by hand must have.
+        /// Refuses the run when an item with a game record has no icon file. The error message
+        /// names only the first items, so the run log gets all of them first, each with its
+        /// picture link and the file name that a picture added by hand must have.
         /// </summary>
         internal static void RequireGameItemIcons(
             IEnumerable<WikiItem> gameItems,

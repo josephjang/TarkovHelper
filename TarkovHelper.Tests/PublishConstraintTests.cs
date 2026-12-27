@@ -478,10 +478,10 @@ public sealed class PublishConstraintTests : IDisposable
         return root;
     }
 
-    /// <summary>The editor's build output: the candidate a publish reads from.</summary>
+    /// <summary>The work directory of a refresh: the candidate a publish reads from.</summary>
     private string NewSource(string candidatePath)
     {
-        var dir = _temp.NewFolder("editor-output");
+        var dir = _temp.NewFolder("work-directory");
         File.Copy(candidatePath, Path.Combine(dir, DatabaseFile));
         return dir;
     }
@@ -496,7 +496,7 @@ public sealed class PublishConstraintTests : IDisposable
     public async Task A_candidate_that_fails_the_constraints_fails_the_comparison()
     {
         // A hard block, not a warning: the comparison reports no changes to publish and names
-        // the rule, and the window never offers the Publish button for a failed comparison.
+        // the rule, and the step 'publish' writes nothing after a failed comparison.
         var candidate = NewCandidate(CurrentSchema, Quest("Stirrup", faction: "BEAR"));
         var repo = NewRepo(TestSqlite.BuildDatabase("CREATE TABLE Marker (Name TEXT);"));
 
@@ -511,9 +511,9 @@ public sealed class PublishConstraintTests : IDisposable
     [Fact]
     public async Task A_candidate_that_fails_the_constraints_publishes_nothing()
     {
-        // The gate the comparison cannot be: a comparison can be minutes old, and the editor
-        // writes to its own build output. Reached with a comparison taken while the candidate
-        // was still clean, which is the only way this state occurs in the window.
+        // The gate the comparison cannot be: the database in the work directory can change after
+        // the comparison read it. Reached with a comparison taken while the candidate was still
+        // clean, because a comparison of the changed database fails.
         var candidate = NewCleanCandidate();
         var endpoint = TestSqlite.BuildDatabase("CREATE TABLE Marker (Name TEXT);");
         var repo = NewRepo(endpoint);
@@ -523,7 +523,7 @@ public sealed class PublishConstraintTests : IDisposable
         var comparison = await service.CompareAsync();
         Assert.True(comparison.Success, comparison.ErrorMessage);
 
-        // The desync arrives after the comparison, exactly as a hand edit in another window
+        // The desync arrives after the comparison, exactly as a hand edit in the editor
         // would.
         await RunAsync(
             Path.Combine(source, DatabaseFile),
@@ -546,11 +546,12 @@ public sealed class PublishConstraintTests : IDisposable
     [Fact]
     public async Task An_endpoint_that_fails_the_constraints_is_not_published()
     {
-        // With no build output, the endpoint copy is what a repair would stamp and describe.
+        // With no database in the work directory, the endpoint copy is what a repair would stamp
+        // and describe.
         var repo = NewRepo(File.ReadAllBytes(
             NewCandidate(CurrentSchema, Quest("Stirrup", faction: "BEAR"))));
 
-        using var service = new DataPublishService(_temp.NewFolder("empty-editor-output"), repo);
+        using var service = new DataPublishService(_temp.NewFolder("empty-work-directory"), repo);
         var comparison = await service.CompareAsync();
         // The comparison passes: there is no source database to check, and the endpoint is what
         // the publish will read.

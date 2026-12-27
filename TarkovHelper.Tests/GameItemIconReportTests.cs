@@ -9,8 +9,8 @@ using TarkovDBEditor.Services;
 namespace TarkovHelper.Tests;
 
 /// <summary>
-/// What a refused run tells the operator about the game items that got no icon. The error is
-/// shown in a dialog and stays short, so the run log is the only place that names every item.
+/// What a refused run tells the operator about the game items that got no icon. The error
+/// message names only the first items, so the run log is the only place that names every item.
 /// </summary>
 public sealed class GameItemIconReportTests : IDisposable
 {

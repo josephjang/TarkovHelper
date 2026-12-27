@@ -11,8 +11,8 @@ namespace TarkovHelper.Tests;
 /// Three places spell it: the SQL expression in <c>QuestDbService.LoadBaseQuestsAsync</c> that a
 /// build applies when the column is absent, <c>QuestDbService.GenerateNormalizedName</c> that the
 /// same build applies when the column exists but a row's value is NULL, and
-/// <c>QuestNormalizedName.SqlForm</c> that TarkovDBEditor writes the stored column from. They
-/// cannot share code (TarkovHelper depends on nothing in the editor, and the SQL runs inside
+/// <c>QuestNormalizedName.SqlForm</c> that TarkovDataPipeline writes the stored column from. They
+/// cannot share code (TarkovHelper depends on nothing in the pipeline, and the SQL runs inside
 /// SQLite), so nothing but a test can hold them together.
 /// </para>
 /// <para>
@@ -42,7 +42,7 @@ public sealed class QuestNameNormalizationParityTests
     public void The_apps_fallback_spells_a_name_the_one_agreed_way(string name, string expected)
     {
         Assert.Equal(expected, QuestDbService.GenerateNormalizedName(name));
-        // ... and the editor writes the stored column the same way.
+        // ... and the pipeline writes the stored column the same way.
         Assert.Equal(expected, QuestNormalizedName.SqlForm(name));
     }
 
