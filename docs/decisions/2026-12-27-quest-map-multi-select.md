@@ -128,7 +128,8 @@ The counts:
 - R3: The counts change in the same refresh as the status chips. They follow a
   change of another filter, of quest progress, of the profile values that
   decide a quest's status, and of the database. They also change while the list
-  of options is open.
+  of options is open. A refresh keeps the list open. It also keeps the focused
+  option and the scroll position.
 - R4: An option with the count 0 is drawn dimmed. The user can still select it,
   because its count changes with the other filters.
 
@@ -210,6 +211,8 @@ Persistence, wording and tests:
   - the control: selecting with the mouse and with the keyboard, "Clear", the
     text of the closed control for no, one and several options, and the dimmed
     option (R4, R8, R9, R11)
+  - a refresh while the list is open: it stays open, with the same focused option
+    and new counts (R3)
   - the width of the filter bar at the minimum window, in each language, and
     that the closed control shows "All Maps" and "Any location" without a cut
     (R12)
