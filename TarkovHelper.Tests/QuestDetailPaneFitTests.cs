@@ -30,8 +30,9 @@ public sealed class QuestDetailPaneFitTests
 {
     /// <summary>
     /// Every kind of row at the smallest width of the pane, in every language and at every font
-    /// size of the settings, with the pane's own scrollbar taking its part of the width. The
-    /// texts are the longest ones of the published data.
+    /// size of the settings, with the pane's own scrollbar taking its part of the width. The names
+    /// of quests, items and traders are the widest ones that the app shows from the published data
+    /// in each language, with the English name where the data has no translation.
     /// </summary>
     [Theory]
     [MemberData(nameof(QuestListFitTests.LanguagesAndFontSizes), MemberType = typeof(QuestListFitTests))]
@@ -243,8 +244,7 @@ public sealed class QuestDetailPaneFitTests
 
     private static string LongestQuest(AppLanguage language) => language switch
     {
-        AppLanguage.KO => "더 높은 곳을 향해! - 파트 1 [PVP ZONE]",
-        AppLanguage.JA => "The Huntsman Path - Evil Watchman",
+        AppLanguage.KO => "더 높은 곳을 향해! - 파트 6 [PVP ZONE]",
         _ => "The Survivalist Path - Unprotected but Dangerous",
     };
 
@@ -257,8 +257,7 @@ public sealed class QuestDetailPaneFitTests
 
     private static string LongestTrader(AppLanguage language) => language switch
     {
-        AppLanguage.KO => "피스키퍼",
-        AppLanguage.JA => "BTR 運転手",
+        AppLanguage.KO => "BTR 조종수",
         _ => "Peacekeeper",
     };
 
