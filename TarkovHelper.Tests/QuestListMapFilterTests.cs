@@ -46,7 +46,7 @@ public sealed class QuestListMapFilterTests : IDisposable
     {
         var store = _stores.NewStore();
         store.SetSetting(MapSetting, stored);
-        SettingsInstance.SetValue(null, SettingsOver(store));
+        SettingsInstance.SetValue(null, QuestListGroupingSettingsTests.Open(store));
 
         var shown = StaThread.Run(() =>
         {
@@ -59,7 +59,7 @@ public sealed class QuestListMapFilterTests : IDisposable
 
         Assert.Equal(closedText, shown);
         Assert.Equal(storedAgain, store.GetSetting(MapSetting));
-        Assert.Equal(storedAgain, SettingsOver(store).Map);
+        Assert.Equal(storedAgain, QuestListGroupingSettingsTests.Open(store).Map);
     }
 
     /// <summary>
@@ -142,14 +142,6 @@ public sealed class QuestListMapFilterTests : IDisposable
         Assert.Contains("UpdateStatusChips(criteria);", apply);
         Assert.Contains("MapFilter.ShowCounts(", apply);
         Assert.Contains("QuestListFilter.CountByMapOption(_allQuestViewModels, criteria, MapFilter.OptionKeys)", apply);
-    }
-
-    /// <summary>A settings object over <paramref name="store"/>, as a fresh start would build it.</summary>
-    private static QuestListSettings SettingsOver(UserDataDbService store)
-    {
-        var settings = TestReflection.Uninitialized<QuestListSettings>();
-        TestReflection.SetPrivateField(settings, "_userDataDb", store);
-        return settings;
     }
 
     /// <summary>
