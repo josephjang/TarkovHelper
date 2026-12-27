@@ -428,6 +428,7 @@ public partial class LocalizationService
     // Every text that the detail pane writes itself. Quest names, item names and objectives come
     // from the data. "OR", "FIR", "LL" and the status words stay English in every language, so
     // they have no string here (2026-12-27-quest-detail-pane.md, R14).
+    // The Reset button and the map label reuse the shared "Reset" and "MapLabel" properties.
 
     /// <summary>Stands in the pane while no quest is selected.</summary>
     public string QuestDetailEmpty => CurrentLanguage switch
@@ -450,13 +451,6 @@ public partial class LocalizationService
         _ => "Mark Complete"
     };
 
-    public string QuestDetailResetButton => CurrentLanguage switch
-    {
-        AppLanguage.KO => "리셋",
-        AppLanguage.JA => "リセット",
-        _ => "Reset"
-    };
-
     public string QuestDetailTraderLabel => CurrentLanguage switch
     {
         AppLanguage.KO => "트레이더:",
@@ -469,13 +463,6 @@ public partial class LocalizationService
         AppLanguage.KO => "상태:",
         AppLanguage.JA => "ステータス:",
         _ => "Status:"
-    };
-
-    public string QuestDetailMapLabel => CurrentLanguage switch
-    {
-        AppLanguage.KO => "맵:",
-        AppLanguage.JA => "マップ:",
-        _ => "Map:"
     };
 
     public string QuestDetailObjectives => CurrentLanguage switch

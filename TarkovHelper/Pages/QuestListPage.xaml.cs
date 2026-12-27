@@ -372,11 +372,11 @@ namespace TarkovHelper.Pages
 
             BtnWiki.Content = _loc.QuestDetailWikiButton;
             BtnComplete.Content = _loc.QuestDetailCompleteButton;
-            BtnReset.Content = _loc.QuestDetailResetButton;
+            BtnReset.Content = _loc.Reset;
 
             TxtDetailTraderLabel.Text = _loc.QuestDetailTraderLabel;
             TxtDetailStatusLabel.Text = _loc.QuestDetailStatusLabel;
-            TxtDetailMapLabel.Text = _loc.QuestDetailMapLabel;
+            TxtDetailMapLabel.Text = _loc.MapLabel;
 
             TxtRequiredItemsHeader.Text = _loc.QuestDetailRequiredItems;
             TxtRequirementsHeader.Text = _loc.QuestDetailRequirements;
