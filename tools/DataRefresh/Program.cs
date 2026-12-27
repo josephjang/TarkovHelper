@@ -89,6 +89,7 @@ public static class Program
                 + "Use letters, digits and . - _ + only, for example 1.0.11.");
         }
 
+        var workDirectory = Path.GetFullPath(positional[0], currentDirectory);
         string? repositoryRoot = null;
         if (repository != null)
         {
@@ -105,7 +106,14 @@ public static class Program
                     + "Run the program inside the repository, or give its root with --repo.");
         }
 
-        var workDirectory = Path.GetFullPath(positional[0], currentDirectory);
+        var unusable = new[] { workDirectory, repositoryRoot }.FirstOrDefault(HasSemicolon);
+        if (unusable != null)
+        {
+            return Fail(
+                $"The pipeline cannot open a database below {unusable}, because the path has a semicolon. "
+                + "Use a folder without one in its path.");
+        }
+
         var refresh = new RefreshSteps(workDirectory, repositoryRoot, version, output, error);
         return await refresh.RunAsync(steps) ? 0 : StepFailed;
 
@@ -115,6 +123,10 @@ public static class Program
             error.Write(Usage);
             return BadCommandLine;
         }
+
+        // The pipeline puts the path of a database unescaped into a connection string, where a
+        // semicolon ends the value.
+        static bool HasSemicolon(string? path) => path != null && path.Contains(';');
     }
 
     /// <summary>Reads the value of the option at <paramref name="i"/>. Another option is no value.</summary>

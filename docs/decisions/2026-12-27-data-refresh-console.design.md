@@ -213,7 +213,10 @@ holds `TarkovHelper.sln`. `--repo` names another root (TD9).
 before the first step. An unknown step, a missing work directory or a missing
 value of an option ends the program with code 2 and a usage text. So does a
 version token with a character that the channel cannot publish, or a `--repo` path
-that is not the root of the repository. The program checks an option also when no
+that is not the root of the repository. A semicolon in the path of the work
+directory or of the repository ends the program in the same way. The services
+write the path of a database into a connection string without an escape, and a
+semicolon ends the value there. The program checks an option also when no
 given step uses it, and it accepts a valid one. A step that fails ends the
 program with code 1, and the later steps do not run. Each progress message is one
 line with the time and the step. A result that reports a failure prints its whole
@@ -573,7 +576,8 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
 - R1, R4: Unit, in `DataRefreshConsoleTests`. A command line with an unknown
   step, without a work directory or with `--version` and no value gives code 2
   and runs no step. So does a token that the channel cannot publish, or a wrong
-  `--repo` path, also when no given step uses the option. A step that fails gives
+  `--repo` path, also when no given step uses the option. So does a work directory
+  or a repository with a semicolon in its path. A step that fails gives
   code 1, and the next step does not run. Each of `refresh`, `hideout`, `compare`
   and `publish` fails in a work directory without a database, names `prepare`, and
   writes nothing.
