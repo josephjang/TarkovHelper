@@ -729,6 +729,54 @@ internal sealed class AppDriver : IDisposable
         return window!;
     }
 
+    /// <summary>
+    /// Waits for an element in any visible window of the app. An open drop-down list is a window of
+    /// its own without a title, and is not reliably a UIA descendant of the main window.
+    /// </summary>
+    public AutomationElement WaitForElementInAnyWindow(string automationId, int timeoutSeconds = 30)
+    {
+        AutomationElement? element = null;
+        PollUntil(() =>
+        {
+            element = Win32.VisibleTopLevelWindows(_process.Id)
+                .Select(hwnd =>
+                {
+                    try
+                    {
+                        return AutomationElement.FromHandle(hwnd).FindFirst(TreeScope.Descendants,
+                            new PropertyCondition(AutomationElement.AutomationIdProperty, automationId));
+                    }
+                    catch (ElementNotAvailableException)
+                    {
+                        return null; // the window closed between the two calls
+                    }
+                })
+                .FirstOrDefault(found => found != null);
+            return element != null;
+        }, DateTime.UtcNow + TimeSpan.FromSeconds(timeoutSeconds),
+            () => $"element '{automationId}' did not appear in any window of the app");
+        return element!;
+    }
+
+    /// <summary>
+    /// Clicks the middle of an element with the real mouse while a drop-down list is open.
+    /// <see cref="ClickElement"/> first raises the main window, and that closes the list. This one
+    /// refuses to click when another program has the foreground, for the reason that
+    /// <see cref="EnsureForeground"/> gives.
+    /// </summary>
+    public void ClickWhileListIsOpen(AutomationElement element)
+    {
+        Assert.True(Win32.VisibleTopLevelWindows(_process.Id).Contains(Win32.GetForegroundWindow()),
+            "another program has the foreground, so no click was injected");
+        var rect = element.Current.BoundingRectangle; // physical screen px
+        Win32.ClickAt((int)(rect.Left + rect.Width / 2), (int)(rect.Top + rect.Height / 2));
+        Thread.Sleep(150);
+    }
+
+    /// <summary>Whether an item of a list reports itself selected (SelectionItemPattern).</summary>
+    public static bool IsSelected(AutomationElement item)
+        => ((SelectionItemPattern)item.GetCurrentPattern(SelectionItemPattern.Pattern)).Current.IsSelected;
+
     /// <summary>Whether a visible top-level window with the exact title exists right now.</summary>
     public bool HasAppWindow(string title)
         => Win32.FindTopLevelWindow(_process.Id, title) != IntPtr.Zero;
@@ -1016,19 +1064,22 @@ internal static class Win32
 
     /// <summary>Finds a visible top-level window of the process with the exact title.</summary>
     public static IntPtr FindTopLevelWindow(int processId, string title)
+        => VisibleTopLevelWindows(processId).FirstOrDefault(hwnd =>
+        {
+            var text = new StringBuilder(256);
+            GetWindowText(hwnd, text, text.Capacity);
+            return text.ToString() == title;
+        });
+
+    /// <summary>The visible top-level windows of the process, the topmost first.</summary>
+    public static List<IntPtr> VisibleTopLevelWindows(int processId)
     {
-        var found = IntPtr.Zero;
+        var found = new List<IntPtr>();
         EnumWindows((hwnd, _) =>
         {
             GetWindowThreadProcessId(hwnd, out var windowPid);
-            if (windowPid != processId || !IsWindowVisible(hwnd)) return true;
-
-            var text = new StringBuilder(256);
-            GetWindowText(hwnd, text, text.Capacity);
-            if (text.ToString() != title) return true;
-
-            found = hwnd;
-            return false;
+            if (windowPid == processId && IsWindowVisible(hwnd)) found.Add(hwnd);
+            return true;
         }, IntPtr.Zero);
         return found;
     }
