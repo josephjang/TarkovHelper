@@ -469,6 +469,7 @@ public sealed class PublishConstraintTests : IDisposable
     {
         var root = _temp.NewFolder("repo");
         Directory.CreateDirectory(Path.Combine(root, "TarkovHelper", "Assets"));
+        TestMapFiles.WritePublished(root);
 
         var channel = Path.Combine(root, "data", "v1");
         Directory.CreateDirectory(channel);

@@ -319,7 +319,9 @@ public class DataPublishService : IDisposable
     public sealed record FileGroupComparison(
         IReadOnlyList<FileChangeInfo> Changes, int Added, int Updated, int Unchanged)
     {
-        /// <summary>A group with nothing to survey, i.e. one whose source folder is not there.</summary>
+        /// <summary>
+        /// A group with nothing to survey, i.e. one whose folder in the work directory is not there.
+        /// </summary>
         public static readonly FileGroupComparison Empty =
             new(Array.Empty<FileChangeInfo>(), Added: 0, Updated: 0, Unchanged: 0);
 
@@ -1039,10 +1041,7 @@ public class DataPublishService : IDisposable
         var sourceConfigPath = SourceMapConfigsPath;
         var targetConfigPath = Path.Combine(_targetBasePath, "DB", "Data", "map_configs.json");
 
-        if (!File.Exists(sourceConfigPath))
-        {
-            return;
-        }
+        if (!File.Exists(sourceConfigPath)) throw MissingInRepository("map configuration", sourceConfigPath);
 
         result.SourceMapConfigsHash = await ComputeFileHashAsync(sourceConfigPath);
 
@@ -1062,11 +1061,12 @@ public class DataPublishService : IDisposable
     /// many it would leave alone. Reports the answer as its return value, so the group a
     /// count belongs to is decided by the call site rather than by a callback.
     /// <para>
-    /// A group whose source folder is not there counts nothing. The source only
-    /// grows a group's folder once that group's producer has run, and an absent folder is
-    /// nothing to publish rather than a failure. Files present only on the target side are
-    /// likewise nothing: this tool copies, and never deletes what a previous release
-    /// shipped.
+    /// A group of the work directory whose folder is not there counts nothing: the folder
+    /// appears only when the step that fills it has run. The folders of a group from the
+    /// repository are tracked, so a missing one is a wrong path. It fails the comparison,
+    /// because edited files would otherwise be reported as unchanged. Files present only on
+    /// the target side are nothing: this tool copies, and never deletes what a previous
+    /// release shipped.
     /// </para>
     /// </summary>
     private async Task<FileGroupComparison> CompareFilesAsync(AssetGroup group, Action<string>? progress)
@@ -1076,7 +1076,11 @@ public class DataPublishService : IDisposable
         var sourceDir = SourceDirFor(group);
         var targetDir = TargetDirFor(group);
 
-        if (!Directory.Exists(sourceDir)) return FileGroupComparison.Empty;
+        if (!Directory.Exists(sourceDir))
+        {
+            if (group.FromRepository) throw MissingInRepository(group.Label, sourceDir);
+            return FileGroupComparison.Empty;
+        }
 
         var sourceFiles = Directory.GetFiles(sourceDir, group.Pattern, SearchOption.TopDirectoryOnly);
 
@@ -1143,6 +1147,10 @@ public class DataPublishService : IDisposable
 
         return new FileGroupComparison(changes, added, updated, unchanged);
     }
+
+    /// <summary>The failure of a comparison that does not find a tracked source of the repository.</summary>
+    private static InvalidOperationException MissingInRepository(string label, string path) =>
+        new($"The source of the {label} is missing in the repository: {path}");
 
     /// <summary>
     /// Takes each changed item icon whose item is not in the published database out of

@@ -312,7 +312,8 @@ steps is the order of `PublishAsync` today.
 configuration becomes `TarkovDBEditor/Resources` below the root of the repository.
 `DataPublishService` already receives that root, so the publish reads the
 tracked files and needs no new parameter (TD5). The constructor without
-parameters goes with the window.
+parameters goes with the window. The comparison fails when one of these sources
+is missing in the repository. No step writes them, so the path is then wrong.
 
 ### The two repairs
 
@@ -447,8 +448,12 @@ pipeline tests runs it.
 - `TarkovHelper.Tests/RefreshGuardTests.cs`, `TarkovDevCacheShapeTests.cs`
   (messages)
 - `TarkovHelper.Tests/BsgIdBackfillTests.cs` (removed)
-- `TarkovHelper.Tests/PublishedDataContentTests.cs`,
-  `PublishConstraintTests.cs` (comments that name the removed service)
+- `TarkovHelper.Tests/PublishedDataContentTests.cs` (comments that name the
+  removed service)
+- `TarkovHelper.Tests/PublishConstraintTests.cs` (comments that name the removed
+  service, the map files of its repository)
+- `TarkovHelper.Tests/TestMapFiles.cs` (new, the map files of a repository in a
+  test)
 - `CLAUDE.md`, `AGENTS.md`, `docs/database-update-mechanism.md`,
   `docs/database-schema.md`, `docs/README.md`
 - `docs/decisions/2026-12-26-quest-data-refresh-1-3.md` (the supersede note)
@@ -598,6 +603,9 @@ dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
 - R8: Unit. A publish of a changed database leaves an index with carriage
   returns byte-identical. A publish writes a missing index, and it repairs an
   index that names another data format.
+- Map files: Unit, in `DataPublishChannelTests`. A comparison fails and names the
+  path when the folder of the drawings, the folder of the marker icons or the
+  map configuration is missing in the repository.
 - R9, R10, R11: Manual. Start the editor on a prepared work directory. Check
   the menus against R9, open each window that stays, and check the title. In
   the Quest Requirements Validator, check that the item icons show. Open the

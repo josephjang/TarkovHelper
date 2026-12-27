@@ -70,6 +70,7 @@ public sealed class DataPublishChannelTests : IDisposable
     {
         var root = _temp.NewFolder("repo");
         Directory.CreateDirectory(Path.Combine(root, "TarkovHelper", "Assets"));
+        TestMapFiles.WritePublished(root);
         return root;
     }
 
@@ -923,7 +924,7 @@ public sealed class DataPublishChannelTests : IDisposable
         Assert.False(File.Exists(Path.Combine(ChannelDir(repo, 1), ManifestFile)));
         Assert.False(File.Exists(Path.Combine(ChannelDir(repo, 1), VersionFile)));
         Assert.False(File.Exists(IndexPath(repo)));
-        Assert.False(File.Exists(Path.Combine(AssetsDir(repo), "DB", "Data", "map_configs.json")));
+        Assert.Equal("{}", File.ReadAllText(Path.Combine(AssetsDir(repo), "DB", "Data", "map_configs.json")));
     }
 
     [Fact]
@@ -1359,11 +1360,11 @@ public sealed class DataPublishChannelTests : IDisposable
     }
 
     [Fact]
-    public async Task A_group_whose_source_folder_is_missing_counts_nothing()
+    public async Task An_icon_group_whose_source_folder_is_missing_counts_nothing()
     {
-        // The source legitimately has no folder for a group until that group's
-        // producer has run once. That is nothing to publish, not a comparison failure and
-        // not a change.
+        // The work directory legitimately has no folder for an icon group until the step that
+        // fills it has run once. That is nothing to publish, not a comparison failure and not a
+        // change.
         var repo = NewRepo();
         var source = PublishedRepoWithSource(repo);
 
@@ -1371,18 +1372,34 @@ public sealed class DataPublishChannelTests : IDisposable
         var comparison = await service.CompareAsync();
 
         Assert.True(comparison.Success, comparison.ErrorMessage);
-        Assert.Equal(0, comparison.MapSvg.Added);
-        Assert.Equal(0, comparison.MapSvg.Updated);
-        Assert.Equal(0, comparison.MapSvg.Unchanged);
-        Assert.Empty(comparison.MapSvg.Changes);
-        Assert.Equal(0, comparison.MarkerIcon.Added);
-        Assert.Empty(comparison.MarkerIcon.Changes);
-        Assert.Equal(0, comparison.ItemIcon.Added);
-        Assert.Empty(comparison.ItemIcon.Changes);
-        Assert.Equal(0, comparison.HideoutIcon.Added);
-        Assert.Empty(comparison.HideoutIcon.Changes);
+        foreach (var group in new[] { comparison.ItemIcon, comparison.HideoutIcon })
+        {
+            Assert.Equal((0, 0, 0), (group.Added, group.Updated, group.Unchanged));
+            Assert.Empty(group.Changes);
+        }
         Assert.False(comparison.HasAnyChanges);
         Assert.Equal(0, comparison.TotalChanges);
+    }
+
+    [Theory]
+    [InlineData("Maps")]
+    [InlineData("Icons")]
+    [InlineData("Data/map_configs.json")]
+    public async Task A_missing_map_source_of_the_repository_fails_the_comparison(string source)
+    {
+        // These files are tracked and no step writes them, so a missing one is a wrong path. A
+        // comparison that counts nothing would report edited map files as unchanged.
+        var repo = NewRepo();
+        var work = PublishedRepoWithSource(repo);
+        var path = Path.Combine(new[] { repo, "TarkovDBEditor", "Resources" }.Concat(source.Split('/')).ToArray());
+        if (Directory.Exists(path)) Directory.Delete(path);
+        else File.Delete(path);
+
+        using var service = new DataPublishService(work, repo);
+        var comparison = await service.CompareAsync();
+
+        Assert.False(comparison.Success);
+        Assert.Contains($"missing in the repository: {path}", comparison.ErrorMessage);
     }
 
     [Fact]
@@ -1510,7 +1527,7 @@ public sealed class DataPublishChannelTests : IDisposable
         var source = PublishedRepoWithSource(repo);
         WriteAsset(Path.Combine(source, "Resources", "Maps"), "map.svg", "<svg/>");
         WriteAsset(Path.Combine(source, "Resources", "Icons"), "marker.webp", "marker");
-        WriteAsset(Path.Combine(source, "Resources", "Data"), "map_configs.json", "{}");
+        WriteAsset(Path.Combine(source, "Resources", "Data"), "map_configs.json", "{\"maps\":[]}");
 
         using var service = new DataPublishService(source, repo);
 
