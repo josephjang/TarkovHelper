@@ -1,0 +1,483 @@
+# Technical Design: Data refresh console
+
+Product Requirements: [Data refresh console](2026-12-27-data-refresh-console.requirements.md)
+
+## Summary
+
+Fourteen service files of TarkovDBEditor hold the pipeline from collection to
+publish. They move, without a changed line, into a new class library,
+`TarkovDataPipeline`, that targets `net8.0`. A new console project,
+`tools/DataRefresh`, calls the library. The editor and the tests refer to the
+library. The editor loses the handlers of eight menu commands and the publish
+window. The only use of WPF in the pipeline, a function that cuts a picture,
+goes. The publish service gets two repairs: a rule for item icons and a
+condition on the write of the channel index.
+
+## Non-Goals
+
+- The moved files keep their namespaces (TD2).
+- The content of the moved files gets no other cleanup. `RefreshDataService`
+  stays one file of 5,514 lines.
+- `DatabaseService` and the other services of the editor stay as they are. The
+  windows that stay still use the singleton.
+- The editor windows get no automated UI test. The repository has no harness
+  that drives the editor.
+- The console program uses no library for its arguments (TD8).
+
+## Context
+
+Verified at commit `050a300` of the default branch. The analysis used no
+uncommitted change.
+
+**Projects.** The solution has TarkovHelper (the app), TarkovDBEditor (a WPF
+and Windows Forms program), TarkovHelper.Tests and `tools/DataDiff` (a console
+program for `net8.0`). The test project refers to the editor project. 21 test
+files use the namespace `TarkovDBEditor.Services`, and one test file,
+`EditorMapFilterTests`, uses two view models of the editor.
+
+**The pipeline files.** 15 of the 26 files in `TarkovDBEditor/Services` form
+the pipeline. They have 17,390 lines.
+
+| Part | Files |
+|---|---|
+| Sources | `TarkovDevJsonClient`, `TarkovDevDataService`, `MediaWikiExportClient`, `TarkovWikiDataService`, `WikiCacheService`, `WikiQuestService` |
+| Identity | `QuestIdentityResolver`, `WikiQuestIdentity`, `QuestNormalizedName`, `BsgIdBackfillService` |
+| Build | `RefreshDataService`, `HideoutDataService`, `ObjectivePositionCarryOver` |
+| Publish | `PublishConstraints`, `DataPublishService` |
+
+None of them uses `DatabaseService.Instance`. Each service that reads or writes
+files takes a base path in its constructor, and falls back to the base
+directory of the process. The other 11 service files serve the map windows and
+the table windows, and 4 of them use the singleton.
+
+**What the pipeline needs from outside its files.**
+
+- Two model files: `ColumnSchema` and `ColumnType` (`TableSchema.cs`) for the
+  schema records that the refresh writes, and `MapConfig.NormalizeMapName`
+  (`MapConfig.cs`) for the carry-over of map positions. Neither file uses a
+  window framework.
+- One data file: `Resources/Data/quest-match-overrides.json`.
+  `QuestIdentityResolver` reads it from the base directory of the process. A
+  copy rule of the editor project puts it there.
+- WPF in one function: `RefreshDataService.CreateDogtagFactionIcons` cuts the
+  wiki picture of two dogtags into one icon for each faction, with the WPF
+  imaging classes. The function leaves a picture of one tag alone, and it
+  skips a faction whose icon file exists. `TarkovHelper/Assets/icons` holds
+  both files, `dogtag-bear.png` and `dogtag-usec.png`.
+
+**The menu handlers.** `MainWindow.xaml.cs` holds one handler for each command.
+A handler builds the services on the base directory of the process, calls them,
+and shows the result in a message box. The eight handlers of R9 have about 690
+lines. `DataPublishWindow` has 650 lines. It is the only caller of the
+`DataPublishService` constructor without parameters. That constructor takes the
+build output of the editor as the source, and finds the repository four folders
+above it.
+
+**The publish.** `DataPublishService.CompareAsync` reads everything below one
+source path: `tarkov_data.db`, `wiki_data/icons`, `icons/hideout`,
+`Resources/Maps`, `Resources/Icons` and `Resources/Data/map_configs.json`. The
+three `Resources` folders exist in the build output because the editor project
+copies its tracked files there. Today those files equal the files in
+`TarkovHelper/Assets/DB`: 11 map drawings, 9 marker icons and the map
+configuration.
+
+`ComparisonResult` holds the rule for the version token.
+`ResolvePublishVersion` uses the requested token only when the database
+changed, or when the endpoint has no token to keep.
+
+**The two side effects.** Both causes are confirmed in the code.
+
+- `CompareFilesAsync` lists each source file that the target folder lacks as
+  an added file. The source of the item icons is `wiki_data/icons`, which the
+  runbook fills from `TarkovHelper/Assets/icons` before the run. The refresh
+  removes the row of an item and leaves its icon file. When the maintainer
+  deletes the icon in the repository, the publish adds it again.
+- `PublishEndpointDocumentsAsync` calls `WriteIndexAsync` on every publish.
+  On Windows the method writes the line ends of the JSON serializer, a
+  carriage return and a line feed, and then one single line feed. A checkout
+  with `core.autocrlf` set has a carriage return on every line of
+  `data/index.json`, and the repository has no `.gitattributes` file. After
+  the write, `git status` lists the file as modified and `git diff` shows no
+  line. A test on 2026-12-27 repeated this with the bytes that the method
+  writes. `CheckIndexAsync` already compares the parsed fields and not the
+  bytes.
+
+**The repository today.** `TarkovHelper/Assets/icons` holds 4,489 item icons.
+The name of each is the `Items.Id` of a row in the published database, plus
+`.png`. The folder `hideout` below it holds 26 icons.
+
+**Messages and tests that name a menu.** The pipeline names a menu command in
+10 messages, in `RefreshDataService`, `HideoutDataService` and
+`TarkovDevDataService`. Two messages of `MainWindow` name `Debug > Refresh
+Data...`. `RefreshGuardTests` and `TarkovDevCacheShapeTests` assert a menu name
+in four places.
+
+## Design
+
+### Projects
+
+```
+          TarkovDataPipeline  (class library, net8.0)
+            ^        ^        ^
+            |        |        |
+ tools/DataRefresh   |   TarkovHelper.Tests
+ (console, net8.0)   |        |
+                TarkovDBEditor <-+
+          (WPF: map, quest and table windows)
+```
+
+`TarkovDataPipeline` holds the pipeline. It refers to `Microsoft.Data.Sqlite`
+and to nothing else. Its target framework has no window framework, which gives
+R13 at build time. It makes its internals visible to the test project, as the
+editor project does today.
+
+`tools/DataRefresh` is the console program of R1. It sits next to
+`tools/DataDiff`, in the same solution folder. Both new projects are in
+`TarkovHelper.sln` (R16).
+
+The editor refers to the library for the two model files. The test project
+refers to the library, to the console project and, for `EditorMapFilterTests`,
+still to the editor.
+
+### What moves
+
+- 14 of the 15 pipeline files move to `TarkovDataPipeline/Services`.
+  `BsgIdBackfillService` does not move. It goes (TD11).
+- `TableSchema.cs` and `MapConfig.cs` move to `TarkovDataPipeline/Models`.
+- `quest-match-overrides.json` moves to `TarkovDataPipeline/Resources/Data`.
+  The library copies it to its output, and the copy reaches the output of each
+  program that refers to the library. `QuestIdentityResolver` then finds it at
+  the path that it reads today.
+
+The move is one commit that changes no line of a moved file (TD4). The
+namespaces stay `TarkovDBEditor.Services` and `TarkovDBEditor.Models` (TD2), so
+no file that uses the moved code changes in that commit. This is the main
+evidence for R14.
+
+### The console program
+
+```
+dotnet run --project tools/DataRefresh -- <work-dir> <step> [<step> ...]
+           [--version <token>] [--repo <path>]
+```
+
+| Step | Operation | Replaces |
+|---|---|---|
+| `prepare` | new, see below | the copies by hand of the runbook |
+| `fetch` | `TarkovDevDataService.CacheAllDataAsync`, and the crawl of `WikiQuestService` that ends in `ExportQuestsAsync` | `Debug > Cache Tarkov Dev Data`, `Debug > Export Wiki Quests` |
+| `refresh` | `RefreshDataService.RefreshDataAsync` | `Debug > Fetch Wiki Data` |
+| `hideout` | `HideoutDataService.RefreshHideoutDataAsync` with icon download | `Debug > Refresh Hideout Data` |
+| `compare` | `DataPublishService.CompareAsync` | the open publish window |
+| `publish` | `CompareAsync`, then `PublishAsync` | the Publish button |
+
+**The work directory** has the layout that the services write today below their
+base path: `tarkov_data.db`, `wiki_data/` with the caches and the item icons,
+`logs/`, and `icons/hideout/`. Each step gives the work directory to the
+services as the base path. No step uses the base directory of the process for
+data.
+
+**The repository.** `prepare`, `compare` and `publish` need the root of the
+repository. The program walks up from the current directory to the folder that
+holds `TarkovHelper.sln`. `--repo` names another root (TD9).
+
+**Arguments and failure (R4).** The program checks the whole command line
+before the first step. An unknown step, a missing work directory or a missing
+value of an option ends the program with code 2 and a usage text. A step that
+fails ends the program with code 1, and the later steps do not run. Each
+progress message is one line with the time and the step. A result that reports
+a failure prints its whole error text.
+
+`fetch` fails when one part of the game data did not arrive, although the
+service kept the previous file. The menu handler showed a warning for this
+case. A refresh after such a `fetch` would mix data of two days, so the console
+program stops.
+
+**The step logic is a class, and `Program` only reads the arguments (TD12).**
+The tests call the class with a work directory and a repository of their own.
+
+### prepare
+
+`prepare` (R3) does three copies, from the repository to the work directory:
+
+- `data/v<N>/tarkov_data.db`, the endpoint of the live data format, to
+  `tarkov_data.db`. `DataPublishService.GetLiveDataFormatVersion` gives N.
+- the item icons of `TarkovHelper/Assets/icons` to `wiki_data/icons`
+- the hideout icons of `TarkovHelper/Assets/icons/hideout` to `icons/hideout`
+
+It checks first that the work directory has no `tarkov_data.db`. A candidate
+with corrections by hand is therefore never replaced.
+
+### compare and publish
+
+`compare` prints the fields of `ComparisonResult` (R5). They are the change of
+the database with sizes, the published token and each drift reason. For each
+group it prints the counts and the names of the changed files.
+
+`publish` runs the comparison itself and prints it, so the comparison is never
+older than the publish. It then applies these rules (R6).
+
+- A failed comparison ends the step. A comparison without a change ends it
+  with success and without a write.
+- The step needs `--version` when the publish would use a requested token:
+  the database changed, or the endpoint has no token. Without the option the
+  step fails before `PublishAsync`.
+- A maintainer who wants to keep the token of a changed database gives the
+  published token. `PublishAsync` handles that case today.
+
+**Map files.** The source of the map drawings, the marker icons and the map
+configuration becomes a path of its own in `DataPublishService`. The console
+program passes the editor project folder of the repository, so the publish
+reads the tracked files of `TarkovDBEditor/Resources` (TD5). The constructor
+with two paths keeps its meaning, and the constructor without parameters goes
+with the window.
+
+### The two repairs
+
+**Item icons (R7).** The comparison reads the `Items.Id` values of the
+database that the publish describes. That is the database of the work
+directory, or the database of the endpoint when the work directory has none.
+A file of the item icon group whose name is not one of those ids, plus `.png`,
+is neither added nor updated. The comparison keeps the names of these files in
+its result, and both steps print them (TD6). The other three groups have no
+such rule.
+
+**The channel index (R8).** `PublishEndpointDocumentsAsync` writes
+`data/index.json` only when the comparison reports a reason to repair it. A
+missing file and a file that names another data format are such reasons. The
+publish of a changed database with a correct index leaves the file alone
+(TD7).
+
+### The editor after the change
+
+- `MainWindow` loses the eight menu items of R9 and their handlers.
+  `DataPublishWindow` goes. The `Debug` menu keeps Map Editor, Floor Setup and
+  Screenshot Watcher Settings. The `Tools` menu keeps the two quest windows and
+  the two map windows.
+- `App.OnStartup` connects `DatabaseService` to the file that the first
+  argument names (R11). A named file that does not exist ends the program with
+  a message, because a connect would create an empty database there. The title
+  of the main window shows the path, as it does after `File > Open Database`.
+- The two messages of `MainWindow` that name `Debug > Refresh Data...` name the
+  `prepare` step.
+
+### Messages
+
+Each of the 10 messages of the pipeline that name a menu command names the
+step: `fetch` for the two caches, and `prepare` for a database without game
+ids (R12). `AssertPreviousDatabaseIsBackfilled` keeps its check. A database
+without game ids is not the published database, so the remedy is to start
+from the published one.
+
+### Code that goes
+
+- `BsgIdBackfillService` and `BsgIdBackfillTests`
+- `RefreshDataService.CreateDogtagFactionIcons` (TD3).
+  `ReportMissingDogtagIcons` stays.
+- Each public member whose only caller was a removed handler. Known cases are
+  `TarkovDevDataService.EnrichWikiItemsAsync` with its result types, the four
+  `Save...ToJsonAsync` methods of `TarkovWikiDataService`, and `GetCacheStats`
+  of `WikiCacheService` and `WikiQuestService`.
+
+`RefreshDataService.RefreshDataFromCacheAsync` stays. The fixture of the
+pipeline tests runs it.
+
+### Documents
+
+- `docs/database-update-mechanism.md` gets the procedure as command lines and
+  a table from each old menu command to its step (R15). The document then
+  holds the whole procedure. Today it sends the reader to the runbook of
+  `feature-quest-data-1-1-refresh.spec.md`, which names the menus and does not
+  change.
+- The rules for the pipeline in `TarkovDBEditor/CLAUDE.md` (the data source
+  policy, quest identity, schema changes) move to a guidance file in the
+  library folder. The editor file keeps the rules for the windows.
+- `2026-12-26-quest-data-refresh-1-3.md` gets the note that this proposal
+  supersedes its D9.
+
+### Files touched
+
+- `TarkovDataPipeline/TarkovDataPipeline.csproj` (new)
+- `TarkovDataPipeline/Services/` (14 files, moved from
+  `TarkovDBEditor/Services/`)
+- `TarkovDataPipeline/Models/TableSchema.cs`, `MapConfig.cs` (moved)
+- `TarkovDataPipeline/Resources/Data/quest-match-overrides.json` (moved)
+- `TarkovDataPipeline/CLAUDE.md` (new)
+- `TarkovDataPipeline/Services/DataPublishService.cs` (the two repairs, the
+  path of the map files, the constructor without parameters)
+- `TarkovDataPipeline/Services/RefreshDataService.cs`,
+  `HideoutDataService.cs`, `TarkovDevDataService.cs` (messages, the dogtag
+  function, members without a caller)
+- `TarkovDataPipeline/Services/TarkovWikiDataService.cs`,
+  `WikiCacheService.cs`, `WikiQuestService.cs` (members without a caller)
+- `TarkovDBEditor/Services/BsgIdBackfillService.cs` (removed)
+- `tools/DataRefresh/DataRefresh.csproj`, `Program.cs`, the step class (new)
+- `TarkovDBEditor/TarkovDBEditor.csproj` (reference to the library)
+- `TarkovDBEditor/MainWindow.xaml`, `MainWindow.xaml.cs`, `App.xaml.cs`
+- `TarkovDBEditor/Views/DataPublishWindow.xaml`, `DataPublishWindow.xaml.cs`
+  (removed)
+- `TarkovDBEditor/CLAUDE.md`
+- `TarkovHelper.sln`
+- `TarkovHelper.Tests/TarkovHelper.Tests.csproj` (references)
+- `TarkovHelper.Tests/DataRefreshConsoleTests.cs` (new)
+- `TarkovHelper.Tests/DataPublishChannelTests.cs` (the two repairs, the path
+  of the map files)
+- `TarkovHelper.Tests/DogtagFactionIconTests.cs`
+- `TarkovHelper.Tests/RefreshGuardTests.cs`, `TarkovDevCacheShapeTests.cs`
+  (messages)
+- `TarkovHelper.Tests/BsgIdBackfillTests.cs` (removed)
+- `TarkovHelper.Tests/PublishedDataContentTests.cs`,
+  `PublishConstraintTests.cs` (comments that name the removed service)
+- `CLAUDE.md`, `AGENTS.md`, `docs/database-update-mechanism.md`
+- `docs/decisions/2026-12-26-quest-data-refresh-1-3.md` (the supersede note)
+
+## Technical Decisions
+
+- **TD1: The pipeline is a library project of its own, and the console program
+  refers to it.** `tools/DataDiff` has no library: the tests refer to the
+  console project. That form was rejected here. The editor also needs two
+  model files of the pipeline, and a window program would then refer to a
+  console program.
+- **TD2: The moved files keep the namespaces `TarkovDBEditor.Services` and
+  `TarkovDBEditor.Models`.** A rename to the name of the library was rejected
+  for this change. It would change the `using` lines of 21 test files and of
+  each editor file that uses a moved model. It would also end the property
+  that the move changes no line. The cost is a library whose namespaces name
+  the editor. Revisit with the decision on the map windows, which settles how
+  much of the editor stays.
+- **TD3: The function that cuts the dogtag picture goes.** It is the only use
+  of a window framework in the pipeline. Two other ways were rejected. To
+  build the library with WPF keeps a window framework in every program that
+  calls the pipeline. An imaging package adds a dependency for a function that
+  a run by the runbook cannot reach: the icon files exist after `prepare`, and
+  the function skips a file that exists. A run without the two files names
+  them in its report, and the maintainer adds them by hand.
+- **TD4: The move is a commit of its own that changes no line of a moved
+  file.** A move together with the edits was rejected, because a reviewer
+  could then not see which lines changed. Git follows a file with unchanged
+  content, so `git log --follow` and a rebase of other work keep the history.
+- **TD5: The publish takes the folder of the map files as a path of its
+  own.** The console program passes the editor project folder. Two other ways
+  were rejected. A copy of the three `Resources` folders into the work
+  directory by `prepare` publishes a copy that can be older than the tracked
+  files. To take
+  the map groups out of the publish removes a function before the decision on
+  the map data. Revisit with that decision.
+- **TD6: The rule for item icons is in the comparison, and it reads the
+  database.** Two other places were rejected. A refresh that deletes the icon
+  of a removed item deletes a file in a step that can still fail. A publish
+  that deletes the icon in the repository breaks the rule that the publish
+  never deletes a shipped file. The maintainer still deletes the icon of a
+  removed item in the repository. The publish no longer brings it back.
+- **TD7: The index is written only when the comparison found a reason.**
+  Two other ways were rejected. To write the line ends of the checkout
+  repairs one machine and fails on a machine with another git setting. A
+  `.gitattributes` file changes the line endings of the whole repository. The
+  rule also fits the file: the index changes only when the data format
+  changes, and a person makes that change, not this tool.
+- **TD8: The program reads its arguments by hand and checks all of them before
+  the first step.** A library for command lines was rejected: two options and
+  a list of step names do not need one. The check before the first step is
+  new. A wrong third step would otherwise show after the first two steps ran.
+- **TD9: The program finds the repository from the current directory.** The
+  environment variable of the first console program was rejected, because a
+  missing variable failed late, in the publish step.
+- **TD10: `fetch` runs its two downloads at the same time.** They read
+  different hosts and write different files. The console program of the 1.3
+  refresh did the same. Two steps were rejected, because the refresh needs
+  both and a maintainer has no reason to run one alone.
+- **TD11: Code without a caller goes with the handler that called it.** To
+  keep `BsgIdBackfillService` as a service without a command was rejected. It
+  is bound to one snapshot and to one bridge by hand for the 1.1 refresh. The
+  published database has no row for it to fill. The history of the repository
+  keeps the file.
+- **TD12: The steps are a class that the tests call.** A program with all
+  logic in `Program` was rejected, because the rules of R3, R4 and R6 then
+  have no test. The test project refers to the console project, as it does for
+  `tools/DataDiff`.
+
+## Test Strategy
+
+Commands, from the root of the repository:
+
+```powershell
+dotnet build TarkovHelper.sln -c Release
+dotnet test TarkovHelper.sln -c Release --no-build --filter "Category!=E2E"
+```
+
+- R1, R4: Unit, in `DataRefreshConsoleTests`. A command line with an unknown
+  step, without a work directory or with `--version` and no value gives code 2
+  and runs no step. A step that fails gives code 1, and the next step does not
+  run.
+- R2: Review of the step class against the table in Design. The existing tests
+  of the pipeline cover the operations themselves. A manual run covers the
+  whole chain, see below.
+- R3: Unit. `prepare` on a small repository tree gives a work directory with
+  the database and both icon groups. A second `prepare` on that directory
+  fails and changes no file.
+- R3, R5: Unit. `prepare` and then `compare` on the same tree report no change
+  in any group, and no file of the tree has changed.
+- R6: Unit. `publish` with a changed database and without `--version` fails,
+  and the tree is as before. `publish` without a change writes nothing. The
+  existing `DataPublishChannelTests` and `PublishConstraintTests` cover what a
+  publish writes.
+- R7: Unit, in `DataPublishChannelTests`. An icon file without an item row is
+  not copied and is named in the result. An icon file with a row is copied.
+- R8: Unit. A publish of a changed database leaves an index with carriage
+  returns byte-identical. A publish writes a missing index, and it repairs an
+  index that names another data format.
+- R9, R10, R11: Manual. Start the editor on a prepared work directory. Check
+  the menus against R9, open each window that stays, and check the title.
+  Start it on a path without a file and read the message. No test drives the
+  editor.
+- R12: Unit. `RefreshGuardTests` and `TarkovDevCacheShapeTests` assert the
+  step names. One new test reads the sources of the library, the console
+  program and the editor. It finds no `Debug >` and no `Tools >` text for a
+  command of R9.
+- R13: Unit. The assemblies of the library and of the console program refer
+  to no `PresentationCore`, `PresentationFramework`, `WindowsBase` or
+  `System.Windows.Forms`.
+- R14: The move commit shows no changed line in a moved file
+  (`git show --stat -M` gives 100 percent for each). The pipeline tests pass
+  without an edit, except the files that Files touched names.
+  `DogtagFactionIconTests` states the new rule: a picture of two tags is not
+  cut, and the report names both files.
+- R14, R2: Manual, with the live sources and without a publish. Run `prepare
+  fetch refresh hideout compare` on an empty directory. Expected: code 0, and
+  a `tools/DataDiff` report against the published database whose differences
+  are changes of the sources since the last publish. The run costs time and no
+  money. It cannot be a test, because it reads two live sites.
+- R15: Review of the documents. `DecisionDocsTests` checks the form of this
+  proposal and its links.
+- R16: The CI run of the pull request builds and tests the two projects.
+
+## Verification
+
+No check has run yet. This document is a draft that precedes the code.
+
+## Risks & Migration
+
+- **Open work on the pipeline files crosses the move.** A branch that edits a
+  service file must rebase over the move commit. Git follows the files because
+  their content is unchanged (TD4). A branch that adds a file to
+  `TarkovDBEditor/Services` for the pipeline must put it into the library by
+  hand. The safe order is to merge such work before this change, or to rebase
+  it directly after the move commit.
+- **A moved file can depend on an implicit `using` of the editor project.** A
+  project with Windows Forms gets `System.Drawing` and `System.Windows.Forms`
+  as implicit namespaces. A moved file that uses one of them without a `using`
+  line fails to build in the library. The build shows each case, and the
+  repair is in the commit after the move.
+- **The manifest can show the same effect as the index.** A publish that
+  leaves the database as it is writes `manifest.json` again with the same
+  content. On a fresh checkout with `core.autocrlf` set, git then lists the
+  file as modified with an empty diff. This change does not cover that case.
+  The write of the manifest is tied to the repair of a half-applied publish,
+  and a publish without a database change is rare. `git add` clears the
+  listing.
+- **The comparison reads the database once more.** The rule of R7 opens the
+  candidate read-only, as the publish constraints do. The cost is one query.
+- **The work directory is no longer a build output.** `dotnet clean` does not
+  remove it, and a rebuild of the editor does not touch it. The maintainer
+  chooses its place. The runbook recommends a folder outside the repository.
+- **Rollback.** The change adds two projects and removes handlers. A revert of
+  its commits restores the menus. No data and no format depends on it.
