@@ -1,4 +1,5 @@
 using TarkovHelper.Pages;
+using TarkovHelper.Pages.Components;
 using static TarkovHelper.Tests.QuestTabDriver;
 
 namespace TarkovHelper.Tests;
@@ -202,6 +203,65 @@ public sealed class QuestOverviewFiltersE2ETests : E2ETestBase
                 "the Kappa checkbox should be restored checked after a relaunch");
             // Search text is deliberately transient: always empty on a fresh launch.
             Assert.Equal("", app.GetTextBoxValue("TxtSearch"));
+
+            app.CloseAndWaitForExit();
+        }
+    }
+
+    /// <summary>
+    /// R15 of 2026-12-27-quest-map-multi-select.md. The first half is also the only case with the
+    /// real mouse on the open list. A press on an option takes the mouse capture from the control,
+    /// and the control has to take it back: the list stays open for the second option, and a click
+    /// outside it still closes it.
+    /// </summary>
+    [E2EFact]
+    public void Two_selected_map_options_and_their_list_survive_a_relaunch()
+    {
+        var configDir = NewFlatListConfigDir();
+        string[] ChipTexts(AppDriver app)
+            => QuestStatusTags.ChipTags.Select(tag => app.GetElementText(StatusChipId(tag))).ToArray();
+        string[] ListTexts(AppDriver app)
+            => app.TryGetTextElements("LstQuests").Select(text => text.Current.Name).ToArray();
+
+        string selection;
+        string[] chips, list;
+        using (var app = LaunchMaximized(configDir))
+        {
+            app.SelectTab("TabQuests", "LstQuests");
+            WaitForSelectedStatusChip(app, "Active");
+            var allMaps = ChipTexts(app);
+
+            app.ClickElement(app.WaitForElement("MapFilter"));
+            foreach (var key in new[] { "customs", QuestMapOptions.AnyLocation })
+            {
+                var option = app.WaitForElementInAnyWindow(MapFilterOption.AutomationIdOf(key));
+                app.ClickWhileListIsOpen(option);
+                WaitUntil(() => AppDriver.IsSelected(option), $"the map option '{key}' to be selected");
+            }
+            Assert.True(app.TryGetExpanded("MapFilter"), "the list should stay open after a click on an option");
+            app.ClickWhileListIsOpen(app.WaitForElement("TxtSearch"));
+            WaitUntil(() => app.TryGetExpanded("MapFilter") == false, "the list to close on a click outside it");
+
+            selection = app.GetElementText("MapFilter");
+            chips = ChipTexts(app);
+            list = ListTexts(app);
+            Assert.Equal("Any location, Customs", selection);
+            Assert.NotEqual(allMaps, chips);
+            Assert.NotEmpty(list);
+
+            app.CloseAndWaitForExit();
+        }
+
+        Assert.Equal("any,customs", E2EDb.ReadSetting(configDir, "questList.map"));
+
+        using (var app = LaunchMaximized(configDir))
+        {
+            app.SelectTab("TabQuests", "LstQuests");
+            WaitForSelectedStatusChip(app, "Active");
+
+            Assert.Equal(selection, app.GetElementText("MapFilter"));
+            Assert.Equal(chips, ChipTexts(app));
+            WaitUntil(() => ListTexts(app).SequenceEqual(list), "the quest list to show the same rows as before");
 
             app.CloseAndWaitForExit();
         }
