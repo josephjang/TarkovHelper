@@ -26,7 +26,8 @@ namespace TarkovHelper.Tests;
 /// <summary>
 /// The quest names of the detail pane as links (2026-12-27-quest-detail-pane.md, R12). A
 /// prerequisite used to look like a link under the mouse only and could not take the keyboard
-/// focus. An other choice was plain text.
+/// focus. An other choice was plain text. The cases also cover the keyboard focus on the other
+/// elements of the pane, and after a refresh.
 /// </summary>
 // Each case joins an STA thread to build the markup.
 [Collection(SchedulingSensitiveCollection.Name)]

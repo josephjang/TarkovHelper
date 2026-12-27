@@ -45,7 +45,8 @@ namespace TarkovHelper.Pages
         private bool _isUnloaded = false;
         private string? _pendingQuestSelection = null;
         private TarkovTask? _currentDetailTask = null;
-        // The detail pane's blocks: their order, their scroll position, and the focus after a link.
+        // The detail pane's blocks: their order, their scroll position, and the keyboard focus when
+        // the rows are replaced.
         private readonly QuestDetailBlocks _detailBlocks;
         /// <summary>
         /// The pass the statuses cached on the rows were produced under - captured by

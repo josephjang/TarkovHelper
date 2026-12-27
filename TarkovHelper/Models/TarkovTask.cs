@@ -148,7 +148,7 @@ namespace TarkovHelper.Models
         /// <summary>
         /// Whether this quest is a mutually exclusive choice (completing one of the
         /// alternatives fails the others). The single definition shared by the
-        /// status engine, the completion-cascade core, and the sync paths.
+        /// status engine, the completion-cascade core, the sync paths and the detail pane.
         /// </summary>
         [JsonIgnore]
         public bool HasAlternatives => AlternativeQuests is { Count: > 0 };
