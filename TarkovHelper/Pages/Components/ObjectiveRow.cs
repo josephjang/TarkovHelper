@@ -7,10 +7,10 @@ namespace TarkovHelper.Pages.Components;
 
 /// <summary>
 /// One objective of the quest detail pane: a checkbox, the "Optional" badge where the wiki marks
-/// the objective so, and the text, which wraps at the width that the row gets. The row owns the
-/// line through its text, because the pane is not built again when the player checks an
-/// objective: the page used to look for the text among the checkbox's siblings, which held only
-/// for one arrangement of them.
+/// the objective so, and the text. The text wraps at the width that the row gets. The row owns the
+/// line through its text, because the pane is not built again when the player checks an objective.
+/// The page used to look for the text among the checkbox's siblings, which held only for one
+/// arrangement of them.
 /// </summary>
 public sealed class ObjectiveRow : DockPanel
 {

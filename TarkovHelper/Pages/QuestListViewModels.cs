@@ -53,8 +53,8 @@ namespace TarkovHelper.Pages
     /// One line in the detail pane's Requirements section: what the quest asks for against what
     /// the profile carries, in the unmet colour while it is not satisfied.
     /// <para>
-    /// One shape for every requirement kind - edition, prestige level, faction, player level, Scav
-    /// karma and each trader loyalty row - so the section is one list bound to one ItemsControl.
+    /// One shape for every requirement kind: edition, prestige level, faction, player level, Scav
+    /// karma and each trader loyalty row. So the section is one list bound to one ItemsControl.
     /// The level and karma lines used to be named TextBlocks with their own inline if/else, their
     /// own visibility bool and their own copy of the "met" rule, which is what made adding loyalty
     /// a third mechanism and grew the section wrapper's visibility a term at a time.
@@ -67,9 +67,10 @@ namespace TarkovHelper.Pages
 
         /// <summary>
         /// The lines one quest shows under Requirements, against the values
-        /// <paramref name="settings"/> carries: the edition it needs, the edition it bars, the
-        /// prestige level, the faction, the player level, the Scav karma, then one per trader the
-        /// quest names. Empty when it carries none of them, which is what collapses the section.
+        /// <paramref name="settings"/> carries. The edition it needs, the edition it bars, the
+        /// prestige level and the faction come first. The player level, the Scav karma and one line
+        /// per trader the quest names follow. Empty when it carries none of them, which is what
+        /// collapses the section.
         /// The DSP decode count is the one condition of the status walk without a line, because no
         /// published quest has it (2026-12-27-quest-detail-pane.md, D11).
         /// <para>
@@ -188,9 +189,9 @@ namespace TarkovHelper.Pages
     }
 
     /// <summary>
-    /// One quest that the detail pane names: a prerequisite, a next quest or an other choice. One
-    /// shape and one row template (QuestLinkRow in QuestListPage.xaml) for all of them, so every
-    /// quest name of the pane is the same link (2026-12-27-quest-detail-pane.md, R12).
+    /// One quest that the detail pane names: a prerequisite, a next quest or an other choice. All
+    /// of them have one shape and one row template (QuestLinkRow in QuestListPage.xaml). Every
+    /// quest name of the pane is therefore the same link (2026-12-27-quest-detail-pane.md, R12).
     /// </summary>
     public class QuestLinkViewModel
     {
@@ -269,7 +270,7 @@ namespace TarkovHelper.Pages
 
         /// <summary>
         /// The groups of the Prerequisites block for one quest, in the order the pane has always
-        /// had: each requirement that must be met on its own first, then the OR groups. A row
+        /// had. Each requirement that must be met on its own comes first, then the OR groups. A row
         /// whose quest is not in the loaded data has nothing to open and is left out.
         /// </summary>
         /// <param name="resolve">The quest that a requirement row names, or null.</param>

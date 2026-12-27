@@ -710,7 +710,7 @@ public partial class LocalizationService
     /// <summary>
     /// The name of the trader who gives <paramref name="quest"/>, in the app's language. A quest
     /// row names its trader by the English nickname and carries no id, so this one looks the
-    /// trader up by that name, with the same fallbacks as
+    /// trader up by that name. The fallbacks are the same as in
     /// <see cref="GetTraderDisplayName(string, string)"/>.
     /// </summary>
     public string GetQuestTraderDisplayName(TarkovTask quest)

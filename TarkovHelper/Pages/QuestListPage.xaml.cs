@@ -294,8 +294,8 @@ namespace TarkovHelper.Pages
                 // all be derived from stale statuses until some later event happened to
                 // fire.
                 // A language change is one of the missed events, and the rows cache their
-                // names, so the return refreshes both halves of a row as OnLanguageChanged
-                // does.
+                // names. The return therefore refreshes both halves of a row, as
+                // OnLanguageChanged does.
                 if (_isDataLoaded)
                 {
                     RefreshQuestDisplayNames();

@@ -150,8 +150,8 @@
             </components:SectionHeaderButton>
         </DataTemplate>
 
-        <!-- The dashed frame that WPF draws around the element with the keyboard focus is black,
-             which does not show on the dark background of the detail pane. Every element of the
+        <!-- The dashed frame that WPF draws around the element with the keyboard focus is black.
+             Black does not show on the dark background of the detail pane. Every element of the
              pane that takes the focus has this frame instead. -->
         <Style x:Key="DetailFocusVisual">
             <Setter Property="Control.Template">
@@ -182,7 +182,7 @@
         </Style>
 
         <!-- A row of the detail pane that names a quest: the name, the trader where the block
-             gives one, the status badge, and a note below them where the row has one. The badge
+             gives one, and the status badge. A row that has a note shows it below them. The badge
              goes to the next line when it does not fit beside the name. A list of these rows sets
              Focusable to False, or the list itself is a stop of the Tab key before its first
              link. -->
@@ -593,9 +593,9 @@
                     <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                         <Setter Property="TextWrapping" Value="Wrap"/>
                     </Style>
-                    <!-- The title of a block, and the card with its rows. Other Choices has its title
-                         in a line with a badge, and the Kappa card leaves the space below it to its
-                         block, so these two set their look themselves. -->
+                    <!-- The title of a block, and the card with its rows. Two parts set their look
+                         themselves. Other Choices has its title in a line with a badge, and the
+                         Kappa card leaves the space below it to its block. -->
                     <Style x:Key="DetailSectionTitle" TargetType="TextBlock"
                            BasedOn="{StaticResource {x:Type TextBlock}}">
                         <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}"/>
@@ -676,7 +676,7 @@
 
                             <!-- Actions (Top). The buttons carry the space below them, so that two
                                  lines of buttons do not touch. The negative margin takes back the
-                                 space after the last button of a line: without it, Wiki and Mark
+                                 space after the last button of a line. Without it, Wiki and Mark
                                  Complete do not share a line in the narrowest pane. -->
                             <WrapPanel Margin="0,0,-8,12">
                                 <Button x:Name="BtnWiki" Padding="12,6"

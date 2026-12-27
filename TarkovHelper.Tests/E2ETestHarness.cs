@@ -542,7 +542,7 @@ internal sealed class AppDriver : IDisposable
         => ClickWithScroll(WaitForTextElement(text, scopeAutomationId), scrollViewerAutomationId);
 
     /// <summary>
-    /// Clicks an element that may sit outside its ScrollViewer's viewport: tries
+    /// Clicks an element that may sit outside its ScrollViewer's viewport. Tries
     /// the current scroll position first, then walks the viewer's scroll positions until
     /// the element reports a clickable point.
     /// </summary>

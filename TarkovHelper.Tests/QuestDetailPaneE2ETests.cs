@@ -3,11 +3,11 @@ using static TarkovHelper.Tests.QuestTabDriver;
 namespace TarkovHelper.Tests;
 
 /// <summary>
-/// End-to-end coverage for the quest detail pane (2026-12-27-quest-detail-pane.md): the links of
-/// R12 with the real mouse and the real keyboard, and the block order and the scroll position of
-/// R1 to R4 through the page's own refreshes. The unit suites cover each block and each rule on
-/// the real markup. The focus, the click and the refresh after a completion are real in the
-/// running app only.
+/// End-to-end coverage for the quest detail pane (2026-12-27-quest-detail-pane.md). It covers the
+/// links of R12 with the real mouse and the real keyboard. It also covers the block order and the
+/// scroll position of R1 to R4 through the page's own refreshes. The unit suites cover each block
+/// and each rule on the real markup. The focus, the click and the refresh after a completion are
+/// real in the running app only.
 /// </summary>
 [Collection("E2E")]
 [Trait("Category", "E2E")]
@@ -39,7 +39,7 @@ public sealed class QuestDetailPaneE2ETests : E2ETestBase
 
     /// <summary>
     /// One quest through Locked, Done and Active, and then its prerequisite. The window is low, so
-    /// that the pane of either quest needs its scrollbar: a pane that does not scroll reports no
+    /// that the pane of either quest needs its scrollbar. A pane that does not scroll reports no
     /// position, and the waits below would time out.
     /// </summary>
     [E2EFact]
@@ -74,7 +74,8 @@ public sealed class QuestDetailPaneE2ETests : E2ETestBase
 
     /// <summary>
     /// Shows a quest after another one. The list still has the one row of the search before, so
-    /// it must widen first, or the wait for one row ends at once and selects the wrong quest.
+    /// it must widen first. Otherwise the wait for one row ends at once and selects the wrong
+    /// quest.
     /// </summary>
     private static void ShowNextQuestDetail(AppDriver app, string questName)
     {

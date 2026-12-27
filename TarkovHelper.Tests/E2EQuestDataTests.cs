@@ -87,7 +87,7 @@ public sealed class E2EQuestDataTests
     }
 
     /// <summary>
-    /// The detail pane suite completes the quest, resets it, and expects it Active then: the
+    /// The detail pane suite completes the quest, resets it, and expects it Active then. The
     /// completion took the prerequisite with it, and nothing else holds the quest.
     /// </summary>
     [Fact]

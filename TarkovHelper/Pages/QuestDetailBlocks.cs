@@ -7,10 +7,10 @@ using TarkovHelper.Models;
 namespace TarkovHelper.Pages
 {
     /// <summary>
-    /// The scrolling part of the quest detail pane: the order of its blocks, when it goes back to
-    /// the top, and the keyboard focus when the pane builds its rows again
-    /// (2026-12-27-quest-detail-pane.md, R1 to R4 and R12). A quest that the player cannot start
-    /// shows first what holds it. Any other quest shows its objectives first.
+    /// The scrolling part of the quest detail pane (2026-12-27-quest-detail-pane.md, R1 to R4 and
+    /// R12). It holds the order of the blocks and decides when the pane goes back to the top. It
+    /// also keeps the keyboard focus when the pane builds its rows again. A quest that the player
+    /// cannot start shows first what holds it. Any other quest shows its objectives first.
     /// </summary>
     internal sealed class QuestDetailBlocks
     {
@@ -60,10 +60,11 @@ namespace TarkovHelper.Pages
 
         /// <summary>
         /// Puts the blocks in the order for this status. The pane goes to the top when it changes
-        /// to another quest, and when the order changes, because the same position then shows a
-        /// different block. Any other call keeps the position: a progress event from the game log
-        /// must not move the pane while the player reads it. The page calls this before it replaces
-        /// the rows, and the keyboard focus stays in the pane when the row that has it goes.
+        /// to another quest. It also does when the order changes, because the same position then
+        /// shows a different block. Any other call keeps the position: a progress event from the
+        /// game log must not move the pane while the player reads it. The page calls this before it
+        /// replaces the rows, and the keyboard focus stays in the pane when the row that has it
+        /// goes.
         /// </summary>
         /// <param name="quest">
         /// The normalized name of the quest. A reload of the database replaces the quest objects,
@@ -99,7 +100,7 @@ namespace TarkovHelper.Pages
 
         /// <summary>
         /// Every refresh builds the rows of the pane again, so a link or a checkbox with the
-        /// keyboard focus leaves the window, and WPF then gives the focus to the window itself: the
+        /// keyboard focus leaves the window. WPF then gives the focus to the window itself, and the
         /// next Tab would start before the pane. The scrolling part takes the focus instead. The
         /// arrow keys scroll it, and Tab goes to its first stop. An element that is still there
         /// after the refresh, such as a button, keeps the focus, and a focus outside the pane does

@@ -26,7 +26,7 @@ namespace TarkovHelper.Tests;
 /// <summary>
 /// The quest names of the detail pane as links (2026-12-27-quest-detail-pane.md, R12). A
 /// prerequisite used to look like a link under the mouse only and could not take the keyboard
-/// focus, and an other choice was plain text.
+/// focus. An other choice was plain text.
 /// </summary>
 // Each case joins an STA thread to build the markup.
 [Collection(SchedulingSensitiveCollection.Name)]
@@ -115,8 +115,8 @@ public sealed class QuestDetailPaneLinkTests
     }
 
     /// <summary>
-    /// The mouse and the keyboard mark a link in the same way, and the frame around the focused
-    /// one has a color that shows on the dark pane. WPF draws a black frame by default.
+    /// The mouse and the keyboard mark a link in the same way. The frame around the focused one has
+    /// a color that shows on the dark pane. WPF draws a black frame by default.
     /// </summary>
     [Fact]
     public void A_link_answers_the_mouse_and_the_focus_with_the_accent_color()
@@ -185,8 +185,8 @@ public sealed class QuestDetailPaneLinkTests
 
     /// <summary>
     /// The handler is stripped from the markup that the cases above parse, so its name is pinned
-    /// here: one template, one handler, and the same way in as every other navigation, which is
-    /// what keeps the filters and opens a collapsed section.
+    /// here. There is one template, one handler, and the same way in as every other navigation.
+    /// That way in is what keeps the filters and opens a collapsed section.
     /// </summary>
     [Fact]
     public void Every_link_opens_its_quest_through_the_shared_navigation()
@@ -229,8 +229,8 @@ public sealed class QuestDetailPaneLinkTests
         });
 
     /// <summary>
-    /// A selection in the list and a navigation from another tab show a quest without a link, and
-    /// a screen reader opens a link without the focus on it.
+    /// A selection in the list and a navigation from another tab show a quest without a link. A
+    /// screen reader opens a link without the focus on it.
     /// </summary>
     [Theory]
     [InlineData(false)]
@@ -333,8 +333,8 @@ public sealed class QuestDetailPaneLinkTests
         });
 
     /// <summary>
-    /// The class of the blocks moves the focus, and the page only calls it: for a link from the
-    /// click handler, and for every other refresh before the first row is replaced. After that,
+    /// The class of the blocks moves the focus, and the page only calls it. The click handler calls
+    /// it for a link. Every other refresh calls it before the first row is replaced. After that,
     /// the element with the focus can be gone.
     /// </summary>
     [Fact]
@@ -391,8 +391,8 @@ public sealed class QuestDetailPaneLinkTests
     }
 
     /// <summary>
-    /// Runs a case with the pane in a window, which the keyboard focus needs, and with a control
-    /// before the pane, as the quest list is. It is a message-only window, which Windows never
+    /// Runs a case with the pane in a window, which the keyboard focus needs. A control stands
+    /// before the pane, as the quest list does. It is a message-only window, which Windows never
     /// shows. It still takes the focus of the desktop while the case runs, so a case fails when
     /// another program takes the focus in that time.
     /// </summary>
