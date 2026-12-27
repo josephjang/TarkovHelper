@@ -14,6 +14,7 @@ using TarkovHelper.Services.Settings;
 // The test project also references WinForms (for TarkovDBEditor); disambiguate.
 using Button = System.Windows.Controls.Button;
 using ButtonBase = System.Windows.Controls.Primitives.ButtonBase;
+using Ellipse = System.Windows.Shapes.Ellipse;
 
 namespace TarkovHelper.Tests;
 
@@ -273,6 +274,45 @@ public sealed class MapSectionsTests
         Assert.Equal(0, whileOff);
         Assert.Equal(2, whenOn);
     }
+
+    /// <summary>
+    /// A refresh draws new markers. The drawer still shows the objective as selected then, so its
+    /// marker must have the ring again, whatever asked for the refresh.
+    /// </summary>
+    [Fact]
+    public void A_refresh_keeps_the_ring_on_the_marker_of_the_selected_objective()
+    {
+        var (selected, refreshed, leftOut, back) = StaThread.Run(() =>
+        {
+            var (manager, canvas) = Manager(
+                new Quest("one", LoyaltySection.LL1), new Quest("two", LoyaltySection.LL2));
+            manager.RefreshMarkers();
+            manager.SetSelectedObjective(manager.GetCurrentMapObjectives().Single(o => o.ObjectiveId == "two-b"));
+            var before = RingedObjectives(canvas);
+
+            string[] RingsWith(params LoyaltySection[] sections)
+            {
+                manager.SetSelectedSections(Select(sections));
+                manager.RefreshMarkers();
+                return RingedObjectives(canvas);
+            }
+
+            return (before, RingsWith(LoyaltySection.LL2), RingsWith(LoyaltySection.LL1), RingsWith());
+        });
+
+        Assert.Equal(new[] { "two-b" }, selected);
+        Assert.Equal(new[] { "two-b" }, refreshed);
+        Assert.Empty(leftOut);
+        Assert.Equal(new[] { "two-b" }, back);
+    }
+
+    /// <summary>The objective of each highlight ring on the canvas.</summary>
+    private static string[] RingedObjectives(Canvas canvas)
+        => canvas.Children.OfType<Canvas>()
+            .SelectMany(marker => marker.Children.OfType<Ellipse>()
+                .Where(shape => shape.Tag as string == "HighlightRing")
+                .Select(_ => ((TaskObjectiveWithLocation)marker.Tag).ObjectiveId))
+            .ToArray();
 
     // ---- Chips and hint ------------------------------------------------------------------
 
