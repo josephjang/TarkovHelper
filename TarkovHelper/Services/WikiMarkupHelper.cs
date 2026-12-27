@@ -176,23 +176,16 @@ namespace TarkovHelper.Services
         /// <param name="wikiText">The wiki markup text</param>
         /// <param name="defaultBrush">Default text color</param>
         /// <param name="accentBrush">Accent/link color</param>
-        /// <param name="isCompleted">Whether the item is completed (applies strikethrough)</param>
-        /// <param name="maxWidth">Maximum width of the TextBlock</param>
-        /// <returns>A populated TextBlock</returns>
+        /// <returns>A populated TextBlock, which wraps at the width that its parent gives it</returns>
         public static TextBlock CreateRichTextBlockWithoutBullet(
             string wikiText,
             Brush defaultBrush,
-            Brush accentBrush,
-            bool isCompleted = false,
-            double maxWidth = 260)
+            Brush accentBrush)
         {
             var textBlock = new TextBlock
             {
                 TextWrapping = TextWrapping.Wrap,
-                MaxWidth = maxWidth,
-                VerticalAlignment = VerticalAlignment.Top,
-                TextDecorations = isCompleted ? System.Windows.TextDecorations.Strikethrough : null,
-                Opacity = isCompleted ? 0.6 : 1.0
+                VerticalAlignment = VerticalAlignment.Top
             };
 
             // Live references: re-resolve whenever App.ApplyFontStack / ApplyBaseFontSize

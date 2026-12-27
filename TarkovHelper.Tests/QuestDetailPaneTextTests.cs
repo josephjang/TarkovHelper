@@ -85,7 +85,7 @@ public sealed class QuestDetailPaneTextTests
     [Fact]
     public void The_markup_of_the_pane_spells_out_no_text_that_has_a_translation()
     {
-        var literals = PaneMarkup().Descendants()
+        var literals = QuestDetailPaneMarkup.PaneElement().Descendants()
             .SelectMany(e => e.Attributes())
             .Where(a => TextAttributes.Contains(a.Name.LocalName) && !a.Value.StartsWith('{'))
             .Select(a => a.Value)
@@ -105,7 +105,7 @@ public sealed class QuestDetailPaneTextTests
     public void Every_named_text_of_the_pane_is_written_by_the_page()
     {
         var page = SourceGuards.Read("TarkovHelper", "Pages", "QuestListPage.xaml.cs");
-        var named = PaneMarkup().Descendants()
+        var named = QuestDetailPaneMarkup.PaneElement().Descendants()
             .Where(e => e.Name == Presentation + "TextBlock" || e.Name == Presentation + "Button")
             .Where(e => !e.Attributes().Any(a => TextAttributes.Contains(a.Name.LocalName)))
             .Select(e => e.Attribute(Xaml2006 + "Name")?.Value)
@@ -135,15 +135,6 @@ public sealed class QuestDetailPaneTextTests
             "UpdateDetailPaneTexts();",
             SourceGuards.MemberBody(page, "void OnLanguageChanged("),
             StringComparison.Ordinal);
-    }
-
-    /// <summary>The border that holds the pane, its empty state included.</summary>
-    private static XElement PaneMarkup()
-    {
-        var page = XDocument.Parse(SourceGuards.Read("TarkovHelper", "Pages", "QuestListPage.xaml"));
-        return page.Descendants(Presentation + "TextBlock")
-            .Single(e => e.Attribute(Xaml2006 + "Name")?.Value == "TxtSelectQuest")
-            .Ancestors(Presentation + "Border").First();
     }
 
     #endregion

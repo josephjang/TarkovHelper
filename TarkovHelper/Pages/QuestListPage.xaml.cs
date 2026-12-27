@@ -1751,145 +1751,28 @@ namespace TarkovHelper.Pages
         {
             ObjectivesList.Children.Clear();
 
-            if (task.Objectives != null && task.Objectives.Count > 0)
+            var objectives = task.Objectives ?? new List<string>();
+            var textBrush = (Brush)FindResource("TextPrimaryBrush");
+            var linkBrush = (Brush)FindResource("AccentBrush");
+
+            for (var i = 0; i < objectives.Count; i++)
             {
-                for (int i = 0; i < task.Objectives.Count; i++)
+                var index = i;
+                var questName = task.NormalizedName;
+                var row = new ObjectiveRow(
+                    objectives[index],
+                    questName != null && _progressService.IsObjectiveCompleted(questName, index),
+                    _loc.QuestDetailOptional, textBrush, linkBrush);
+                if (questName != null)
                 {
-                    var objective = task.Objectives[i];
-                    var isCompleted = task.NormalizedName != null &&
-                        _progressService.IsObjectiveCompleted(task.NormalizedName, i);
-                    var objectiveElement = CreateObjectiveElement(objective, i, isCompleted);
-                    ObjectivesList.Children.Add(objectiveElement);
+                    row.CompletedChanged += (_, isCompleted)
+                        => _progressService.SetObjectiveCompleted(questName, index, isCompleted, null);
                 }
-                ObjectivesSection.Visibility = Visibility.Visible;
-            }
-            else
-            {
-                ObjectivesSection.Visibility = Visibility.Collapsed;
-            }
-        }
-
-        /// <summary>
-        /// Create an objective element with checkbox and Optional badge if needed
-        /// </summary>
-        private FrameworkElement CreateObjectiveElement(string objective, int objectiveIndex, bool isCompleted)
-        {
-            // Check for (''Optional'') pattern in wiki markup
-            var isOptional = WikiMarkupHelper.IsOptional(objective);
-
-            // Remove the optional marker from text
-            var cleanedObjective = WikiMarkupHelper.RemoveOptionalMarker(objective);
-
-            // Main container with checkbox
-            var mainContainer = new StackPanel
-            {
-                Orientation = Orientation.Horizontal,
-                Margin = new Thickness(0, 2, 0, 2)
-            };
-
-            // Checkbox
-            var checkBox = new CheckBox
-            {
-                IsChecked = isCompleted,
-                VerticalAlignment = VerticalAlignment.Top,
-                Margin = new Thickness(0, 2, 8, 0),
-                Tag = objectiveIndex
-            };
-            checkBox.Checked += ObjectiveCheckBox_Changed;
-            checkBox.Unchecked += ObjectiveCheckBox_Changed;
-            mainContainer.Children.Add(checkBox);
-
-            // Get brushes for text styling. Font family/size are NOT snapshotted here:
-            // CreateRichTextBlockWithoutBullet applies them as resource references so
-            // objective text follows live language and base-font-size changes.
-            var defaultBrush = (Brush)FindResource("TextPrimaryBrush");
-            var accentBrush = (Brush)FindResource("AccentBrush");
-
-            if (isOptional)
-            {
-                // Create horizontal layout with Optional badge + text
-                var contentContainer = new StackPanel
-                {
-                    Orientation = Orientation.Horizontal
-                };
-
-                // Optional badge
-                var badge = new Border
-                {
-                    Background = new SolidColorBrush(Color.FromArgb(60, 255, 193, 7)), // Amber/yellow with transparency
-                    CornerRadius = new CornerRadius(3),
-                    Padding = new Thickness(6, 2, 6, 2),
-                    Margin = new Thickness(0, 0, 8, 0),
-                    VerticalAlignment = VerticalAlignment.Top
-                };
-
-                var badgeText = new TextBlock
-                {
-                    Text = _loc.QuestDetailOptional,
-                    FontSize = 10,
-                    FontWeight = FontWeights.SemiBold,
-                    Foreground = new SolidColorBrush(Color.FromRgb(255, 193, 7)) // Amber color
-                };
-
-                badge.Child = badgeText;
-                contentContainer.Children.Add(badge);
-
-                // Create text block without bullet (badge replaces the bullet indicator)
-                var textBlock = WikiMarkupHelper.CreateRichTextBlockWithoutBullet(
-                    cleanedObjective, defaultBrush, accentBrush, isCompleted);
-                contentContainer.Children.Add(textBlock);
-
-                mainContainer.Children.Add(contentContainer);
-            }
-            else
-            {
-                // Create text block without bullet (checkbox replaces the bullet)
-                var textBlock = WikiMarkupHelper.CreateRichTextBlockWithoutBullet(
-                    cleanedObjective, defaultBrush, accentBrush, isCompleted);
-                mainContainer.Children.Add(textBlock);
+                ObjectivesList.Children.Add(row);
             }
 
-            return mainContainer;
-        }
-
-        private void ObjectiveCheckBox_Changed(object sender, RoutedEventArgs e)
-        {
-            if (_currentDetailTask?.NormalizedName == null) return;
-
-            var checkBox = sender as CheckBox;
-            if (checkBox?.Tag is int objectiveIndex)
-            {
-                var isCompleted = checkBox.IsChecked ?? false;
-
-                _progressService.SetObjectiveCompleted(
-                    _currentDetailTask.NormalizedName,
-                    objectiveIndex,
-                    isCompleted,
-                    null);
-
-                // Update the text style (strikethrough)
-                var parent = checkBox.Parent as StackPanel;
-                if (parent != null)
-                {
-                    UpdateObjectiveTextStyle(parent, isCompleted);
-                }
-            }
-        }
-
-        private void UpdateObjectiveTextStyle(StackPanel container, bool isCompleted)
-        {
-            foreach (var child in container.Children)
-            {
-                if (child is TextBlock textBlock)
-                {
-                    textBlock.TextDecorations = isCompleted ? TextDecorations.Strikethrough : null;
-                    textBlock.Opacity = isCompleted ? 0.6 : 1.0;
-                }
-                else if (child is StackPanel innerPanel)
-                {
-                    UpdateObjectiveTextStyle(innerPanel, isCompleted);
-                }
-            }
+            ObjectivesSection.Visibility =
+                objectives.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         #endregion
@@ -1995,63 +1878,6 @@ namespace TarkovHelper.Pages
             }
 
             return null;
-        }
-
-        #endregion
-
-        #region Nested ScrollViewer Scroll Propagation
-
-        /// <summary>
-        /// Handle mouse wheel events on nested ScrollViewers to propagate to parent when at scroll limits
-        /// </summary>
-        private void NestedScrollViewer_PreviewMouseWheel(object sender, MouseWheelEventArgs e)
-        {
-            if (sender is not ScrollViewer scrollViewer) return;
-
-            // Check if the nested ScrollViewer can handle this scroll
-            var canScrollDown = scrollViewer.VerticalOffset < scrollViewer.ScrollableHeight;
-            var canScrollUp = scrollViewer.VerticalOffset > 0;
-            var scrollingDown = e.Delta < 0;
-            var scrollingUp = e.Delta > 0;
-
-            // If the nested ScrollViewer cannot scroll in the direction of the wheel,
-            // or if there's no scrollable content, propagate to parent
-            bool shouldPropagate = false;
-
-            if (scrollViewer.ScrollableHeight <= 0)
-            {
-                // No scrollable content, propagate to parent
-                shouldPropagate = true;
-            }
-            else if (scrollingDown && !canScrollDown)
-            {
-                // At bottom, trying to scroll down - propagate
-                shouldPropagate = true;
-            }
-            else if (scrollingUp && !canScrollUp)
-            {
-                // At top, trying to scroll up - propagate
-                shouldPropagate = true;
-            }
-
-            if (shouldPropagate)
-            {
-                // Don't handle the event, let it bubble up to parent ScrollViewer
-                e.Handled = false;
-
-                // Manually raise the event on the parent ScrollViewer
-                var parentScrollViewer = DetailScrollViewer;
-                if (parentScrollViewer != null)
-                {
-                    var newEventArgs = new MouseWheelEventArgs(e.MouseDevice, e.Timestamp, e.Delta)
-                    {
-                        RoutedEvent = UIElement.MouseWheelEvent,
-                        Source = sender
-                    };
-                    parentScrollViewer.RaiseEvent(newEventArgs);
-                    e.Handled = true;
-                }
-            }
         }
 
         #endregion

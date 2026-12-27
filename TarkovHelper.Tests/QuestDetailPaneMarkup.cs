@@ -22,11 +22,11 @@ internal sealed class QuestDetailPaneMarkup
     private static readonly XNamespace Xaml2006 =
         "http://schemas.microsoft.com/winfx/2006/xaml";
 
-    /// <summary>The pane's own padding (the Border around DetailPanel), both sides.</summary>
-    private const double PanePadding = 32;
-
-    /// <summary>What the pane can use at its smallest width (DetailColumn's MinWidth).</summary>
-    internal static double NarrowestContent => PaneMinWidth() - PanePadding;
+    /// <summary>The smallest width that the splitter leaves the pane (DetailColumn's MinWidth).</summary>
+    internal static double MinWidth
+        => (double)Page().Descendants(Presentation + "ColumnDefinition")
+            .Single(e => (string?)e.Attribute(Xaml2006 + "Name") == "DetailColumn")
+            .Attribute("MinWidth")!;
 
     internal Grid Root { get; }
 
@@ -36,10 +36,7 @@ internal sealed class QuestDetailPaneMarkup
         AppLanguage language = AppLanguage.EN,
         double baseFontSize = SettingsService.DefaultBaseFontSize)
     {
-        var pane = Page().Descendants(Presentation + "Grid")
-            .Single(e => (string?)e.Attribute(Xaml2006 + "Name") == "DetailPanel");
-        // The page collapses it until a quest is selected.
-        pane.Attribute("Visibility")!.Remove();
+        var pane = PaneElement();
         var resources = PaneResources();
         ProfileDrawerFitTests.StripEventHandlers(pane);
         foreach (var resource in resources) ProfileDrawerFitTests.StripEventHandlers(resource);
@@ -50,8 +47,18 @@ internal sealed class QuestDetailPaneMarkup
         // does not have. It inherits these from the root instead, which gives the same font.
         root.SetResourceReference(TextElement.FontFamilyProperty, "AppFont");
         root.SetResourceReference(TextElement.FontSizeProperty, "BaseFontSize");
-        return new QuestDetailPaneMarkup(root);
+        var created = new QuestDetailPaneMarkup(root);
+        // What the page does when a quest is selected.
+        created.Find<FrameworkElement>("TxtSelectQuest").Visibility = Visibility.Collapsed;
+        created.Show("DetailPanel");
+        return created;
     }
+
+    /// <summary>The Border that holds the pane and its empty state, as the page has it.</summary>
+    internal static XElement PaneElement()
+        => Page().Descendants(Presentation + "TextBlock")
+            .Single(e => (string?)e.Attribute(Xaml2006 + "Name") == "TxtSelectQuest")
+            .Ancestors(Presentation + "Border").First();
 
     internal T Find<T>(string name) where T : class
         => Root.FindName(name) as T
@@ -85,9 +92,4 @@ internal sealed class QuestDetailPaneMarkup
         => Page().Descendants(Presentation + "UserControl.Resources").Single().Elements()
             .Where(e => ((string?)e.Attribute(Xaml2006 + "Key"))?.StartsWith("QuestLink", StringComparison.Ordinal) == true)
             .ToArray();
-
-    private static double PaneMinWidth()
-        => (double)Page().Descendants(Presentation + "ColumnDefinition")
-            .Single(e => (string?)e.Attribute(Xaml2006 + "Name") == "DetailColumn")
-            .Attribute("MinWidth")!;
 }
