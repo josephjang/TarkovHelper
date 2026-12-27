@@ -173,8 +173,9 @@ not get them. Figure 1 leaves out the existing BEAR and USEC switch.
 - R8: Inside a section, quests keep the progression order of today's flat list.
 - R9: A header shows the section name, the done and total counts, and the Active
   count. They are the numbers of the Done, All and Active status chips, each
-  limited to the section, so the headers add up to the chips. They change in the
-  same refresh as the chips.
+  limited to the section, so the counts of all sections add up to the chips. A
+  section with no quest to show has no header (R6), so the headers on screen can
+  add up to less. The counts change in the same refresh as the chips.
 - R10: A click on a header collapses or expands its section. All sections start
   expanded. The collapsed set persists across restarts.
 - R11: A checkbox in the filter bar turns grouping on and off. It is on by

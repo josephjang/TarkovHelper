@@ -241,9 +241,9 @@ Unit and database tests run with `dotnet test TarkovHelper.Tests`. End-to-end
   value. A page test asserts that the checkbox and the chips are hidden without
   the column, and that the map ignores a stored selection.
 - R6 to R11: unit tests of the row builder for order, empty sections, collapsed
-  sections and grouping off. A test asserts that the header counts add up to the
-  chips, with a faction quest in the data. A layout test covers the filter bar
-  at width 600.
+  sections and grouping off. A test asserts that the counts of all sections add
+  up to the chips, with a faction quest in the data. A layout test covers the
+  filter bar at width 600.
 - R10 to R12: E2E tests for collapse, restart, and navigation to a quest in a
   collapsed section and to a quest that the filters hide. They also cover "Show
   in list", and a progress refresh that must not expand a section.
