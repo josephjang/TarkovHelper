@@ -20,10 +20,10 @@ public sealed class QuestListFilterTests
         bool kappaOnly = false,
         bool itemRequired = false,
         string trader = "",
-        string map = "",
+        IReadOnlyCollection<string>? mapOptions = null,
         string statusTag = "All",
         string? faction = null)
-        => new(searchText, kappaOnly, itemRequired, trader, map, statusTag, faction);
+        => new(searchText, kappaOnly, itemRequired, trader, mapOptions ?? Array.Empty<string>(), statusTag, faction);
 
     private static QuestViewModel Vm(
         string name = "Debut",
@@ -137,14 +137,61 @@ public sealed class QuestListFilterTests
         Assert.False(QuestListFilter.Matches(vm, AllCriteria(trader: "prapor")));
     }
 
-    [Fact]
-    public void Map_filter_matches_any_of_the_quest_maps_case_insensitively()
+    /// <summary>
+    /// The rule of the map filter: a quest shows with any one of the selected options, and "any"
+    /// stands for the quests without a map. Each column is one quest: on Customs, on Customs and
+    /// Woods, and without a map.
+    /// </summary>
+    [Theory]
+    [InlineData("", true, true, true)]               // no selection hides nothing
+    [InlineData("customs", true, true, false)]
+    [InlineData("woods", false, true, false)]
+    [InlineData("shoreline", false, false, false)]
+    [InlineData("shoreline woods", false, true, false)] // several maps: one of them is enough
+    [InlineData("customs woods", true, true, false)]
+    [InlineData("any", false, false, true)]          // "Any location" alone
+    [InlineData("any woods", false, true, true)]     // "Any location" with a map
+    public void Map_filter_shows_a_quest_with_any_one_of_the_selected_options(
+        string selected, bool oneMap, bool severalMaps, bool noMap)
     {
-        var vm = Vm(maps: new List<string> { "Customs", "Factory" });
-        Assert.True(QuestListFilter.Matches(vm, AllCriteria(map: "customs")));
-        Assert.True(QuestListFilter.Matches(vm, AllCriteria(map: "Factory")));
-        Assert.False(QuestListFilter.Matches(vm, AllCriteria(map: "Shoreline")));
-        Assert.False(QuestListFilter.Matches(Vm(maps: null), AllCriteria(map: "Customs")));
+        var criteria = AllCriteria(mapOptions: Options(selected));
+
+        Assert.Equal(oneMap, QuestListFilter.Matches(Vm(maps: new() { "customs" }), criteria));
+        Assert.Equal(severalMaps, QuestListFilter.Matches(Vm(maps: new() { "customs", "woods" }), criteria));
+        Assert.Equal(noMap, QuestListFilter.Matches(Vm(maps: null), criteria));
+        // An empty list names no map either.
+        Assert.Equal(noMap, QuestListFilter.Matches(Vm(maps: new()), criteria));
+    }
+
+    private static string[] Options(string spaceSeparated)
+        => spaceSeparated.Split(' ', StringSplitOptions.RemoveEmptyEntries);
+
+    [Fact]
+    public void Map_filter_ignores_the_case_of_a_map_name()
+    {
+        var vm = Vm(maps: new() { "Customs" });
+        Assert.True(QuestListFilter.Matches(vm, AllCriteria(mapOptions: new[] { "customs" })));
+        Assert.True(QuestListFilter.Matches(vm, AllCriteria(mapOptions: new[] { "Customs" })));
+    }
+
+    /// <summary>R10: the numbers of the status chips are counted inside the map selection.</summary>
+    [Fact]
+    public void Chip_counts_respect_the_selected_map_options()
+    {
+        var vms = new List<QuestViewModel>
+        {
+            Vm(name: "On Customs", maps: new() { "customs" }),
+            Vm(name: "On Woods", maps: new() { "woods" }, status: QuestStatus.Done),
+            Vm(name: "On Shoreline", maps: new() { "shoreline" }),
+            Vm(name: "Anywhere", maps: null),
+        };
+
+        var counts = QuestListFilter.CountByStatusTag(
+            vms, AllCriteria(mapOptions: Options("any customs woods")), AllStatusTags);
+
+        Assert.Equal(3, counts["All"]);
+        Assert.Equal(2, counts["Active"]);
+        Assert.Equal(1, counts["Done"]);
     }
 
     [Theory]
@@ -509,14 +556,14 @@ public sealed class QuestListFilterTests
 
         Assert.True(QuestListFilter.Matches(vm, AllCriteria(
             searchText: "short", kappaOnly: true, itemRequired: true,
-            trader: "Therapist", map: "Customs", statusTag: "Active")));
+            trader: "Therapist", mapOptions: new[] { "Customs" }, statusTag: "Active")));
 
         // Flipping any single criterion rejects.
         Assert.False(QuestListFilter.Matches(vm, AllCriteria(
             searchText: "short", kappaOnly: true, itemRequired: true,
-            trader: "Therapist", map: "Customs", statusTag: "Done")));
+            trader: "Therapist", mapOptions: new[] { "Customs" }, statusTag: "Done")));
         Assert.False(QuestListFilter.Matches(vm, AllCriteria(
             searchText: "short", kappaOnly: true, itemRequired: true,
-            trader: "Prapor", map: "Customs", statusTag: "Active")));
+            trader: "Prapor", mapOptions: new[] { "Customs" }, statusTag: "Active")));
     }
 }
