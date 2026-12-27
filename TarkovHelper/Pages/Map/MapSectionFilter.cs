@@ -69,8 +69,11 @@ public sealed class MapSectionFilter : MapSectionStateBase
         return result;
     }
 
-    /// <param name="hasSections">Whether the database publishes sections.</param>
-    /// <param name="selected">The selection that the map applies.</param>
+    /// <param name="hasSections">Whether the database publishes sections, so the drawer shows the chips.</param>
+    /// <param name="selected">
+    /// The result of <see cref="AppliedSelection"/>, which alone drops a stored selection while the
+    /// database publishes no sections.
+    /// </param>
     /// <param name="counts">
     /// The quests with an unfinished map objective in each section, or null before the map's
     /// objectives are loaded. Without them nothing is known to be missing, so there is no hint.
@@ -82,14 +85,14 @@ public sealed class MapSectionFilter : MapSectionStateBase
         AppLanguage language)
     {
         IsAvailable = hasSections;
-        HasSelection = hasSections && selected.Count > 0;
+        HasSelection = selected.Count > 0;
         SelectionNote = LocalizationService.GetMapSectionSelectionNote(language);
 
         foreach (var chip in Chips)
         {
             chip.Label = LocalizationService.GetLoyaltySectionShortName(language, chip.Section);
             chip.Count = counts?.GetValueOrDefault(chip.Section) ?? 0;
-            chip.IsSelected = hasSections && selected.Contains(chip.Section);
+            chip.IsSelected = selected.Contains(chip.Section);
         }
 
         var isNothingLeft = HasSelection && counts != null
