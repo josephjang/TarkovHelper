@@ -831,6 +831,19 @@ public abstract class E2ETestBase : IDisposable
         return dir;
     }
 
+    /// <summary>
+    /// A Config dir with log monitoring off, so the machine's own EFT logs cannot switch the
+    /// profile out from under a test. The quest list keeps its default grouping by loyalty
+    /// section; a suite adds the other settings that its tests need.
+    /// </summary>
+    protected string NewQuietConfigDir()
+    {
+        var dir = NewConfigDir();
+        E2EDb.CreateUserDataDb(dir);
+        E2EDb.SeedSetting(dir, "app.logMonitoringEnabled", "False");
+        return dir;
+    }
+
     /// <summary>Test-local waits reuse the harness's shared poll loop (AppDriver.PollUntil).</summary>
     private protected static void WaitUntil(Func<bool> condition, string what, int timeoutSeconds = 30)
         => AppDriver.PollUntil(condition, what, timeoutSeconds);

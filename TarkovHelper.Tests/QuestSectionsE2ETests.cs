@@ -20,12 +20,13 @@ public sealed class QuestSectionsE2ETests : E2ETestBase
     private const string CollapsedSetting = "questList.collapsedSections";
     private const string GroupingSetting = "questList.groupBySection";
 
-    /// <summary>A fresh profile that no game log of this machine can switch.</summary>
+    /// <summary>
+    /// A quiet config dir with these sections collapsed. The base qualifier is required: without
+    /// it, a call with no arguments is a call of this method.
+    /// </summary>
     private string NewQuietConfigDir(params LoyaltySection[] collapsed)
     {
-        var configDir = NewConfigDir();
-        E2EDb.CreateUserDataDb(configDir);
-        E2EDb.SeedSetting(configDir, "app.logMonitoringEnabled", "False");
+        var configDir = base.NewQuietConfigDir();
         E2EDb.SeedSetting(configDir, CollapsedSetting, LoyaltySections.FormatSet(collapsed.ToHashSet()));
         return configDir;
     }
