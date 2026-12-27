@@ -516,13 +516,14 @@
                           HorizontalAlignment="Center" VerticalAlignment="Stretch"
                           DragCompleted="DetailSplitter_DragCompleted"/>
 
-            <!-- Detail Panel -->
+            <!-- Detail Panel. Its texts are written from LocalizationService: the ones that every
+                 quest shows by UpdateDetailPaneTexts, the others by the code that fills their
+                 block. -->
             <Border Grid.Column="2" Background="{StaticResource BackgroundMediumBrush}"
                     CornerRadius="6" Padding="16">
                 <Grid>
                     <!-- Empty State -->
                     <TextBlock x:Name="TxtSelectQuest"
-                               Text="Select a quest to view details"
                                FontSize="{DynamicResource FontSizeSmall}" Foreground="{StaticResource TextSecondaryBrush}"
                                HorizontalAlignment="Center" VerticalAlignment="Center"/>
 
@@ -566,22 +567,24 @@
 
                             <!-- Actions (Top) -->
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,16">
-                                <Button x:Name="BtnWiki" Content="Wiki" Padding="12,6"
+                                <Button x:Name="BtnWiki" Padding="12,6"
                                         Margin="0,0,8,0" Click="BtnWiki_Click"/>
-                                <Button x:Name="BtnComplete" Content="Mark Complete" Padding="12,6"
+                                <Button x:Name="BtnComplete" Padding="12,6"
                                         Margin="0,0,8,0" Click="BtnComplete_Click"/>
-                                <Button x:Name="BtnReset" Content="Reset" Padding="12,6"
+                                <Button x:Name="BtnReset" Padding="12,6"
                                         Click="BtnReset_Click"/>
                             </StackPanel>
 
                             <!-- Trader & Status -->
                             <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                <TextBlock Text="Trader: " FontSize="{DynamicResource FontSizeXSmall}"
-                                           Foreground="{StaticResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="TxtDetailTraderLabel" FontSize="{DynamicResource FontSizeXSmall}"
+                                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,4,0"/>
                                 <TextBlock x:Name="TxtDetailTrader" FontSize="{DynamicResource FontSizeXSmall}"
                                            Foreground="{StaticResource TextPrimaryBrush}"/>
-                                <TextBlock Text="  |  Status: " FontSize="{DynamicResource FontSizeXSmall}"
-                                           Foreground="{StaticResource TextSecondaryBrush}" Margin="8,0,0,0"/>
+                                <TextBlock Text="|" FontSize="{DynamicResource FontSizeXSmall}"
+                                           Foreground="{StaticResource TextSecondaryBrush}" Margin="12,0"/>
+                                <TextBlock x:Name="TxtDetailStatusLabel" FontSize="{DynamicResource FontSizeXSmall}"
+                                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,4,0"/>
                                 <Border x:Name="DetailStatusBadge" Padding="6,2" CornerRadius="3">
                                     <TextBlock x:Name="TxtDetailStatus" FontSize="{DynamicResource FontSizeTiny}"
                                                Foreground="White" FontWeight="SemiBold"/>
@@ -590,8 +593,8 @@
 
                             <!-- Map -->
                             <StackPanel x:Name="MapInfoPanel" Orientation="Horizontal" Margin="0,0,0,16">
-                                <TextBlock Text="Map: " FontSize="{DynamicResource FontSizeXSmall}"
-                                           Foreground="{StaticResource TextSecondaryBrush}"/>
+                                <TextBlock x:Name="TxtDetailMapLabel" FontSize="{DynamicResource FontSizeXSmall}"
+                                           Foreground="{StaticResource TextSecondaryBrush}" Margin="0,0,4,0"/>
                                 <TextBlock x:Name="TxtDetailMap" FontSize="{DynamicResource FontSizeXSmall}"
                                            Foreground="{StaticResource TextPrimaryBrush}"/>
                             </StackPanel>
@@ -604,10 +607,9 @@
                             <StackPanel>
                                 <!-- Required Items Section -->
                                 <StackPanel x:Name="RequiredItemsSectionWrapper" Visibility="Collapsed">
-                                    <TextBlock Text="Required Items" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
+                                    <TextBlock x:Name="TxtRequiredItemsHeader" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
                                                Foreground="{StaticResource TextPrimaryBrush}"
-                                               Margin="0,0,0,8"
-                                               x:Name="TxtRequiredItemsHeader"/>
+                                               Margin="0,0,0,8"/>
                                     <Border Background="{StaticResource BackgroundDarkBrush}"
                                             CornerRadius="4" Padding="12" Margin="0,0,0,16"
                                             x:Name="RequiredItemsSection">
@@ -714,7 +716,7 @@
 
                                 <!-- Requirements Section -->
                                 <StackPanel x:Name="RequirementsSectionWrapper" Visibility="Collapsed">
-                                    <TextBlock Text="Requirements" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
+                                    <TextBlock x:Name="TxtRequirementsHeader" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
                                                Foreground="{StaticResource TextPrimaryBrush}"
                                                Margin="0,0,0,8"/>
                                     <Border Background="{StaticResource BackgroundDarkBrush}"
@@ -739,7 +741,7 @@
 
                                 <!-- Objectives Section -->
                                 <StackPanel x:Name="ObjectivesSection" Visibility="Collapsed">
-                                    <TextBlock Text="Objectives" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
+                                    <TextBlock x:Name="TxtObjectivesHeader" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
                                                Foreground="{StaticResource TextPrimaryBrush}"
                                                Margin="0,0,0,8"/>
                                     <Border Background="{StaticResource BackgroundDarkBrush}"
@@ -755,7 +757,7 @@
 
                                 <!-- Prerequisites Section -->
                                 <StackPanel x:Name="PrerequisitesSectionWrapper" Visibility="Collapsed">
-                                    <TextBlock Text="Prerequisites" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
+                                    <TextBlock x:Name="TxtPrerequisitesHeader" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
                                                Foreground="{StaticResource TextPrimaryBrush}"
                                                Margin="0,0,0,8"/>
                                     <Border Background="{StaticResource BackgroundDarkBrush}"
@@ -772,7 +774,7 @@
                                                             <Border Visibility="{Binding OrLabelVisibility}"
                                                                     Background="#2196F3" Padding="6,2" CornerRadius="3"
                                                                     HorizontalAlignment="Left" Margin="0,0,0,4">
-                                                                <TextBlock Text="OR Group" FontSize="{DynamicResource FontSizeTiny}"
+                                                                <TextBlock Text="{Binding OrGroupLabel}" FontSize="{DynamicResource FontSizeTiny}"
                                                                            Foreground="White" FontWeight="SemiBold"/>
                                                             </Border>
                                                             <!-- Items in group -->
@@ -823,18 +825,18 @@
                                 <!-- Alternative Quests Section (Mutually Exclusive) -->
                                 <StackPanel x:Name="AlternativeQuestsSectionWrapper" Visibility="Collapsed">
                                     <StackPanel Orientation="Horizontal" Margin="0,0,0,8">
-                                        <TextBlock Text="Other Choices" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
+                                        <TextBlock x:Name="TxtOtherChoicesHeader" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
                                                    Foreground="{StaticResource TextPrimaryBrush}"/>
                                         <Border Padding="6,2" CornerRadius="3" Margin="8,0,0,0"
                                                 Background="{StaticResource AlternativeQuestBrush}">
-                                            <TextBlock Text="Mutually Exclusive" FontSize="{DynamicResource FontSizeTiny}"
+                                            <TextBlock x:Name="TxtMutuallyExclusive" FontSize="{DynamicResource FontSizeTiny}"
                                                        Foreground="White" FontWeight="SemiBold"/>
                                         </Border>
                                     </StackPanel>
                                     <Border Background="{StaticResource BackgroundDarkBrush}"
                                             CornerRadius="4" Padding="12" Margin="0,0,0,16">
                                         <StackPanel>
-                                            <TextBlock Text="Completing this quest will FAIL the following quests:"
+                                            <TextBlock x:Name="TxtFailsWarning"
                                                        FontSize="{DynamicResource FontSizeTiny}"
                                                        Foreground="{StaticResource AlternativeQuestBrush}" FontStyle="Italic"
                                                        Margin="0,0,0,8"/>
