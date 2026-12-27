@@ -1,9 +1,5 @@
 # Change Proposal: Quest detail pane
 
-<!-- Draft state on 2026-12-27. Delete this comment before the proposal merges.
-     One independent design review ran, and every finding has an answer in this
-     text. The maintainer has not approved the final design yet. -->
-
 ## Summary
 
 The Quests tab shows the selected quest in a detail pane at the right of the
