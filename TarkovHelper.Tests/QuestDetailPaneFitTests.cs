@@ -288,7 +288,7 @@ public sealed class QuestDetailPaneFitTests
         Text("TxtDetailSubtitle", LongestQuest(AppLanguage.EN));
         Button("BtnWiki", loc.QuestDetailWikiButton);
         Button("BtnComplete", loc.QuestDetailCompleteButton);
-        Button("BtnReset", loc.QuestDetailResetButton);
+        Button("BtnReset", loc.Reset);
         pane.Show("PnlFailsWarning");
         Text("TxtFailsWarning", loc.QuestDetailFailsWarning);
         Rows("FailsWarningList", Link(quest, loyaltyBadge, trader));
@@ -296,7 +296,7 @@ public sealed class QuestDetailPaneFitTests
         Text("TxtDetailTrader", trader);
         Text("TxtDetailStatusLabel", loc.QuestDetailStatusLabel);
         Text("TxtDetailStatus", loyaltyBadge);
-        Text("TxtDetailMapLabel", loc.QuestDetailMapLabel);
+        Text("TxtDetailMapLabel", loc.MapLabel);
         Text("TxtDetailMap", "Customs, Lighthouse, Reserve, Streets of Tarkov, Woods");
 
         // The blocks.
