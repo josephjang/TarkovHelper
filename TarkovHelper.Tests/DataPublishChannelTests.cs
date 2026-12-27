@@ -1100,13 +1100,13 @@ public sealed class DataPublishChannelTests : IDisposable
         await using var editor = new SqliteConnection(
             $"Data Source={Path.Combine(source, DatabaseFile)};Pooling=False;Default Timeout=1");
         await editor.OpenAsync();
-        async Task<int> CommitAsync()
+        int Commit()
         {
-            await using var command = editor.CreateCommand();
+            using var command = editor.CreateCommand();
             command.CommandText = "INSERT INTO Marker VALUES ('edited')";
             try
             {
-                await command.ExecuteNonQueryAsync();
+                command.ExecuteNonQuery();
                 return 0;
             }
             catch (SqliteException ex)
@@ -1118,14 +1118,58 @@ public sealed class DataPublishChannelTests : IDisposable
         int? duringThePublish = null;
         var published = await service.PublishAsync(comparison, "1.0.11", message =>
         {
-            if (message == step) duringThePublish = CommitAsync().GetAwaiter().GetResult();
+            if (message == step) duringThePublish = Commit();
         });
 
         Assert.Equal(5, duringThePublish); // SQLITE_BUSY
         Assert.True(published.Success, published.ErrorMessage);
         Assert.Equal(PublishedNewDb, await File.ReadAllBytesAsync(Path.Combine(ChannelDir(repo, 1), DatabaseFile)));
         // The publish lets the database go when it is done.
-        Assert.Equal(0, await CommitAsync());
+        Assert.Equal(0, Commit());
+    }
+
+    [Theory]
+    // Another program still has the database open, so its newest rows are only in the -wal file.
+    [InlineData(true)]
+    // The program closed it, and SQLite moved the rows into the database.
+    [InlineData(false)]
+    public async Task A_source_in_WAL_mode_is_refused_with_the_way_out(bool open)
+    {
+        var repo = NewRepo();
+        WritePublishedChannel(ChannelDir(repo, 1), 1, "1.0.10", OldDb);
+        var source = NewSource(PublishedNewDb);
+        var database = Path.Combine(source, DatabaseFile);
+        using var service = new DataPublishService(source, repo);
+        var beforeTheSwitch = await service.CompareAsync();
+        Assert.True(beforeTheSwitch.Success, beforeTheSwitch.ErrorMessage);
+
+        await using (var tool = new SqliteConnection($"Data Source={database};Pooling=False"))
+        {
+            await tool.OpenAsync();
+            await using var command = tool.CreateCommand();
+            command.CommandText = "PRAGMA journal_mode = WAL; INSERT INTO Marker VALUES ('edited');";
+            await command.ExecuteNonQueryAsync();
+            if (!open) await tool.CloseAsync();
+
+            var comparison = await service.CompareAsync();
+            // A comparison from before the switch must not let the publish through either.
+            var published = await service.PublishAsync(beforeTheSwitch, "1.0.11");
+
+            Assert.False(comparison.Success);
+            Assert.False(published.Success);
+            Assert.All(new[] { comparison.ErrorMessage, published.ErrorMessage }, message =>
+            {
+                Assert.Contains("WAL mode", message);
+                Assert.Contains("PRAGMA journal_mode = DELETE", message);
+            });
+        }
+
+        Assert.Equal(OldDb, await File.ReadAllBytesAsync(Path.Combine(ChannelDir(repo, 1), DatabaseFile)));
+
+        // The way out that the message names.
+        TestSqlite.BuildDatabaseAt(database, "PRAGMA journal_mode = DELETE;");
+        var after = await service.CompareAsync();
+        Assert.True(after.Success, after.ErrorMessage);
     }
 
     [Fact]
