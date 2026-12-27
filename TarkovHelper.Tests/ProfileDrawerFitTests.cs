@@ -350,8 +350,8 @@ public sealed class ProfileDrawerFitTests
             new Uri(Path.Combine(TestRepo.Root(), "TarkovHelper") + Path.DirectorySeparatorChar),
             FontStacks.ForLanguage(language));
 
-    /// <summary>The single element MainWindow.xaml gives this x:Name.</summary>
-    private static XElement Named(XDocument document, string name) =>
+    /// <summary>The single element of a document with this x:Name.</summary>
+    internal static XElement Named(XDocument document, string name) =>
         document.Descendants().Single(e => (string?)e.Attribute(Xaml2006 + "Name") == name);
 
     /// <summary>
