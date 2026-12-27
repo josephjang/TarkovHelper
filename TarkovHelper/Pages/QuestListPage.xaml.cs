@@ -277,8 +277,7 @@ namespace TarkovHelper.Pages
         {
             // Before the data loads, because both already show a text then. On every return
             // to the tab too: the page does not hear a language change while another tab shows.
-            UpdateDetailPaneTexts();
-            MapFilter.UpdateTexts(_loc);
+            UpdateFixedTexts();
 
             // Re-subscribe events if page was previously unloaded
             if (_isUnloaded)
@@ -351,10 +350,20 @@ namespace TarkovHelper.Pages
         /// </summary>
         private void OnLanguageChanged(object? sender, AppLanguage e)
         {
-            UpdateDetailPaneTexts();
-            MapFilter.UpdateTexts(_loc);
+            UpdateFixedTexts();
             RefreshQuestDisplayNames();
             RefreshAllForStateChange();
+        }
+
+        /// <summary>
+        /// Writes the texts of the page that change only with the language: those of the detail
+        /// pane and of the map filter. Shared by Loaded and <see cref="OnLanguageChanged"/>, so a
+        /// further fixed text cannot be missed at one of the two.
+        /// </summary>
+        private void UpdateFixedTexts()
+        {
+            UpdateDetailPaneTexts();
+            MapFilter.UpdateTexts(_loc);
         }
 
         /// <summary>
