@@ -73,6 +73,40 @@ public sealed class MapSectionsTests
         Assert.Equal(new[] { mapKey }, Maps.Where(map => MapObjectives.IsOnMap(objective, map)).Select(map => map.Key));
     }
 
+    /// <summary>
+    /// An objective can have positions on more than one map. The page looks up the position on the
+    /// current map for the floor badge, the floor change and the centering, by the same names.
+    /// </summary>
+    [Theory]
+    [InlineData("Lab", "lab", "Labs")]
+    [InlineData("The Lab", "the-lab", "Labs")]
+    [InlineData("The Labyrinth", "the-labyrinth", "Labyrinth")]
+    [InlineData("Streets of Tarkov", "streets-of-tarkov", "StreetsOfTarkov")]
+    [InlineData("Ground Zero", "ground-zero", "GroundZero")]
+    public void A_position_is_on_the_map_that_goes_by_its_name(string publishedName, string normalizedName, string mapKey)
+    {
+        var elsewhere = new QuestObjectiveLocation { MapName = "Woods", MapNormalizedName = "woods" };
+        var here = new QuestObjectiveLocation { MapName = publishedName, MapNormalizedName = normalizedName };
+
+        var onMap = new[] { elsewhere, here }.Where(location => MapObjectives.IsOnMap(location, Map(mapKey)));
+
+        Assert.Same(here, Assert.Single(onMap));
+    }
+
+    /// <summary>
+    /// A comparison of a position with the raw map key misses these maps: the drawer listed the
+    /// objective, but a click did not center the map on it. The page cannot be built in a unit
+    /// test, so this reads its source.
+    /// </summary>
+    [Fact]
+    public void The_page_never_compares_a_position_with_the_raw_map_key()
+    {
+        var page = SourceGuards.Read("TarkovHelper", "Pages", "Map", "MapPage.xaml.cs");
+
+        Assert.DoesNotMatch(@"\.Map(Normalized)?Name\??\.Equals\(", page);
+        Assert.Equal(4, Regex.Matches(page, @"MapObjectives\.IsOnMap\(l, (config|currentMap)\)").Count);
+    }
+
     [Fact]
     public void An_objective_without_a_position_is_on_no_map()
     {
