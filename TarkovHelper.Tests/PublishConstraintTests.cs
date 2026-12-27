@@ -506,6 +506,8 @@ public sealed class PublishConstraintTests : IDisposable
         Assert.False(comparison.Success);
         Assert.Contains("Faction outside {NULL, Bear, Usec}", comparison.ErrorMessage);
         Assert.Contains("Stirrup (BEAR)", comparison.ErrorMessage);
+        Assert.Contains("run the step 'refresh' again", comparison.ErrorMessage);
+        Assert.Contains("run the step 'compare' again", comparison.ErrorMessage);
     }
 
     [Fact]

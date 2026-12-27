@@ -369,7 +369,7 @@ namespace TarkovDBEditor.Services
                 {
                     throw new InvalidOperationException(
                         "Hideout levels name their items and traders by id only, so the items and traders "
-                        + "caches must be readable first. Fix those parts and re-run.");
+                        + "caches must be readable first. Fix those parts and run the step 'fetch' again.");
                 }
 
                 return _jsonClient.FetchHideoutAsync(items.Values, traders, conditional, progress, cancellationToken);
