@@ -4,6 +4,7 @@ using System.Globalization;
 using System.IO;
 using System.Linq;
 using System.Text.Json;
+using System.Text.RegularExpressions;
 using Microsoft.Data.Sqlite;
 using TarkovDBEditor.Services;
 using TarkovHelper.Models;
@@ -518,6 +519,30 @@ public sealed class PublishedDataContentTests
         // translated one, which is how the old coverage number read as 100%.
         Assert.Equal(0, Count("SELECT COUNT(*) FROM Quests WHERE NameKO IS NOT NULL AND NameKO = NameEN"));
         Assert.Equal(0, Count("SELECT COUNT(*) FROM Quests WHERE NameJA IS NOT NULL AND NameJA = NameEN"));
+    }
+
+    #endregion
+
+    #region Objective markup
+
+    [Fact]
+    public void Every_optional_objective_is_marked_in_a_spelling_the_app_knows()
+    {
+        // The detail pane shows a translated badge in place of the marker. A spelling that the
+        // app does not know stays in the text as raw English markup, and the badge is missing.
+        var marked = Query("SELECT Description FROM QuestObjectives WHERE Description LIKE '%optional%'")
+            .Select(r => r[0])
+            .Where(text => Regex.IsMatch(text, @"\(\W*optional\W*\)", RegexOptions.IgnoreCase))
+            .ToList();
+
+        Assert.NotEmpty(marked);
+        Assert.All(marked, text =>
+        {
+            Assert.True(WikiMarkupHelper.IsOptional(text), text);
+            var shown = WikiMarkupHelper.RemoveOptionalMarker(text);
+            Assert.DoesNotMatch(@"(?i)\(\W*optional\W*\)", shown);
+            Assert.False(shown.StartsWith('\''), shown);
+        });
     }
 
     #endregion
