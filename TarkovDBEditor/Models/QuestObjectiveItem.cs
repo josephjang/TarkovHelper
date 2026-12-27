@@ -1,7 +1,6 @@
 using System;
 using System.Collections.ObjectModel;
 using System.ComponentModel;
-using System.IO;
 using System.Runtime.CompilerServices;
 using System.Text.Json;
 using System.Text.Json.Serialization;
@@ -407,28 +406,8 @@ namespace TarkovDBEditor.Models
 
         public string ApprovalStatus => IsApproved ? "Approved" : "Pending";
 
-        // 아이템 아이콘 경로 (열려 있는 DB 옆의 wiki_data/icons/{ItemId}.png)
-        public string? ItemIconPath
-        {
-            get
-            {
-                if (string.IsNullOrEmpty(ItemId))
-                    return null;
-
-                var databaseDir = Path.GetDirectoryName(DatabaseService.Instance.DatabasePath) ?? "";
-                var basePath = Path.Combine(databaseDir, "wiki_data", "icons");
-                var extensions = new[] { ".png", ".jpg", ".jpeg", ".gif", ".webp" };
-
-                foreach (var ext in extensions)
-                {
-                    var path = Path.Combine(basePath, $"{ItemId}{ext}");
-                    if (File.Exists(path))
-                        return path;
-                }
-
-                return null;
-            }
-        }
+        // 아이템 아이콘 경로
+        public string? ItemIconPath => ItemIconFile.Find(ItemId);
 
         // 아이템 아이콘 이미지 (바인딩용)
         private BitmapImage? _itemIcon;

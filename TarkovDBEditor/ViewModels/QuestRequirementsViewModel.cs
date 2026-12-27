@@ -1864,29 +1864,8 @@ public class QuestRequiredItemViewModel : INotifyPropertyChanged
     /// </summary>
     private string? EffectiveItemId => !string.IsNullOrEmpty(ItemId) ? ItemId : MatchedItemId;
 
-    // 아이템 아이콘 경로 (열려 있는 DB 옆의 wiki_data/icons/{ItemId}.png)
-    public string? ItemIconPath
-    {
-        get
-        {
-            var effectiveId = EffectiveItemId;
-            if (string.IsNullOrEmpty(effectiveId))
-                return null;
-
-            var databaseDir = System.IO.Path.GetDirectoryName(DatabaseService.Instance.DatabasePath) ?? "";
-            var basePath = System.IO.Path.Combine(databaseDir, "wiki_data", "icons");
-            var extensions = new[] { ".png", ".jpg", ".jpeg", ".gif", ".webp" };
-
-            foreach (var ext in extensions)
-            {
-                var path = System.IO.Path.Combine(basePath, $"{effectiveId}{ext}");
-                if (System.IO.File.Exists(path))
-                    return path;
-            }
-
-            return null;
-        }
-    }
+    // 아이템 아이콘 경로
+    public string? ItemIconPath => ItemIconFile.Find(EffectiveItemId);
 
     // 아이템 아이콘 이미지 (바인딩용)
     private System.Windows.Media.Imaging.BitmapImage? _itemIcon;
