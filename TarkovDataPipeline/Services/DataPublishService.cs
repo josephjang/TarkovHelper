@@ -28,7 +28,8 @@ public class DataPublishService : IDisposable
 {
     /// <summary>Repo-relative root of the data channel, holding one v&lt;N&gt; directory per format.</summary>
     private const string DataChannelDirName = "data";
-    private const string DatabaseFileName = "tarkov_data.db";
+    /// <summary>The name of the database, in the work directory and in the data channel.</summary>
+    public const string DatabaseFileName = "tarkov_data.db";
     private const string VersionFileName = "db_version.txt";
     private const string ManifestFileName = "manifest.json";
     private const string IndexFileName = "index.json";
@@ -95,6 +96,19 @@ public class DataPublishService : IDisposable
     /// <summary>Endpoint directory for a format, e.g. &lt;repo&gt;/data/v1.</summary>
     private string ChannelDirFor(int format) =>
         Path.Combine(_dataChannelPath, $"v{format.ToString(CultureInfo.InvariantCulture)}");
+
+    /// <summary>
+    /// The database that the live endpoint publishes, or null when the channel has no format
+    /// directory. The file itself can be missing.
+    /// </summary>
+    public string? LiveDatabasePath
+    {
+        get
+        {
+            var format = GetLiveDataFormatVersion();
+            return format == 0 ? null : Path.Combine(ChannelDirFor(format), DatabaseFileName);
+        }
+    }
 
     /// <summary>
     /// Result of a comparison operation
@@ -176,6 +190,8 @@ public class DataPublishService : IDisposable
 
         // Map configs
         public bool MapConfigsChanged { get; set; }
+        /// <summary>The file that a publish of a changed map configuration writes.</summary>
+        public string? MapConfigsTargetPath { get; set; }
         public string? SourceMapConfigsHash { get; set; }
         public string? TargetMapConfigsHash { get; set; }
 
@@ -372,9 +388,27 @@ public class DataPublishService : IDisposable
     private string TargetDirFor(AssetGroup group) =>
         Path.Combine(_targetBasePath, group.TargetRelativePath);
 
+    /// <summary>The two folders of one icon group, see <see cref="IconGroups"/>.</summary>
+    /// <param name="Label">Names the group in a message.</param>
+    /// <param name="SourceDir">The folder in the work directory, which a comparison reads.</param>
+    /// <param name="TargetDir">The folder in the repository, which holds the published icons.</param>
+    public sealed record IconGroupFolders(string Label, string SourceDir, string TargetDir);
+
+    /// <summary>
+    /// The groups whose source is the work directory: the item icons and the hideout icons. A new
+    /// work directory needs the published files of each one.
+    /// </summary>
+    public IReadOnlyList<IconGroupFolders> IconGroups => new[] { ItemIconGroup, HideoutIconGroup }
+        .Select(group => new IconGroupFolders(group.Label, SourceDirFor(group), TargetDirFor(group)))
+        .ToList();
+
     /// <summary>Where the map configuration is edited, i.e. the file a publish copies.</summary>
     private string SourceMapConfigsPath =>
         Path.Combine(_repoRootPath, MapResourcesRelativePath, "Data", "map_configs.json");
+
+    /// <summary>Where the map configuration is published.</summary>
+    private string TargetMapConfigsPath =>
+        Path.Combine(_targetBasePath, "DB", "Data", "map_configs.json");
 
     public class PublishResult
     {
@@ -1038,7 +1072,8 @@ public class DataPublishService : IDisposable
     private async Task CompareMapConfigs(ComparisonResult result)
     {
         var sourceConfigPath = SourceMapConfigsPath;
-        var targetConfigPath = Path.Combine(_targetBasePath, "DB", "Data", "map_configs.json");
+        var targetConfigPath = TargetMapConfigsPath;
+        result.MapConfigsTargetPath = targetConfigPath;
 
         if (!File.Exists(sourceConfigPath)) throw MissingInRepository("map configuration", sourceConfigPath);
 
@@ -1258,11 +1293,8 @@ public class DataPublishService : IDisposable
             if (comparison.MapConfigsChanged)
             {
                 progress?.Invoke("Copying map configs...");
-                var sourceConfigPath = SourceMapConfigsPath;
-                var targetConfigPath = Path.Combine(_targetBasePath, "DB", "Data", "map_configs.json");
-
-                Directory.CreateDirectory(Path.GetDirectoryName(targetConfigPath)!);
-                File.Copy(sourceConfigPath, targetConfigPath, overwrite: true);
+                Directory.CreateDirectory(Path.GetDirectoryName(TargetMapConfigsPath)!);
+                File.Copy(SourceMapConfigsPath, TargetMapConfigsPath, overwrite: true);
                 result.CopiedFiles.Add("DB/Data/map_configs.json");
                 result.FilesCopied++;
             }

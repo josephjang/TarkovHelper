@@ -180,6 +180,7 @@ public sealed class DataPublishChannelTests : IDisposable
         using var service = new DataPublishService(NewSource(NewDb), repo);
 
         Assert.Equal(10, service.GetLiveDataFormatVersion());
+        Assert.Equal(Path.Combine(ChannelDir(repo, 10), DatabaseFile), service.LiveDatabasePath);
     }
 
     [Fact]
@@ -208,6 +209,7 @@ public sealed class DataPublishChannelTests : IDisposable
 
         Assert.False(comparison.Success);
         Assert.Contains("data/v<N>", comparison.ErrorMessage);
+        Assert.Null(service.LiveDatabasePath);
     }
 
     #endregion

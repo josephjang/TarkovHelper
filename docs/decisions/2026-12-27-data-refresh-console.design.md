@@ -244,7 +244,10 @@ three copies from the repository to the work directory, in this order:
 1. the item icons of `TarkovHelper/Assets/icons` to `wiki_data/icons`
 2. the hideout icons of `TarkovHelper/Assets/icons/hideout` to `icons/hideout`
 3. `data/v<N>/tarkov_data.db`, the endpoint of the live data format, to
-   `tarkov_data.db`. `DataPublishService.GetLiveDataFormatVersion` gives N.
+   `tarkov_data.db`. `DataPublishService.LiveDatabasePath` gives its path.
+
+`DataPublishService.IconGroups` gives the folders of the first two copies. The
+comparison reads the same folders, so `prepare` fills what `compare` reads.
 
 The database is the last copy, first under a temporary name and then with a
 rename. Before the rename, `prepare` writes the SHA-256 digest of that copy to

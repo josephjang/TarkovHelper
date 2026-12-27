@@ -51,7 +51,7 @@ public sealed class RefreshSteps
     }
 
     private string WikiDataDirectory => Path.Combine(_workDirectory, "wiki_data");
-    private string DatabasePath => Path.Combine(_workDirectory, "tarkov_data.db");
+    private string DatabasePath => Path.Combine(_workDirectory, DataPublishService.DatabaseFileName);
 
     /// <summary>
     /// The digest of the published database that this work directory builds on: the one that
@@ -61,8 +61,6 @@ public sealed class RefreshSteps
 
     private string RepositoryRoot => _repositoryRoot
         ?? throw new InvalidOperationException("This step needs the root of the repository.");
-
-    private string AssetsDirectory => Path.Combine(RepositoryRoot, "TarkovHelper", "Assets");
 
     public static bool NeedsRepository(string step) => step is Prepare or Compare or Publish;
 
@@ -118,23 +116,13 @@ public sealed class RefreshSteps
 
         DeleteSideFilesOfDeletedDatabase(log);
 
-        int format;
-        string channelDirectory;
-        using (var publish = new DataPublishService(_workDirectory, RepositoryRoot))
-        {
-            format = publish.GetLiveDataFormatVersion();
-            channelDirectory = publish.DataChannelPath;
-        }
-        if (format == 0) throw new StepFailedException($"No data/v<N> directory found under {channelDirectory}.");
-
-        var published = Path.Combine(
-            channelDirectory, $"v{format.ToString(CultureInfo.InvariantCulture)}", "tarkov_data.db");
+        using var publish = new DataPublishService(_workDirectory, RepositoryRoot);
+        var published = publish.LiveDatabasePath
+            ?? throw new StepFailedException($"No data/v<N> directory found under {publish.DataChannelPath}.");
         if (!File.Exists(published)) throw new StepFailedException($"The published database is missing: {published}");
 
-        var itemIcons = Path.Combine(AssetsDirectory, "icons");
-        CopyIcons(itemIcons, Path.Combine(WikiDataDirectory, "icons"), "item icons", log);
-        CopyIcons(
-            Path.Combine(itemIcons, "hideout"), Path.Combine(_workDirectory, "icons", "hideout"), "hideout icons", log);
+        // The way back of a publish: from the published folder to the one that a comparison reads.
+        foreach (var icons in publish.IconGroups) CopyIcons(icons.TargetDir, icons.SourceDir, icons.Label, log);
 
         var unfinished = DatabasePath + ".tmp";
         File.Copy(published, unfinished, overwrite: true);
@@ -354,7 +342,7 @@ public sealed class RefreshSteps
     }
 
     private static string PublishedDatabaseOf(DataPublishService.ComparisonResult comparison) =>
-        Path.Combine(comparison.ChannelDirPath!, "tarkov_data.db");
+        Path.Combine(comparison.ChannelDirPath!, DataPublishService.DatabaseFileName);
 
     /// <summary>
     /// Why the version token of the command line does not fit what the comparison found, or null
@@ -405,7 +393,7 @@ public sealed class RefreshSteps
 
     private IEnumerable<string> Report(DataPublishService.ComparisonResult comparison)
     {
-        var channel = $"data/v{comparison.LiveDataFormatVersion.ToString(CultureInfo.InvariantCulture)}";
+        var channel = InRepository(comparison.ChannelDirPath!);
         var published = comparison.TargetDbHash == null ? "none" : FormatSize(comparison.TargetDbSize);
         yield return $"Database: {(comparison.DbChanged ? "changed" : "no change")} "
             + $"(work directory {FormatSize(comparison.SourceDbSize)}, {channel} {published})";
@@ -415,7 +403,7 @@ public sealed class RefreshSteps
         foreach (var file in comparison.EndpointFiles) yield return DescribeFile(file);
 
         yield return $"Map configuration: {(comparison.MapConfigsChanged ? "changed" : "no change")}";
-        if (comparison.MapConfigsChanged) yield return DescribeFile("TarkovHelper/Assets/DB/Data/map_configs.json");
+        if (comparison.MapConfigsChanged) yield return DescribeFile(InRepository(comparison.MapConfigsTargetPath!));
 
         foreach (var line in ReportGroup("Map drawings", comparison.MapSvg)) yield return line;
         foreach (var line in ReportGroup("Marker icons", comparison.MarkerIcon)) yield return line;
@@ -433,8 +421,12 @@ public sealed class RefreshSteps
     {
         yield return $"{label}: {group.Added} added, {group.Updated} updated, {group.Unchanged} unchanged";
         foreach (var change in group.Changes.OrderBy(change => change.FileName, StringComparer.Ordinal))
-            yield return DescribeFile(Path.GetRelativePath(RepositoryRoot, change.TargetPath).Replace('\\', '/'));
+            yield return DescribeFile(InRepository(change.TargetPath));
     }
+
+    /// <summary>A path below the root of the repository, as the report prints it.</summary>
+    private string InRepository(string path) =>
+        Path.GetRelativePath(RepositoryRoot, path).Replace('\\', '/');
 
     /// <summary>One file that a publish writes, by its path in the repository.</summary>
     private string DescribeFile(string relativePath) =>
