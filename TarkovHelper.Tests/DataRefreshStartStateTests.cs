@@ -1,10 +1,12 @@
 using System.IO;
+using Microsoft.Data.Sqlite;
 
 namespace TarkovHelper.Tests;
 
 /// <summary>
 /// What the steps of a data refresh do with a work directory that is not a fresh copy of the
-/// published state: files that a killed run left, and a database that changed.
+/// published state: files that a killed run left, a database without quests, and a database that
+/// changed.
 /// <see cref="DataRefreshConsoleTests"/> covers the command line and the usual order of the steps.
 /// </summary>
 public sealed class DataRefreshStartStateTests : IDisposable
@@ -71,6 +73,66 @@ public sealed class DataRefreshStartStateTests : IDisposable
 
     #endregion
 
+    #region refresh
+
+    [Theory]
+    [InlineData("CREATE TABLE Other (Id TEXT)")]
+    [InlineData("CREATE TABLE Quests (Id TEXT PRIMARY KEY, Name TEXT, BsgId TEXT)")]
+    public async Task Refresh_refuses_a_database_without_quests(string sql)
+    {
+        var before = TestSqlite.BuildDatabaseAt(WorkDatabase, sql);
+
+        var run = await RunAsync(_work, "refresh");
+
+        Assert.Equal(1, run.Code);
+        Assert.Contains("The database has no quests", run.Error);
+        Assert.Contains("run the step 'prepare' in a new work directory", run.Error);
+        Assert.Equal(before, File.ReadAllBytes(WorkDatabase));
+        Assert.Equal(new[] { WorkDatabase }, Directory.GetFileSystemEntries(_work));
+    }
+
+    [Fact]
+    public async Task Refresh_refuses_an_empty_file()
+    {
+        File.WriteAllBytes(WorkDatabase, Array.Empty<byte>());
+
+        var run = await RunAsync(_work, "refresh");
+
+        Assert.Equal(1, run.Code);
+        Assert.Contains("The database has no quests", run.Error);
+        Assert.Empty(File.ReadAllBytes(WorkDatabase));
+    }
+
+    [Fact]
+    public async Task Refresh_of_a_file_that_is_no_database_fails_with_the_message_of_SQLite()
+    {
+        File.WriteAllText(WorkDatabase, new string('x', 4096));
+
+        var run = await RunAsync(_work, "refresh");
+
+        Assert.Equal(1, run.Code);
+        Assert.Contains("file is not a database", run.Error);
+    }
+
+    /// <summary>
+    /// The refresh after a killed one rolls the journal back. The check for quests opens the
+    /// database first, so it must be able to do the same.
+    /// </summary>
+    [Fact]
+    public async Task Refresh_rolls_back_the_journal_of_a_killed_run()
+    {
+        WriteDatabaseOfAKilledRun();
+
+        var run = await RunAsync(_work, "refresh");
+
+        // The check for quests passed: this work directory has no caches, and the service says so.
+        Assert.Equal(1, run.Code);
+        Assert.Contains("Run the step 'fetch'", run.Error);
+        Assert.False(File.Exists(WorkDatabase + "-journal"), "the journal was not rolled back");
+    }
+
+    #endregion
+
     #region publish
 
     [Theory]
@@ -119,6 +181,35 @@ public sealed class DataRefreshStartStateTests : IDisposable
         var error = new StringWriter();
         var code = await DataRefresh.Program.RunAsync(args, _repo, output, error);
         return (code, output.ToString(), error.ToString());
+    }
+
+    /// <summary>
+    /// Copies a database and its journal in the middle of a write transaction, which is the state
+    /// that a killed process leaves.
+    /// </summary>
+    private void WriteDatabaseOfAKilledRun()
+    {
+        var running = Path.Combine(_temp.NewFolder("running"), "running.db");
+        TestSqlite.BuildDatabaseAt(running,
+            "CREATE TABLE Quests (Id TEXT PRIMARY KEY, Name TEXT, BsgId TEXT);"
+            + "WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 2000) "
+            + "INSERT INTO Quests SELECT 'quest' || i, hex(randomblob(50)), 'task' || i FROM n;");
+
+        using var connection = new SqliteConnection($"Data Source={running};Pooling=False");
+        connection.Open();
+        using var command = connection.CreateCommand();
+        // The small cache makes SQLite write pages, and so the journal, before the commit.
+        command.CommandText = "PRAGMA cache_size = 1; BEGIN; UPDATE Quests SET Name = 'after' || Name;";
+        command.ExecuteNonQuery();
+        CopyOpenFile(running, WorkDatabase);
+        CopyOpenFile(running + "-journal", WorkDatabase + "-journal");
+    }
+
+    private static void CopyOpenFile(string source, string target)
+    {
+        using var from = File.Open(source, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        using var to = File.Create(target);
+        from.CopyTo(to);
     }
 
     /// <summary>The least of a repository that the steps accept: a channel and the asset folders.</summary>
