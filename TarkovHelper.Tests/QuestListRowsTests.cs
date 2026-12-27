@@ -142,9 +142,10 @@ public sealed class QuestListRowsTests
     }
 
     /// <summary>
-    /// R9: the headers show the Done, All and Active chips, each limited to its section, so they
-    /// add up to the chips. The other-faction quest is the case that a count written here would
-    /// get wrong: the chips count it only under Unavailable.
+    /// R9: the headers show the Done, All and Active chips, each limited to its section, so the
+    /// counts of all sections add up to the chips. The headers on screen can add up to less: a
+    /// section without a quest to show has none. The other-faction quest is the case that a count
+    /// written here would get wrong: the chips count it only under Unavailable.
     /// </summary>
     [Theory]
     [InlineData(QuestStatusTags.All)]
