@@ -592,6 +592,22 @@
                     <Style TargetType="TextBlock" BasedOn="{StaticResource {x:Type TextBlock}}">
                         <Setter Property="TextWrapping" Value="Wrap"/>
                     </Style>
+                    <!-- The title of a block, and the card with its rows. Other Choices has its title
+                         in a line with a badge, and the Kappa card leaves the space below it to its
+                         block, so these two set their look themselves. -->
+                    <Style x:Key="DetailSectionTitle" TargetType="TextBlock"
+                           BasedOn="{StaticResource {x:Type TextBlock}}">
+                        <Setter Property="FontSize" Value="{DynamicResource FontSizeSmall}"/>
+                        <Setter Property="FontWeight" Value="SemiBold"/>
+                        <Setter Property="Foreground" Value="{StaticResource TextPrimaryBrush}"/>
+                        <Setter Property="Margin" Value="0,0,0,8"/>
+                    </Style>
+                    <Style x:Key="DetailSectionCard" TargetType="Border">
+                        <Setter Property="Background" Value="{StaticResource BackgroundDarkBrush}"/>
+                        <Setter Property="CornerRadius" Value="4"/>
+                        <Setter Property="Padding" Value="12"/>
+                        <Setter Property="Margin" Value="0,0,0,16"/>
+                    </Style>
                     <Style TargetType="Button" BasedOn="{StaticResource {x:Type Button}}">
                         <Setter Property="ContentTemplate">
                             <Setter.Value>
@@ -722,12 +738,8 @@
                             <StackPanel>
                                 <!-- Required Items Section -->
                                 <StackPanel x:Name="RequiredItemsSectionWrapper" Visibility="Collapsed">
-                                    <TextBlock x:Name="TxtRequiredItemsHeader" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
-                                               Foreground="{StaticResource TextPrimaryBrush}"
-                                               Margin="0,0,0,8"/>
-                                    <Border Background="{StaticResource BackgroundDarkBrush}"
-                                            CornerRadius="4" Padding="12" Margin="0,0,0,16"
-                                            x:Name="RequiredItemsSection">
+                                    <TextBlock x:Name="TxtRequiredItemsHeader" Style="{StaticResource DetailSectionTitle}"/>
+                                    <Border x:Name="RequiredItemsSection" Style="{StaticResource DetailSectionCard}">
                                         <ItemsControl x:Name="RequiredItemsList" Focusable="False">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
@@ -805,9 +817,7 @@
                                      which runs on every rebuild of the pane, a language switch
                                      included. -->
                                 <StackPanel x:Name="KappaProgressSection" Visibility="Collapsed" Margin="0,0,0,16">
-                                    <TextBlock x:Name="TxtKappaProgressHeading" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
-                                               Foreground="{StaticResource TextPrimaryBrush}"
-                                               Margin="0,0,0,8"/>
+                                    <TextBlock x:Name="TxtKappaProgressHeading" Style="{StaticResource DetailSectionTitle}"/>
                                     <Border Background="{StaticResource BackgroundDarkBrush}"
                                             CornerRadius="4" Padding="12">
                                         <StackPanel>
@@ -834,11 +844,8 @@
 
                                 <!-- Requirements Section -->
                                 <StackPanel x:Name="RequirementsSectionWrapper" Visibility="Collapsed">
-                                    <TextBlock x:Name="TxtRequirementsHeader" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
-                                               Foreground="{StaticResource TextPrimaryBrush}"
-                                               Margin="0,0,0,8"/>
-                                    <Border Background="{StaticResource BackgroundDarkBrush}"
-                                            CornerRadius="4" Padding="12" Margin="0,0,0,16">
+                                    <TextBlock x:Name="TxtRequirementsHeader" Style="{StaticResource DetailSectionTitle}"/>
+                                    <Border Style="{StaticResource DetailSectionCard}">
                                         <!-- One line per requirement the quest carries: edition,
                                              prestige level, faction, player level, Scav karma,
                                              then one per trader loyalty row. In the badge's own
@@ -859,24 +866,18 @@
 
                                 <!-- Objectives Section -->
                                 <StackPanel x:Name="ObjectivesSection" Visibility="Collapsed">
-                                    <TextBlock x:Name="TxtObjectivesHeader" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
-                                               Foreground="{StaticResource TextPrimaryBrush}"
-                                               Margin="0,0,0,8"/>
+                                    <TextBlock x:Name="TxtObjectivesHeader" Style="{StaticResource DetailSectionTitle}"/>
                                     <!-- Every objective in full. The pane's own scrollbar is the
                                          only one. -->
-                                    <Border Background="{StaticResource BackgroundDarkBrush}"
-                                            CornerRadius="4" Padding="12" Margin="0,0,0,16">
+                                    <Border Style="{StaticResource DetailSectionCard}">
                                         <StackPanel x:Name="ObjectivesList"/>
                                     </Border>
                                 </StackPanel>
 
                                 <!-- Prerequisites Section -->
                                 <StackPanel x:Name="PrerequisitesSectionWrapper" Visibility="Collapsed">
-                                    <TextBlock x:Name="TxtPrerequisitesHeader" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
-                                               Foreground="{StaticResource TextPrimaryBrush}"
-                                               Margin="0,0,0,8"/>
-                                    <Border Background="{StaticResource BackgroundDarkBrush}"
-                                            CornerRadius="4" Padding="12" Margin="0,0,0,16">
+                                    <TextBlock x:Name="TxtPrerequisitesHeader" Style="{StaticResource DetailSectionTitle}"/>
+                                    <Border Style="{StaticResource DetailSectionCard}">
                                         <ItemsControl x:Name="PrerequisitesList" Focusable="False">
                                             <ItemsControl.ItemTemplate>
                                                 <DataTemplate>
@@ -906,11 +907,8 @@
                                 <!-- Next Quests Section: the quests that have the shown quest as
                                      a prerequisite. -->
                                 <StackPanel x:Name="NextQuestsSectionWrapper" Visibility="Collapsed">
-                                    <TextBlock x:Name="TxtNextQuestsHeader" FontSize="{DynamicResource FontSizeSmall}" FontWeight="SemiBold"
-                                               Foreground="{StaticResource TextPrimaryBrush}"
-                                               Margin="0,0,0,8"/>
-                                    <Border Background="{StaticResource BackgroundDarkBrush}"
-                                            CornerRadius="4" Padding="12" Margin="0,0,0,16">
+                                    <TextBlock x:Name="TxtNextQuestsHeader" Style="{StaticResource DetailSectionTitle}"/>
+                                    <Border Style="{StaticResource DetailSectionCard}">
                                         <ItemsControl x:Name="NextQuestsList" Focusable="False"
                                                       ItemTemplate="{StaticResource QuestLinkRow}"/>
                                     </Border>
@@ -928,8 +926,7 @@
                                                        Foreground="White" FontWeight="SemiBold"/>
                                         </Border>
                                     </WrapPanel>
-                                    <Border Background="{StaticResource BackgroundDarkBrush}"
-                                            CornerRadius="4" Padding="12" Margin="0,0,0,16">
+                                    <Border Style="{StaticResource DetailSectionCard}">
                                         <ItemsControl x:Name="AlternativeQuestsList" Focusable="False"
                                                       ItemTemplate="{StaticResource QuestLinkRow}"/>
                                     </Border>
