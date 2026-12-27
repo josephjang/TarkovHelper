@@ -79,37 +79,12 @@ next to the executable. The publish window reads the same folder.
 ## Requirements
 
 The picture shows a refresh by command. Each arrow has the name of the step
-that moves the data. A dotted arrow is a read without a write. A thick arrow is
-the write to the repository.
+that moves the data. A dotted arrow is a read without a write. The red arrow is
+the only write to the repository. The arrow with the label `MISSING ICONS` is
+a download in `refresh` and in `hideout`: each step gets the icons that the
+work directory does not have yet.
 
-```mermaid
-flowchart LR
-  subgraph Net["Sources"]
-    Wiki["Escape from Tarkov wiki"]
-    Api["json.tarkov.dev"]
-  end
-  subgraph Work["Work directory"]
-    Caches["wiki_data: caches"]
-    Candidate["tarkov_data.db: candidate"]
-    WorkIcons["item icons, hideout icons"]
-  end
-  subgraph Repo["Repository"]
-    Published["data/vN: database, manifest"]
-    RepoIcons["TarkovHelper/Assets: icons"]
-  end
-  Report["Report on the console"]
-
-  Published -->|prepare| Candidate
-  RepoIcons -->|prepare| WorkIcons
-  Wiki -->|"fetch, refresh"| Caches
-  Api -->|fetch| Caches
-  Caches -->|"refresh, hideout"| Candidate
-  Api -->|"refresh, hideout: missing pictures"| WorkIcons
-  Candidate -.->|compare| Report
-  WorkIcons -.->|compare| Report
-  Candidate ==>|publish| Published
-  WorkIcons ==>|publish| RepoIcons
-```
+![A data refresh by command](diagrams/2026-12-27-data-refresh-console.refresh-flow.svg)
 
 - R1: The repository holds a console program with the steps `prepare`, `fetch`,
   `refresh`, `hideout`, `compare` and `publish`. One command line names a work
