@@ -563,6 +563,13 @@ public class DataPublishService : IDisposable
         string databasePath, SqliteConnection? heldConnection = null)
     {
         if (!File.Exists(databasePath)) return null;
+        if (await IsInWalModeAsync(databasePath))
+        {
+            return $"{databasePath} is in the WAL mode of SQLite. The newest rows can then be in the file "
+                + $"{Path.GetFileName(databasePath)}-wal, which a publish does not copy.\n\n"
+                + "Close every program that has the database open. Then run 'PRAGMA journal_mode = DELETE' "
+                + "on it in an SQLite tool, and run the step 'compare' again.";
+        }
 
         PublishConstraints.Candidate candidate;
         try
@@ -634,7 +641,26 @@ public class DataPublishService : IDisposable
     }
 
     /// <summary>
-    /// Opens a database and holds a read transaction on it. Until the returned connection is
+    /// Tells whether a database is in WAL mode, which SQLite keeps in the header of the file. No
+    /// program of this repository sets it, but another SQLite tool can. The copy of the publish
+    /// reads one file only, and in this mode a reader does not keep a writer out.
+    /// </summary>
+    private static async Task<bool> IsInWalModeAsync(string databasePath)
+    {
+        // Byte 19 of the header is the read version of the file format: 1 for a rollback journal,
+        // 2 for WAL.
+        const int readVersionOffset = 19;
+        var header = new byte[readVersionOffset + 1];
+        await using var file = new FileStream(
+            databasePath, FileMode.Open, FileAccess.Read, FileShare.ReadWrite | FileShare.Delete);
+        var read = await file.ReadAtLeastAsync(header, header.Length, throwOnEndOfStream: false);
+        return read == header.Length
+            && header.AsSpan().StartsWith("SQLite format 3\0"u8)
+            && header[readVersionOffset] == 2;
+    }
+
+    /// <summary>
+    /// Opens a database in rollback journal mode and holds a read transaction on it. Until the returned connection is
     /// disposed, other connections can read the file and none can commit to it, so its bytes
     /// stay the bytes of one transaction. A connection that is only open, such as an idle
     /// editor, does not stop this.
