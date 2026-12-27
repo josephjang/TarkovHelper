@@ -50,7 +50,15 @@ public static class LoyaltySections
 
     /// <summary>The position of a section in <see cref="InOrder"/>, as a sort key.</summary>
     public static int Rank(LoyaltySection section)
-        => section == LoyaltySection.Other ? int.MaxValue : (int)section;
+    {
+        for (var position = 0; position < InOrder.Count; position++)
+        {
+            if (InOrder[position] == section) return position;
+        }
+
+        // Not reached while the list holds every section, which a test checks.
+        return InOrder.Count;
+    }
 
     /// <summary>
     /// A set of sections as one setting value: the published names joined by commas, with "Other"
