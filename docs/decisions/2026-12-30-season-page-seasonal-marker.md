@@ -41,7 +41,9 @@ data can be published.
 
 - R1: A page is seasonal when the link of its line "Must be playing in the ..."
   has a target of the form `Season <number>: <name>`.
-- R2: The two earlier link forms still mark a page as seasonal.
+- R2: The two earlier link forms still mark a page as seasonal. In all three
+  forms, an underscore counts as a space, and a colon before the target does not
+  count. MediaWiki reads such links as the same page.
 - R3: A page that mentions or links a season anywhere else is not seasonal.
 - R4: A page with the new link form and no game record becomes a quest without a
   game ID.
