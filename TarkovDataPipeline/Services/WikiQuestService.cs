@@ -674,8 +674,8 @@ namespace TarkovDBEditor.Services
         /// This is the one exception to "a quest ships only when both sources have it". The
         /// JSON API carries no record for the quests of a season in any game mode,
         /// <c>pvp-season</c> included, so without this marker they would never appear. Three
-        /// spellings are accepted: the link to the season's own page, which the pages use today,
-        /// <c>[[Season 2: UNTAR Control|Seasonal mode]]</c>, and two earlier ones,
+        /// spellings are accepted. The pages use the link to the season's own page today:
+        /// <c>[[Season 2: UNTAR Control|Seasonal mode]]</c>. The two earlier ones are
         /// <c>[[Seasons#Season 1: KORD BREACH|Seasonal mode]]</c> and the bare
         /// <c>[[PvP Season]]</c>.
         /// </para>
