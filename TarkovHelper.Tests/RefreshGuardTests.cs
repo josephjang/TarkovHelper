@@ -763,6 +763,36 @@ public sealed class RefreshGuardTests
         Assert.False(result.Success);
         Assert.Contains("ExtractIsSeasonal", result.ErrorMessage);
         Assert.Contains("4 of 5", result.ErrorMessage);
+        Assert.Contains("Uninvited Guests - Part 2", result.ErrorMessage);
+        // The page that matches is not one to look at.
+        Assert.DoesNotContain("Uninvited Guests - Part 1", result.ErrorMessage);
+    }
+
+    [Fact]
+    public async Task Pages_that_link_a_season_for_another_reason_are_named_by_the_error()
+    {
+        // The loose check counts these pages, but none is a lost seasonal quest. The operator can
+        // see that only when the message names them and does not ask for a wider parser.
+        var linksASeason = RefreshPipelineFixture.Page(
+            extraRequirement: "* Must have completed [[Season 2: UNTAR Control|Season 2]].");
+        var titles = Enumerable.Range(0, 11).Select(i => $"Quest {(char)('A' + i)}").ToList();
+
+        using var fixture = new RefreshPipelineFixture()
+            .WithWikiPages(titles
+                .Select(title => (title, linksASeason))
+                .Prepend(("Stirrup", RefreshPipelineFixture.Page()))
+                .ToArray())
+            .WithTasks(RefreshPipelineFixture.Task(StirrupId, "Stirrup"))
+            .WithTraders((PraporId, "Prapor"))
+            .WithDatabase(("Stirrup", StirrupId));
+
+        var result = await fixture.RefreshAsync();
+
+        Assert.False(result.Success);
+        Assert.Contains("11 of 11", result.ErrorMessage);
+        Assert.Equal(10, titles.Count(title => result.ErrorMessage!.Contains(title)));
+        Assert.Contains("link a season for another reason", result.ErrorMessage);
+        Assert.DoesNotContain("seasonal mode", result.ErrorMessage);
     }
 
     [Fact]

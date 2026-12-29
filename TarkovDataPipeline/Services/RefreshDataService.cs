@@ -847,9 +847,9 @@ namespace TarkovDBEditor.Services
             }
 
             /// <summary>
-            /// Above this share of the pages that talk about a seasonal mode failing to match
-            /// the marker, the wiki's wording has moved rather than the game's content: the
-            /// pages left unmatched are held back and their rows deleted.
+            /// The largest share of the pages that mention a season that may fail to match the
+            /// marker. Above it, the wiki's wording has probably moved rather than the game's
+            /// content. An unmatched page without a game record is held back and its row deleted.
             /// </summary>
             public const double MaxSeasonalPagesMissingTheMarker = 0.25;
 
@@ -990,10 +990,15 @@ namespace TarkovDBEditor.Services
             }
 
             /// <summary>
-            /// Refuses a crawl whose seasonal marker has stopped matching. Pages that talk about
-            /// a seasonal mode while the marker recognises none of them means the wording moved
+            /// Refuses a crawl whose seasonal marker has stopped matching. When pages mention a
+            /// season and the marker recognises none of them, the wording has probably moved
             /// upstream, and importing zero seasonal quests without saying so is exactly the kind
             /// of silence this pipeline keeps producing.
+            /// <para>
+            /// <see cref="WikiQuestService.MentionsSeasonalMode"/> decides which pages mention a
+            /// season. It also counts a page that links a season for another reason. The message
+            /// therefore names the pages, so that the operator can tell the two cases apart.
+            /// </para>
             /// <para>
             /// A share rather than "not one matched": a wiki edit that reworded seventeen of the
             /// eighteen KORD BREACH pages leaves one matching, and the other seventeen would then
@@ -1001,21 +1006,25 @@ namespace TarkovDBEditor.Services
             /// carries an external ID, so no other guard can see them.
             /// </para>
             /// </summary>
-            public static void AssertSeasonalMarkerStillMatches(int seasonalPages, int pagesMissingTheMarker)
+            public static void AssertSeasonalMarkerStillMatches(
+                int seasonalPages, IReadOnlyList<string> pagesMissingTheMarker)
             {
-                if (pagesMissingTheMarker == 0)
+                if (pagesMissingTheMarker.Count == 0)
                     return;
 
-                var talkingAboutSeason = seasonalPages + pagesMissingTheMarker;
-                var share = (double)pagesMissingTheMarker / talkingAboutSeason;
+                var mentioningSeason = seasonalPages + pagesMissingTheMarker.Count;
+                var share = (double)pagesMissingTheMarker.Count / mentioningSeason;
                 if (share <= MaxSeasonalPagesMissingTheMarker)
                     return;
 
                 throw new InvalidOperationException(
-                    $"{pagesMissingTheMarker} of {talkingAboutSeason} quest pages that mention a seasonal mode in their "
+                    $"{pagesMissingTheMarker.Count} of {mentioningSeason} quest pages that mention a season in their "
                     + $"Requirements section ({share:P0}, over the {MaxSeasonalPagesMissingTheMarker:P0} limit) do not "
-                    + "match the marker ExtractIsSeasonal reads, so those seasonal quests would silently leave the app. "
-                    + "The wiki's wording has moved; update ExtractIsSeasonal and its tests.");
+                    + "match the marker ExtractIsSeasonal reads: "
+                    + $"{string.Join(", ", pagesMissingTheMarker.Take(10))}. "
+                    + "Read the Requirements section of these pages. A seasonal quest among them would silently leave "
+                    + "the app: update ExtractIsSeasonal and its tests to the new wording. A page may also link a "
+                    + "season for another reason: do not widen ExtractIsSeasonal for such a page.");
             }
 
             /// <summary>
@@ -1531,7 +1540,7 @@ namespace TarkovDBEditor.Services
             Action<string>? progress)
         {
             var pages = new List<WikiQuestPage>();
-            var missingTheMarker = 0;
+            var missingTheMarker = new List<string>();
 
             foreach (var (title, cached) in cachedQuests)
             {
@@ -1540,7 +1549,7 @@ namespace TarkovDBEditor.Services
 
                 var isSeasonal = WikiQuestService.ExtractIsSeasonal(cached.PageContent);
                 if (!isSeasonal && WikiQuestService.MentionsSeasonalMode(cached.PageContent))
-                    missingTheMarker++;
+                    missingTheMarker.Add(title);
 
                 pages.Add(new WikiQuestPage { Title = title, IsSeasonal = isSeasonal });
             }
