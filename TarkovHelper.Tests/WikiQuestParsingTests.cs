@@ -68,16 +68,6 @@ public sealed class WikiQuestParsingTests
     }
 
     [Fact]
-    public void The_loose_check_notices_a_season_page_link_in_a_reworded_requirement()
-    {
-        // Neither the marker's sentence nor the words "seasonal mode" are left, only the link.
-        var moved = Requirements("* Only available during [[Season 2: UNTAR Control|the current season]].");
-
-        Assert.False(WikiQuestService.ExtractIsSeasonal(moved));
-        Assert.True(WikiQuestService.MentionsSeasonalMode(moved));
-    }
-
-    [Fact]
     public void Recognises_the_bare_link_form_an_earlier_census_recorded()
     {
         var page = Requirements("* Must be playing in the [[PvP Season]].");
@@ -119,13 +109,22 @@ public sealed class WikiQuestParsingTests
         Assert.False(WikiQuestService.ExtractIsSeasonal(page));
     }
 
-    [Fact]
-    public void The_loose_check_notices_a_marker_that_the_strict_one_missed()
+    [Theory]
+    [InlineData("* Must be playing in the current seasonal mode to start this quest.")]
+    // Neither the marker's sentence nor the words "seasonal mode" are left, only the link.
+    [InlineData("* Only available during [[Season 2: UNTAR Control|the current season]].")]
+    // The marker's sentence, with a target that the strict reader does not know.
+    [InlineData("* Must be playing in the [[UNTAR Control]].")]
+    [InlineData("* Must be playing in the [[Season III: Foo]].")]
+    // Another sentence. Only the target or the text of the link names a season.
+    [InlineData("* Only available during [[Seasons/Season 3|now]].")]
+    [InlineData("* Only available during [[UNTAR Control|the current season]].")]
+    public void The_loose_check_notices_a_marker_that_the_strict_one_missed(string requirement)
     {
-        // This pair is what the refresh guard compares: pages that talk about a seasonal mode
-        // while none is recognised means the wiki's wording moved and the strict reader needs
-        // updating, rather than eighteen quests quietly leaving the app.
-        var moved = Requirements("* Must be playing in the current seasonal mode to start this quest.");
+        // This pair is what the refresh guard compares. A page that only the loose check
+        // notices means that the wording of the wiki moved. The strict reader then needs an
+        // update, or the quests of a season quietly leave the app.
+        var moved = Requirements(requirement);
 
         Assert.False(WikiQuestService.ExtractIsSeasonal(moved));
         Assert.True(WikiQuestService.MentionsSeasonalMode(moved));
