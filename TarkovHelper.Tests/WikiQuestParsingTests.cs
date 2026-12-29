@@ -104,8 +104,16 @@ public sealed class WikiQuestParsingTests
         // Deliberately narrow: this quest has a game record like any other, and importing it
         // without one because of a sentence would be a guess.
         var page = Requirements("* Must be level 15 to start this quest.")
-            + "\n==Notes==\nThis quest was added during the KORD BREACH seasonal mode.\n"
-            + "* Must be playing in the [[Season 2: UNTAR Control|Seasonal mode]].\n";
+            + "\n==Notes==\nThis quest was added during the KORD BREACH seasonal mode.\n";
+
+        Assert.False(WikiQuestService.ExtractIsSeasonal(page));
+    }
+
+    [Fact]
+    public void The_marker_outside_the_requirements_section_does_not_count()
+    {
+        var page = Requirements("* Must be level 15 to start this quest.")
+            + "\n==Notes==\n* Must be playing in the [[Season 2: UNTAR Control|Seasonal mode]].\n";
 
         Assert.False(WikiQuestService.ExtractIsSeasonal(page));
     }
