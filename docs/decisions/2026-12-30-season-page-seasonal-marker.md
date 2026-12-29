@@ -46,24 +46,29 @@ data can be published.
 - R4: A page with the new link form and no game record becomes a quest without a
   game ID.
 - R5: The guard still stops a run when more than 25% of the pages that mention a
-  seasonal mode do not match. A link to a season page in the Requirements section
-  counts as such a mention.
+  seasonal mode do not match. Three things in the Requirements section count as
+  such a mention:
+  - the words "seasonal mode"
+  - the sentence "Must be playing in the ...", with any target
+  - a link whose target or text names a season
 
 ## Decisions
 
 - **D1: The parser matches the form of the link target, not the name of the
   season.** A list of season names would need a change for each season. Any target
   that starts with "Season" would also accept a page about something else. Revisit
-  when the wiki names a season page in another way. The guard reports that case.
-- **D2: The guard's loose check also knows the link to a season page.**
-  `WikiQuestService.MentionsSeasonalMode` lists the two earlier link forms beside
-  the words "seasonal mode". Without the new form there, a later change of both
-  the sentence and the link text would pass without a message. The cost is that a
-  page which links a season for another reason counts as a mismatch. That stops a
-  run only above the limit, and a person then reads the message.
+  when the wiki names a season page in another way. The guard reports that case
+  while the line keeps one of the three mentions in R5.
+- **D2: The guard's loose check does not depend on the form of the link.**
+  `WikiQuestService.MentionsSeasonalMode` looks for the three mentions in R5. A
+  list of known link forms would miss the next new form, and the quests of that
+  season would leave the data without a message. The cost is that a page which
+  links a season for another reason counts as a mismatch. That stops a run only
+  above the limit, and a person then reads the message.
 
 ## Risks
 
 - A person edits the wiki by hand. A new wording still stops the refresh until
-  someone updates the parser. This is intended: the alternative is that quests
-  leave the app without a message.
+  someone updates the parser, while the line keeps one of the three mentions in
+  R5. This is intended: the alternative is that quests leave the app without a
+  message. A line that keeps none of them is not noticed.

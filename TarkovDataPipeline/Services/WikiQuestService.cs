@@ -713,11 +713,16 @@ namespace TarkovDBEditor.Services
         }
 
         /// <summary>
-        /// True when the page's Requirements section mentions a seasonal mode at all, however
-        /// it is phrased. Only used to detect that <see cref="ExtractIsSeasonal"/>'s spelling
-        /// has moved: a crawl where pages say this but none is marked seasonal means the
-        /// marker changed upstream, and importing zero seasonal quests in silence is exactly
-        /// the failure the refresh guard exists to prevent.
+        /// True when the page's Requirements section mentions a season. Three things count: the
+        /// words "seasonal mode", the marker's own sentence, and a link that names a season. The
+        /// sentence counts with any target, and the season may be in the target or the text of
+        /// the link.
+        /// <para>
+        /// Only used to detect that the spelling <see cref="ExtractIsSeasonal"/> reads has moved.
+        /// It lists no accepted spelling on purpose, so it also notices one that nobody has seen
+        /// yet. Without it, a renamed season page would drop its quests in silence, which the
+        /// refresh guard exists to prevent.
+        /// </para>
         /// </summary>
         public static bool MentionsSeasonalMode(string content)
         {
@@ -728,7 +733,7 @@ namespace TarkovDBEditor.Services
             if (!reqMatch.Success)
                 return false;
 
-            return Regex.IsMatch(reqMatch.Groups[1].Value, @"season(al)?\s*mode|\[\[PvP Season|\[\[Seasons#|\[\[\s*Season\s+[0-9]+\s*:", RegexOptions.IgnoreCase);
+            return Regex.IsMatch(reqMatch.Groups[1].Value, @"season(al)?\s*mode|Must be playing in the|\[\[[^\]]*season", RegexOptions.IgnoreCase);
         }
 
         /// <summary>

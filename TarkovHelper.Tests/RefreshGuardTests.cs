@@ -628,6 +628,31 @@ public sealed class RefreshGuardTests
         Assert.Contains("ExtractIsSeasonal", result.ErrorMessage);
     }
 
+    [Theory]
+    // The marker's sentence, with a target that ExtractIsSeasonal does not know.
+    [InlineData("* Must be playing in the [[UNTAR Control]].")]
+    [InlineData("* Must be playing in the [[Season III: Foo]].")]
+    // Another sentence. Only the target or the text of the link names a season.
+    [InlineData("* Only available during [[Seasons/Season 3|now]].")]
+    [InlineData("* Only available during [[UNTAR Control|the current season]].")]
+    public async Task A_season_page_that_the_wiki_names_in_another_way_fails_the_run(string requirement)
+    {
+        // The words "seasonal mode" are in none of these lines. The pages would be held back
+        // like any page without a game record, and nothing would say that a season is missing.
+        using var fixture = new RefreshPipelineFixture()
+            .WithWikiPages(
+                ("Stirrup", RefreshPipelineFixture.Page()),
+                ("Lay the Cable", RefreshPipelineFixture.Page(extraRequirement: requirement)))
+            .WithTasks(RefreshPipelineFixture.Task(StirrupId, "Stirrup"))
+            .WithTraders((PraporId, "Prapor"))
+            .WithDatabase(("Stirrup", StirrupId));
+
+        var result = await fixture.RefreshAsync();
+
+        Assert.False(result.Success);
+        Assert.Contains("ExtractIsSeasonal", result.ErrorMessage);
+    }
+
     [Fact]
     public async Task A_faction_value_the_fielded_build_cannot_read_fails_the_run()
     {
