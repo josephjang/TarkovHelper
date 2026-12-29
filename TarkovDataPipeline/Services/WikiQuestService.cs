@@ -29,10 +29,10 @@ namespace TarkovDBEditor.Services
 
         // 제외할 카테고리
         // NOTE: "Seasonal quests" here means the recurring event quests, not the questline of
-        // the current season: those pages are in Category:Quests only and are
-        // recognised by the requirement line ExtractIsSeasonal reads. The day a wiki edit
-        // moves them into this category they would silently disappear, which is what the
-        // content guard pinning one of them by name is there to catch.
+        // the current season. Those pages are in Category:Quests only, and ExtractIsSeasonal
+        // recognises them by their requirement line. The day a wiki edit moves them into this
+        // category they would silently disappear, which is what the content guard pinning one
+        // of them by name is there to catch.
         private static readonly string[] ExcludeCategories = new[]
         {
             "Event quests",
