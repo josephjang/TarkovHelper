@@ -700,7 +700,12 @@ namespace TarkovDBEditor.Services
                 @"^\*+\s*Must be playing in the\s*\[\[([^\]|]+)",
                 RegexOptions.IgnoreCase | RegexOptions.Multiline))
             {
-                var target = bullet.Groups[1].Value.Trim();
+                // MediaWiki reads an underscore as a space and ignores a leading colon, so
+                // these spellings name the same page.
+                var target = bullet.Groups[1].Value.Replace('_', ' ').Trim();
+                if (target.StartsWith(':'))
+                    target = target.Substring(1).Trim();
+
                 if (Regex.IsMatch(target, @"^Season\s+[0-9]+\s*:\s*\S", RegexOptions.IgnoreCase)
                     || target.StartsWith("Seasons#", StringComparison.OrdinalIgnoreCase)
                     || target.Equals("PvP Season", StringComparison.OrdinalIgnoreCase))
