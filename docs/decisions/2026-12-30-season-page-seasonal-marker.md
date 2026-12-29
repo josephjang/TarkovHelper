@@ -64,7 +64,8 @@ data can be published.
   list of known link forms would miss the next new form, and the quests of that
   season would leave the data without a message. The cost is that a page which
   links a season for another reason counts as a mismatch. That stops a run only
-  above the limit, and a person then reads the message.
+  above the limit, and a person then reads the message. The message names up to
+  ten of the pages and says that a link can have another reason.
 
 ## Risks
 
