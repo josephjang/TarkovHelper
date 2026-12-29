@@ -40,9 +40,18 @@ public sealed class WikiQuestParsingTests
     [InlineData("* Must be playing in the [[Season 1: KORD BREACH|Seasonal mode]].")]
     // The rule is the form of the target, so a season nobody has seen yet needs no change here.
     [InlineData("** Must be playing in the [[Season 12: Some Name]].")]
-    public void Recognises_the_link_to_the_page_of_a_season(string requirement)
+    // The form the first season used, before each season had a page of its own.
+    [InlineData("* Must be playing in the [[Seasons#Season 1: KORD BREACH|Seasonal mode]].")]
+    // MediaWiki reads these as the same page: "_" is a space, and a leading ":" does not count.
+    [InlineData("* Must be playing in the [[Season_2:_UNTAR_Control|Seasonal mode]].")]
+    [InlineData("* Must be playing in the [[:Season 2: UNTAR Control|Seasonal mode]].")]
+    public void Recognises_the_link_to_a_season(string requirement)
     {
-        Assert.True(WikiQuestService.ExtractIsSeasonal(Requirements(requirement)));
+        var page = Requirements(requirement);
+
+        Assert.True(WikiQuestService.ExtractIsSeasonal(page));
+        // The refresh guard compares the two checks, so the loose one must know each form too.
+        Assert.True(WikiQuestService.MentionsSeasonalMode(page));
     }
 
     [Theory]
@@ -66,14 +75,6 @@ public sealed class WikiQuestParsingTests
 
         Assert.False(WikiQuestService.ExtractIsSeasonal(moved));
         Assert.True(WikiQuestService.MentionsSeasonalMode(moved));
-    }
-
-    [Fact]
-    public void Recognises_the_link_form_the_first_season_used()
-    {
-        var page = Requirements("* Must be playing in the [[Seasons#Season 1: KORD BREACH|Seasonal mode]].");
-
-        Assert.True(WikiQuestService.ExtractIsSeasonal(page));
     }
 
     [Fact]
