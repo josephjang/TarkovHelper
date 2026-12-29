@@ -6,8 +6,8 @@ namespace TarkovHelper.Tests;
 /// The two wiki parsers the 1.1 refresh added or widened.
 /// <para>
 /// The seasonal marker is the single exception to "a quest ships only when both sources have
-/// it": the JSON API carries no record for the quests of a season in any game mode, so
-/// this line is the only evidence they exist. Reading it too loosely imports pages that merely
+/// it". The JSON API carries no record for the quests of a season in any game mode. This line
+/// is thus the only evidence that they exist. Reading it too loosely imports pages that merely
 /// mention a season; reading it too tightly makes the whole questline disappear in silence.
 /// </para>
 /// </summary>
