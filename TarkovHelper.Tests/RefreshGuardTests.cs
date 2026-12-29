@@ -2470,6 +2470,33 @@ public sealed class RefreshGuardTests
         Assert.Equal("Prapor", fixture.ReadQuestColumn("Trader")["Uninvited Guests - Part 1"]);
     }
 
+    [Theory]
+    [InlineData("* Must be playing in the [[Season_2:_UNTAR_Control|Seasonal mode]].")]
+    [InlineData("* Must be playing in the [[:Season 2: UNTAR Control|Seasonal mode]].")]
+    [InlineData("* Must be playing in the [[: Season_2: UNTAR Control]].")]
+    [InlineData("* Must be playing in the [[PvP_Season]].")]
+    [InlineData("* Must be playing in the [[:Seasons#Season_1:_KORD_BREACH|Seasonal mode]].")]
+    public async Task A_seasonal_page_is_imported_when_its_link_has_another_spelling_of_the_same_target(string requirement)
+    {
+        // One page of four is exactly the share that the marker guard lets through. If the
+        // marker missed this page, the run would pass and the quest would be gone.
+        using var fixture = new RefreshPipelineFixture()
+            .WithWikiPages(
+                ("Stirrup", RefreshPipelineFixture.Page()),
+                ("Peace Begins with Me", RefreshPipelineFixture.SeasonalPage()),
+                ("Rerouting...", RefreshPipelineFixture.SeasonalPage()),
+                ("Uninvited Guests - Part 1", RefreshPipelineFixture.SeasonalPage()),
+                ("Lay the Cable", RefreshPipelineFixture.Page(extraRequirement: requirement)))
+            .WithTasks(RefreshPipelineFixture.Task(StirrupId, "Stirrup"))
+            .WithTraders((PraporId, "Prapor"))
+            .WithDatabase(("Stirrup", StirrupId));
+
+        var result = await fixture.RefreshAsync();
+
+        Assert.True(result.Success, result.ErrorMessage);
+        Assert.Contains("Lay the Cable", fixture.ReadQuestColumn("Name").Keys);
+    }
+
     [Fact]
     public async Task A_page_with_no_game_record_is_left_out_of_the_database()
     {
