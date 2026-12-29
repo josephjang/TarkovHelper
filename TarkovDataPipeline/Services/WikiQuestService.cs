@@ -28,8 +28,8 @@ namespace TarkovDBEditor.Services
         private Dictionary<string, CachedQuestInfo> _questCache = new();
 
         // 제외할 카테고리
-        // NOTE: "Seasonal quests" here means the recurring event quests, not the current
-        // season's KORD BREACH questline: those pages are in Category:Quests only and are
+        // NOTE: "Seasonal quests" here means the recurring event quests, not the questline of
+        // the current season: those pages are in Category:Quests only and are
         // recognised by the requirement line ExtractIsSeasonal reads. The day a wiki edit
         // moves them into this category they would silently disappear, which is what the
         // content guard pinning one of them by name is there to catch.
@@ -672,11 +672,12 @@ namespace TarkovDBEditor.Services
         /// current season.
         /// <para>
         /// This is the one exception to "a quest ships only when both sources have it". The
-        /// JSON API carries no record for the eighteen KORD BREACH quests in any game mode,
-        /// <c>pvp-season</c> included, so without this marker they would never appear. Two
-        /// spellings occur: the link the pages use today,
-        /// <c>[[Seasons#Season 1: KORD BREACH|Seasonal mode]]</c>, and the bare
-        /// <c>[[PvP Season]]</c> form an earlier census recorded.
+        /// JSON API carries no record for the quests of a season in any game mode,
+        /// <c>pvp-season</c> included, so without this marker they would never appear. Three
+        /// spellings are accepted: the link to the season's own page, which the pages use today,
+        /// <c>[[Season 2: UNTAR Control|Seasonal mode]]</c>, and two earlier ones,
+        /// <c>[[Seasons#Season 1: KORD BREACH|Seasonal mode]]</c> and the bare
+        /// <c>[[PvP Season]]</c>.
         /// </para>
         /// <para>
         /// Deliberately narrow: it reads the requirement bullet's link target, not the words
@@ -700,7 +701,8 @@ namespace TarkovDBEditor.Services
                 RegexOptions.IgnoreCase | RegexOptions.Multiline))
             {
                 var target = bullet.Groups[1].Value.Trim();
-                if (target.StartsWith("Seasons#", StringComparison.OrdinalIgnoreCase)
+                if (Regex.IsMatch(target, @"^Season\s+[0-9]+\s*:\s*\S", RegexOptions.IgnoreCase)
+                    || target.StartsWith("Seasons#", StringComparison.OrdinalIgnoreCase)
                     || target.Equals("PvP Season", StringComparison.OrdinalIgnoreCase))
                 {
                     return true;
@@ -726,7 +728,7 @@ namespace TarkovDBEditor.Services
             if (!reqMatch.Success)
                 return false;
 
-            return Regex.IsMatch(reqMatch.Groups[1].Value, @"season(al)?\s*mode|\[\[PvP Season|\[\[Seasons#", RegexOptions.IgnoreCase);
+            return Regex.IsMatch(reqMatch.Groups[1].Value, @"season(al)?\s*mode|\[\[PvP Season|\[\[Seasons#|\[\[\s*Season\s+[0-9]+\s*:", RegexOptions.IgnoreCase);
         }
 
         /// <summary>
