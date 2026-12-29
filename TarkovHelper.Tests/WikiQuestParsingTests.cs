@@ -6,7 +6,7 @@ namespace TarkovHelper.Tests;
 /// The two wiki parsers the 1.1 refresh added or widened.
 /// <para>
 /// The seasonal marker is the single exception to "a quest ships only when both sources have
-/// it": the JSON API carries no record for the eighteen KORD BREACH quests in any game mode, so
+/// it": the JSON API carries no record for the quests of a season in any game mode, so
 /// this line is the only evidence they exist. Reading it too loosely imports pages that merely
 /// mention a season; reading it too tightly makes the whole questline disappear in silence.
 /// </para>
@@ -35,8 +35,41 @@ public sealed class WikiQuestParsingTests
 
     #region Seasonal marker
 
+    [Theory]
+    [InlineData("* Must be playing in the [[Season 2: UNTAR Control|Seasonal mode]].")]
+    [InlineData("* Must be playing in the [[Season 1: KORD BREACH|Seasonal mode]].")]
+    // The rule is the form of the target, so a season nobody has seen yet needs no change here.
+    [InlineData("** Must be playing in the [[Season 12: Some Name]].")]
+    public void Recognises_the_link_to_the_page_of_a_season(string requirement)
+    {
+        Assert.True(WikiQuestService.ExtractIsSeasonal(Requirements(requirement)));
+    }
+
+    [Theory]
+    // A season in another requirement, with and without a link.
+    [InlineData("* Must have completed [[Season 2: UNTAR Control|Season 2]].")]
+    [InlineData("* Added in Season 2: UNTAR Control.")]
+    // The sentence of the marker, with a target that is not the page of a season.
+    [InlineData("* Must be playing in the [[Arena|Season 2: UNTAR Control]].")]
+    [InlineData("* Must be playing in the [[Season rewards]].")]
+    [InlineData("* Must be playing in the Season 2: UNTAR Control.")]
+    public void A_requirement_that_only_mentions_a_season_is_not_the_marker(string requirement)
+    {
+        Assert.False(WikiQuestService.ExtractIsSeasonal(Requirements(requirement)));
+    }
+
     [Fact]
-    public void Recognises_the_link_form_every_seasonal_page_uses_today()
+    public void The_loose_check_notices_a_season_page_link_in_a_reworded_requirement()
+    {
+        // Neither the marker's sentence nor the words "seasonal mode" are left, only the link.
+        var moved = Requirements("* Only available during [[Season 2: UNTAR Control|the current season]].");
+
+        Assert.False(WikiQuestService.ExtractIsSeasonal(moved));
+        Assert.True(WikiQuestService.MentionsSeasonalMode(moved));
+    }
+
+    [Fact]
+    public void Recognises_the_link_form_the_first_season_used()
     {
         var page = Requirements("* Must be playing in the [[Seasons#Season 1: KORD BREACH|Seasonal mode]].");
 
@@ -71,7 +104,8 @@ public sealed class WikiQuestParsingTests
         // Deliberately narrow: this quest has a game record like any other, and importing it
         // without one because of a sentence would be a guess.
         var page = Requirements("* Must be level 15 to start this quest.")
-            + "\n==Notes==\nThis quest was added during the KORD BREACH seasonal mode.\n";
+            + "\n==Notes==\nThis quest was added during the KORD BREACH seasonal mode.\n"
+            + "* Must be playing in the [[Season 2: UNTAR Control|Seasonal mode]].\n";
 
         Assert.False(WikiQuestService.ExtractIsSeasonal(page));
     }

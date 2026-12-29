@@ -421,7 +421,7 @@ internal sealed class RefreshPipelineFixture : IDisposable
     /// <summary>A page the wiki marks as playable only in the current season.</summary>
     public static string SeasonalPage(string? llRequirement = null) =>
         Page(
-            extraRequirement: "* Must be playing in the [[Seasons#Season 1: KORD BREACH|Seasonal mode]].",
+            extraRequirement: "* Must be playing in the [[Season 2: UNTAR Control|Seasonal mode]].",
             llRequirement: llRequirement);
 
     /// <param name="wikiLink">
