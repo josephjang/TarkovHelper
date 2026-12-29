@@ -667,6 +667,21 @@ namespace TarkovDBEditor.Services
         }
 
         /// <summary>
+        /// The text of the page's Requirements section, or null when the page is empty or has no
+        /// such section. <see cref="ExtractIsSeasonal"/> and <see cref="MentionsSeasonalMode"/>
+        /// share it because the refresh guard compares their results, so both must read the same
+        /// text.
+        /// </summary>
+        private static string? RequirementsSection(string content)
+        {
+            if (string.IsNullOrEmpty(content))
+                return null;
+
+            var match = Regex.Match(content, @"==\s*Requirements\s*==\s*(.*?)(?===|\z)", RegexOptions.Singleline | RegexOptions.IgnoreCase);
+            return match.Success ? match.Groups[1].Value : null;
+        }
+
+        /// <summary>
         /// True when the page's Requirements section says the quest can only be taken in the
         /// current season.
         /// <para>
@@ -687,15 +702,12 @@ namespace TarkovDBEditor.Services
         /// </summary>
         public static bool ExtractIsSeasonal(string content)
         {
-            if (string.IsNullOrEmpty(content))
-                return false;
-
-            var reqMatch = Regex.Match(content, @"==\s*Requirements\s*==\s*(.*?)(?===|\z)", RegexOptions.Singleline | RegexOptions.IgnoreCase);
-            if (!reqMatch.Success)
+            var requirements = RequirementsSection(content);
+            if (requirements == null)
                 return false;
 
             foreach (Match bullet in Regex.Matches(
-                reqMatch.Groups[1].Value,
+                requirements,
                 @"^\*+\s*Must be playing in the\s*\[\[([^\]|]+)",
                 RegexOptions.IgnoreCase | RegexOptions.Multiline))
             {
@@ -730,14 +742,11 @@ namespace TarkovDBEditor.Services
         /// </summary>
         public static bool MentionsSeasonalMode(string content)
         {
-            if (string.IsNullOrEmpty(content))
+            var requirements = RequirementsSection(content);
+            if (requirements == null)
                 return false;
 
-            var reqMatch = Regex.Match(content, @"==\s*Requirements\s*==\s*(.*?)(?===|\z)", RegexOptions.Singleline | RegexOptions.IgnoreCase);
-            if (!reqMatch.Success)
-                return false;
-
-            return Regex.IsMatch(reqMatch.Groups[1].Value, @"season(al)?\s*mode|Must be playing in the|\[\[[^\]]*season", RegexOptions.IgnoreCase);
+            return Regex.IsMatch(requirements, @"season(al)?\s*mode|Must be playing in the|\[\[[^\]]*season", RegexOptions.IgnoreCase);
         }
 
         /// <summary>
