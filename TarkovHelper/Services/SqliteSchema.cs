@@ -26,23 +26,14 @@ internal static class SqliteSchema
     /// <summary>
     /// Whether the table has a column of this name, in any case. A table that does not exist has
     /// no columns, so the answer for it is false.
-    /// <para>
-    /// PRAGMA takes no parameters, so <paramref name="tableName"/> goes into the SQL text as it is:
-    /// pass a literal, never a name from outside the code.
-    /// </para>
     /// </summary>
     internal static async Task<bool> ColumnExistsAsync(SqliteConnection connection, string tableName, string columnName)
     {
-        var sql = $"PRAGMA table_info({tableName})";
+        var sql = "SELECT COUNT(*) FROM pragma_table_info(@table) WHERE name = @column COLLATE NOCASE";
         await using var cmd = new SqliteCommand(sql, connection);
-        await using var reader = await cmd.ExecuteReaderAsync();
-
-        while (await reader.ReadAsync())
-        {
-            var name = reader.GetString(1); // column name is at index 1
-            if (string.Equals(name, columnName, StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-        return false;
+        cmd.Parameters.AddWithValue("@table", tableName);
+        cmd.Parameters.AddWithValue("@column", columnName);
+        var count = Convert.ToInt32(await cmd.ExecuteScalarAsync());
+        return count > 0;
     }
 }
