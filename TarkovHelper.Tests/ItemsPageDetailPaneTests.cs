@@ -88,6 +88,17 @@ public sealed class ItemsPageDetailPaneTests
     }
 
     [Fact]
+    public void A_quantity_edit_writes_its_box_through_the_inventory_writer()
+    {
+        // The box is a parameter here, so the search for the two box names above would miss a
+        // write to it. The call comes after the if, so invalid text is replaced too.
+        Assert.DoesNotMatch(@"\bbox\.Text =(?!=)", Source);
+        Assert.Matches(
+            @"\}\s+UpdateDetailInventoryDisplay\(\);\s+\}$",
+            Body("private void ApplyQuantityFromTextBox(TextBox box, FirKind kind)"));
+    }
+
+    [Fact]
     public void Navigation_sets_the_selection_before_it_calls_the_pane_writer()
     {
         // The writer reads the selection fields. SelectionChanged does not set them here,

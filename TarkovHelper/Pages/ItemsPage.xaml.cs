@@ -1556,12 +1556,9 @@ namespace TarkovHelper.Pages
                 quantity = Math.Max(0, quantity);
                 _inventoryService.SetQuantity(_selectedItem.ItemNormalizedName, kind, quantity);
                 _selectedItem.SetOwned(kind, quantity);
-                UpdateDetailInventoryDisplay();
             }
-            else
-            {
-                box.Text = _selectedItem.Owned(kind).ToString();
-            }
+
+            UpdateDetailInventoryDisplay();
         }
 
         #endregion
