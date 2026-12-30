@@ -245,7 +245,7 @@ namespace TarkovDBEditor.Services
 
         /// <summary>
         /// Whether a column exists, the way the app asks
-        /// (<c>QuestDbService.ColumnExistsAsync</c>). PRAGMA takes no parameters and the table
+        /// (<c>SqliteSchema.ColumnExistsAsync</c>). PRAGMA takes no parameters and the table
         /// names passed here are literals in this file, never user input.
         /// </summary>
         private static async Task<bool> ColumnExistsAsync(
