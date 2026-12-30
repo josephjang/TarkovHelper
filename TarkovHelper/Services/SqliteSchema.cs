@@ -4,8 +4,8 @@ namespace TarkovHelper.Services;
 
 /// <summary>
 /// Asks an open database which tables and columns it has. The schema of tarkov_data.db grows by
-/// additions within a data format, so a service checks here before it reads a table or a column
-/// that an older published database may lack.
+/// additions within a data format, so an older published database may lack a table or a column.
+/// A service checks here before it reads one that may be missing.
 /// <para>
 /// The services reach these through <c>using static</c>, so a call reads as if the helper were
 /// their own.
