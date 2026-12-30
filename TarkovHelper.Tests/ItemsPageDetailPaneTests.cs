@@ -3,12 +3,12 @@ using System.Text.RegularExpressions;
 namespace TarkovHelper.Tests;
 
 /// <summary>
-/// The Items page writes its detail pane in one place, asserted structurally against the source.
+/// The Items page writes each part of its detail pane in one place.
 /// <para>
-/// Structurally, because the page cannot be constructed in this suite (see
-/// <see cref="SourceGuards"/>). The page once had two writers of this pane. Cross-tab navigation
-/// used its own copy, and the two copies had started to differ. Each copy also chose the
-/// fulfillment label and its color in two separate switches.
+/// This suite cannot construct the page (see <see cref="SourceGuards"/>), so these tests read its
+/// source text. The page once had two writers of this pane. Cross-tab navigation used its own
+/// copy, and the two copies had started to differ. Each copy also chose the fulfillment label and
+/// its color in two separate switches.
 /// </para>
 /// </summary>
 public sealed class ItemsPageDetailPaneTests
