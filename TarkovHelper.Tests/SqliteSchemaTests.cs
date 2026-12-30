@@ -4,8 +4,8 @@ using static TarkovHelper.Services.SqliteSchema;
 namespace TarkovHelper.Tests;
 
 /// <summary>
-/// The two checks that every service reading tarkov_data.db uses to find out what a published
-/// database has.
+/// The two checks that services share to find out which tables and columns a published
+/// tarkov_data.db has.
 /// </summary>
 public sealed class SqliteSchemaTests
 {
