@@ -4,6 +4,7 @@ using System.Text.Json;
 using Microsoft.Data.Sqlite;
 using TarkovHelper.Models;
 using TarkovHelper.Services.Logging;
+using static TarkovHelper.Services.SqliteSchema;
 
 namespace TarkovHelper.Services;
 
@@ -212,39 +213,6 @@ public sealed class QuestDbService
             _log.Error($"Error loading quests: {ex.Message}");
             return false;
         }
-    }
-
-    // Static because it reads nothing off the instance, which is what lets the loyalty loader
-    // below be static too and therefore drivable against an in-memory database.
-    //
-    // This body is copied into six DB services (Quest, Trader, Hideout, Item, MapMarker,
-    // QuestObjective), and ColumnExistsAsync below into three of them. Collapsing them into one
-    // shared helper is tracked by https://github.com/josephjang/TarkovHelper/issues/56.
-    private static async Task<bool> TableExistsAsync(SqliteConnection connection, string tableName)
-    {
-        var sql = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=@name";
-        await using var cmd = new SqliteCommand(sql, connection);
-        cmd.Parameters.AddWithValue("@name", tableName);
-        var count = Convert.ToInt32(await cmd.ExecuteScalarAsync());
-        return count > 0;
-    }
-
-    /// <summary>
-    /// 컬럼이 존재하는지 확인
-    /// </summary>
-    private static async Task<bool> ColumnExistsAsync(SqliteConnection connection, string tableName, string columnName)
-    {
-        var sql = $"PRAGMA table_info({tableName})";
-        await using var cmd = new SqliteCommand(sql, connection);
-        await using var reader = await cmd.ExecuteReaderAsync();
-
-        while (await reader.ReadAsync())
-        {
-            var name = reader.GetString(1); // column name is at index 1
-            if (string.Equals(name, columnName, StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-        return false;
     }
 
     /// <summary>

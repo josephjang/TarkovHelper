@@ -1,6 +1,7 @@
 using System.IO;
 using Microsoft.Data.Sqlite;
 using TarkovHelper.Models;
+using static TarkovHelper.Services.SqliteSchema;
 
 namespace TarkovHelper.Services;
 
@@ -148,15 +149,6 @@ public sealed class HideoutDbService
             System.Diagnostics.Debug.WriteLine($"[HideoutDbService] Error loading stations: {ex.Message}");
             return false;
         }
-    }
-
-    private async Task<bool> TableExistsAsync(SqliteConnection connection, string tableName)
-    {
-        var sql = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=@name";
-        await using var cmd = new SqliteCommand(sql, connection);
-        cmd.Parameters.AddWithValue("@name", tableName);
-        var count = Convert.ToInt32(await cmd.ExecuteScalarAsync());
-        return count > 0;
     }
 
     /// <summary>

@@ -2,6 +2,7 @@ using System.IO;
 using Microsoft.Data.Sqlite;
 using TarkovHelper.Models;
 using TarkovHelper.Services.Logging;
+using static TarkovHelper.Services.SqliteSchema;
 
 namespace TarkovHelper.Services;
 
@@ -120,15 +121,6 @@ public sealed class MapMarkerDbService
         }
     }
 
-    private async Task<bool> TableExistsAsync(SqliteConnection connection, string tableName)
-    {
-        var sql = "SELECT COUNT(*) FROM sqlite_master WHERE type='table' AND name=@name";
-        await using var cmd = new SqliteCommand(sql, connection);
-        cmd.Parameters.AddWithValue("@name", tableName);
-        var count = Convert.ToInt32(await cmd.ExecuteScalarAsync());
-        return count > 0;
-    }
-
     /// <summary>
     /// 모든 마커 로드
     /// </summary>
@@ -189,21 +181,6 @@ public sealed class MapMarkerDbService
         }
 
         return markers;
-    }
-
-    private async Task<bool> ColumnExistsAsync(SqliteConnection connection, string tableName, string columnName)
-    {
-        var sql = $"PRAGMA table_info({tableName})";
-        await using var cmd = new SqliteCommand(sql, connection);
-        await using var reader = await cmd.ExecuteReaderAsync();
-
-        while (await reader.ReadAsync())
-        {
-            var name = reader.GetString(1); // Column name is at index 1
-            if (string.Equals(name, columnName, StringComparison.OrdinalIgnoreCase))
-                return true;
-        }
-        return false;
     }
 
     /// <summary>
