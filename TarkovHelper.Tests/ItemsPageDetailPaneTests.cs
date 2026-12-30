@@ -35,9 +35,17 @@ public sealed class ItemsPageDetailPaneTests
         Assert.Matches(pattern, Body(signature));
     }
 
-    /// <summary>Every statement that fills a part of the pane, without the inventory block.</summary>
+    /// <summary>
+    /// Every statement that shows, hides or fills a part of the pane, without the inventory block.
+    /// The pane and the text shown without a selection have one write for each state, so those
+    /// entries are full statements.
+    /// </summary>
     public static TheoryData<string> PaneWrites() => new()
     {
+        "TxtSelectItem.Visibility = Visibility.Visible;",
+        "DetailPanel.Visibility = Visibility.Collapsed;",
+        "TxtSelectItem.Visibility = Visibility.Collapsed;",
+        "DetailPanel.Visibility = Visibility.Visible;",
         "TxtDetailName.Text =",
         "TxtDetailSubtitle.Text =",
         "TxtDetailSubtitle.Visibility =",
