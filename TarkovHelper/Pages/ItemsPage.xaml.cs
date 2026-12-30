@@ -1089,7 +1089,7 @@ namespace TarkovHelper.Pages
                 // Update state and detail panel directly
                 _selectedItem = itemVm;
                 _selectedItemId = itemVm.ItemId;
-                ShowItemDetail(itemVm);
+                UpdateDetailPanel();
 
                 // Focus the list to show selection highlight
                 LstItems.Focus();
@@ -1123,84 +1123,6 @@ namespace TarkovHelper.Pages
 
             // Reset sort to "Name"
             CmbSort.SelectedIndex = 0;
-        }
-
-        /// <summary>
-        /// Show detail panel for a specific item (used by navigation).
-        /// A second writer of the pane <see cref="UpdateDetailPanel"/> already writes, to be
-        /// collapsed into it: https://github.com/josephjang/TarkovHelper/issues/61
-        /// </summary>
-        private void ShowItemDetail(AggregatedItemViewModel itemVm)
-        {
-            if (itemVm == null)
-            {
-                TxtSelectItem.Visibility = Visibility.Visible;
-                DetailPanel.Visibility = Visibility.Collapsed;
-                return;
-            }
-
-            TxtSelectItem.Visibility = Visibility.Collapsed;
-            DetailPanel.Visibility = Visibility.Visible;
-
-            // Load icon if not loaded yet
-            if (itemVm.IconSource == null && !string.IsNullOrEmpty(itemVm.ItemId))
-            {
-                var icon = _imageCache.GetLocalItemIcon(itemVm.ItemId);
-                if (icon != null)
-                {
-                    itemVm.IconSource = icon;
-                }
-            }
-
-            // Populate header
-            TxtDetailName.Text = itemVm.DisplayName;
-            TxtDetailSubtitle.Text = itemVm.SubtitleName;
-            TxtDetailSubtitle.Visibility = itemVm.SubtitleVisibility;
-            ImgDetailIcon.Source = itemVm.IconSource;
-
-            // Populate summary counts
-            TxtDetailQuestCount.Text = itemVm.QuestDisplay;
-            TxtDetailHideoutCount.Text = itemVm.HideoutDisplay;
-            TxtDetailTotalCount.Text = itemVm.TotalDisplay;
-
-            // Enable/disable wiki button
-            BtnWiki.IsEnabled = !string.IsNullOrEmpty(itemVm.WikiLink);
-
-            // Update inventory display
-            TxtDetailOwnedFir.Text = itemVm.OwnedFirQuantity.ToString();
-            TxtDetailOwnedNonFir.Text = itemVm.OwnedNonFirQuantity.ToString();
-
-            // Update fulfillment status display. The label and the brush are two switches over
-            // one status, here and in the other pane writer; the Collector page reads both from
-            // a single FulfillmentDisplay(status): https://github.com/josephjang/TarkovHelper/issues/61
-            var status = itemVm.FulfillmentStatus;
-            var statusText = status switch
-            {
-                ItemFulfillmentStatus.Fulfilled => "Fulfilled",
-                ItemFulfillmentStatus.PartiallyFulfilled => "In Progress",
-                _ => "Not Started"
-            };
-
-            TxtDetailFulfillmentStatus.Text = statusText;
-            TxtDetailFulfillmentStatus.Foreground = status switch
-            {
-                ItemFulfillmentStatus.Fulfilled => (Brush)FindResource("SuccessBrush"),
-                ItemFulfillmentStatus.PartiallyFulfilled => (Brush)FindResource("WarningBrush"),
-                _ => (Brush)FindResource("TextSecondaryBrush")
-            };
-
-            // Update progress bar
-            DetailProgressBar.Value = itemVm.ProgressPercent;
-
-            // Populate quest sources
-            var questSources = GetQuestSources(itemVm.ItemNormalizedName);
-            QuestRequirementsList.ItemsSource = questSources;
-            QuestSection.Visibility = questSources.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
-
-            // Populate hideout sources
-            var hideoutSources = GetHideoutSources(itemVm.ItemNormalizedName);
-            HideoutRequirementsList.ItemsSource = hideoutSources;
-            HideoutSection.Visibility = hideoutSources.Count > 0 ? Visibility.Visible : Visibility.Collapsed;
         }
 
         /// <summary>
@@ -1245,9 +1167,8 @@ namespace TarkovHelper.Pages
         }
 
         /// <summary>
-        /// Writes the detail pane for the current selection. <see cref="ShowItemDetail"/> is a
-        /// second writer of the same pane; the Collector page keeps only this one:
-        /// https://github.com/josephjang/TarkovHelper/issues/61
+        /// Writes the detail pane for the current selection. This is the pane's only writer: a
+        /// path that changes the selection sets the selection fields and calls this.
         /// </summary>
         private void UpdateDetailPanel()
         {
@@ -1553,28 +1474,25 @@ namespace TarkovHelper.Pages
             TxtDetailOwnedFir.Text = _selectedItem.OwnedFirQuantity.ToString();
             TxtDetailOwnedNonFir.Text = _selectedItem.OwnedNonFirQuantity.ToString();
 
-            // Update fulfillment status display. The label and the brush are two switches over
-            // one status, here and in the other pane writer; the Collector page reads both from
-            // a single FulfillmentDisplay(status): https://github.com/josephjang/TarkovHelper/issues/61
-            var status = _selectedItem.FulfillmentStatus;
-            var statusText = status switch
-            {
-                ItemFulfillmentStatus.Fulfilled => "Fulfilled",
-                ItemFulfillmentStatus.PartiallyFulfilled => "In Progress",
-                _ => "Not Started"
-            };
-
+            var (statusText, statusBrush) = FulfillmentDisplay(_selectedItem.FulfillmentStatus);
             TxtDetailFulfillmentStatus.Text = statusText;
-            TxtDetailFulfillmentStatus.Foreground = status switch
-            {
-                ItemFulfillmentStatus.Fulfilled => (Brush)FindResource("SuccessBrush"),
-                ItemFulfillmentStatus.PartiallyFulfilled => (Brush)FindResource("WarningBrush"),
-                _ => (Brush)FindResource("TextSecondaryBrush")
-            };
+            TxtDetailFulfillmentStatus.Foreground = statusBrush;
 
             // Update progress bar
             DetailProgressBar.Value = _selectedItem.ProgressPercent;
         }
+
+        /// <summary>
+        /// The detail pane's fulfillment label and the color it is written in, from one switch
+        /// over the status, so that a new status cannot get a label without its color. The three
+        /// brush keys are App.xaml-level.
+        /// </summary>
+        private (string Text, Brush Brush) FulfillmentDisplay(ItemFulfillmentStatus status) => status switch
+        {
+            ItemFulfillmentStatus.Fulfilled => ("Fulfilled", (Brush)FindResource("SuccessBrush")),
+            ItemFulfillmentStatus.PartiallyFulfilled => ("In Progress", (Brush)FindResource("WarningBrush")),
+            _ => ("Not Started", (Brush)FindResource("TextSecondaryBrush"))
+        };
 
         /// <summary>
         /// Only allow numeric input for quantity fields
