@@ -1483,9 +1483,9 @@ namespace TarkovHelper.Pages
         }
 
         /// <summary>
-        /// The detail pane's fulfillment label and the color it is written in, from one switch
-        /// over the status, so that a new status cannot get a label without its color. The three
-        /// brush keys are App.xaml-level.
+        /// Returns the fulfillment label of the detail pane and its color. One switch over the
+        /// status gives both, so a new status cannot get a label without its color. App.xaml
+        /// defines the three brush keys.
         /// </summary>
         private (string Text, Brush Brush) FulfillmentDisplay(ItemFulfillmentStatus status) => status switch
         {
