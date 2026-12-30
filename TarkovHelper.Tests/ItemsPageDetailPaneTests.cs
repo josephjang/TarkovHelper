@@ -6,9 +6,9 @@ namespace TarkovHelper.Tests;
 /// The Items page writes each part of its detail pane in one place.
 /// <para>
 /// This suite cannot construct the page (see <see cref="SourceGuards"/>), so these tests read its
-/// source text. The page once had two writers of this pane. Cross-tab navigation used its own
-/// copy, and the two copies had started to differ. Each copy also chose the fulfillment label and
-/// its color in two separate switches.
+/// source text. The page once had two methods that filled this pane, and cross-tab navigation used
+/// its own copy. A change to one copy could miss the other. Each copy also chose the fulfillment
+/// label and its color in two separate switches.
 /// </para>
 /// </summary>
 public sealed class ItemsPageDetailPaneTests
