@@ -1167,8 +1167,10 @@ namespace TarkovHelper.Pages
         }
 
         /// <summary>
-        /// Writes the detail pane for the current selection. This is the pane's only writer: a
-        /// path that changes the selection sets the selection fields and calls this.
+        /// Fills the detail pane for the current selection. A path that changes the selection sets
+        /// the selection fields and then calls this. <see cref="UpdateDetailInventoryDisplay"/>
+        /// writes the inventory and status block, and a quantity edit calls it alone.
+        /// <see cref="UpdateDetailPanelLabels"/> writes the fixed labels.
         /// </summary>
         private void UpdateDetailPanel()
         {
