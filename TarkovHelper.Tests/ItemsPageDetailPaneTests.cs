@@ -13,10 +13,27 @@ namespace TarkovHelper.Tests;
 /// </summary>
 public sealed class ItemsPageDetailPaneTests
 {
-    private static readonly string Source =
-        SourceGuards.Read("TarkovHelper", "Pages", "ItemsPage.xaml.cs");
+    /// <summary>
+    /// The page's source without its comment lines, so that a commented-out statement does not
+    /// count as a statement.
+    /// </summary>
+    private static readonly string Source = Regex.Replace(
+        SourceGuards.Read("TarkovHelper", "Pages", "ItemsPage.xaml.cs"),
+        @"^[ \t]*//.*$", "", RegexOptions.Multiline);
 
     private static string Body(string signature) => SourceGuards.MemberBody(Source, signature);
+
+    /// <summary>
+    /// Asserts that the page has <paramref name="write"/> once, in the member with this signature.
+    /// A comparison with <c>==</c> is not a write.
+    /// </summary>
+    private static void AssertWrittenOnceIn(string signature, string write)
+    {
+        var pattern = Regex.Escape(write) + "(?!=)";
+
+        Assert.Single(Regex.Matches(Source, pattern));
+        Assert.Matches(pattern, Body(signature));
+    }
 
     /// <summary>Every statement that fills a part of the pane, without the inventory block.</summary>
     public static TheoryData<string> PaneWrites() => new()
@@ -48,18 +65,12 @@ public sealed class ItemsPageDetailPaneTests
     [Theory]
     [MemberData(nameof(PaneWrites))]
     public void Each_part_of_the_pane_is_written_once_by_the_pane_writer(string write)
-    {
-        Assert.Single(Regex.Matches(Source, Regex.Escape(write)));
-        Assert.Contains(write, Body("private void UpdateDetailPanel()"), StringComparison.Ordinal);
-    }
+        => AssertWrittenOnceIn("private void UpdateDetailPanel()", write);
 
     [Theory]
     [MemberData(nameof(InventoryWrites))]
     public void Each_part_of_the_inventory_block_is_written_once_by_its_writer(string write)
-    {
-        Assert.Single(Regex.Matches(Source, Regex.Escape(write)));
-        Assert.Contains(write, Body("private void UpdateDetailInventoryDisplay()"), StringComparison.Ordinal);
-    }
+        => AssertWrittenOnceIn("private void UpdateDetailInventoryDisplay()", write);
 
     [Fact]
     public void The_pane_writer_fills_the_inventory_block_through_its_writer()
