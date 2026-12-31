@@ -83,12 +83,11 @@ namespace TarkovHelper.Pages
         }
 
         /// <summary>
-        /// The page's own localized labels: the option's text and tooltip. Written at
-        /// construction, on a language switch and on each return to the tab. The stats line is
-        /// composed in <see cref="ApplyFilters"/> and the unlock panel in
-        /// <see cref="RebuildUnlockPanel"/>. A language switch runs both again. The page's other
-        /// literals (search placeholder, combo items, column headers, item detail) stay English by
-        /// the recorded Non-Goal.
+        /// The page's own localized labels: the option's text and tooltip. This method must run
+        /// whenever the language may have changed since the last write. The stats line is composed
+        /// in <see cref="ApplyFilters"/> and the unlock panel in <see cref="RebuildUnlockPanel"/>.
+        /// A language switch runs both again. The page's other literals (search placeholder, combo
+        /// items, column headers, item detail) stay English by the recorded Non-Goal.
         /// </summary>
         private void ApplyLocalizedTexts()
         {
