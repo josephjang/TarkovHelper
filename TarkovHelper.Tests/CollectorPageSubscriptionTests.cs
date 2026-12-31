@@ -117,6 +117,20 @@ public sealed class CollectorPageSubscriptionTests
     }
 
     [Fact]
+    public void A_return_to_the_tab_writes_the_pages_own_texts_again()
+    {
+        // The page does not hear LanguageChanged while another tab shows, and ReloadItems does not
+        // write the text or the tooltip of the "include prerequisites" checkbox. The call belongs
+        // in the block that subscribes again: the return leaves Loaded right after it.
+        var returned = SourceGuards.MemberBody(
+            Body("private async void CollectorPage_Loaded(object sender, RoutedEventArgs e)"),
+            "if (_isUnloaded)");
+
+        Assert.Contains("SubscribeServiceEvents();", returned, StringComparison.Ordinal);
+        Assert.Matches(@"(?m)^\s*ApplyLocalizedTexts\(\);", returned);
+    }
+
+    [Fact]
     public void The_item_load_hands_its_one_pass_to_the_aggregation_and_the_panel()
     {
         // The list and the panel above it describe one profile: one capture per load, threaded to
