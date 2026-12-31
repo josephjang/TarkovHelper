@@ -5,8 +5,8 @@
 The checkbox "Include prerequisites" on the Collector tab keeps its old label and
 its old tooltip after a language change on another tab (issue #74). The rest of
 the texts that the tab localizes shows the new language. A player who changes the
-language on the Quests tab and returns sees two languages side by side, until the
-next language change on the Collector tab or a restart.
+language on the Quests tab and returns sees two languages side by side. This lasts
+until the next language change on the Collector tab or a restart.
 
 The app keeps one instance of each page. `CollectorPage` drops its service events
 when the user leaves the tab, so it does not hear `LanguageChanged`. On the
