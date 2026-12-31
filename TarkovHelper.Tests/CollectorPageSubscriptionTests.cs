@@ -15,6 +15,10 @@ namespace TarkovHelper.Tests;
 /// books the same coalesced rebuild and nothing else, and that every status the page reads comes
 /// from one captured pass. The collapsing of a burst into one run is <c>RefreshCoalescerTests</c>.
 /// </para>
+/// <para>
+/// The class also checks that the page writes its own texts on a return to the tab and on a
+/// language change, because the page hears no event while another tab shows.
+/// </para>
 /// </summary>
 public sealed class CollectorPageSubscriptionTests
 {
