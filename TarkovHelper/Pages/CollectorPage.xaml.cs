@@ -73,7 +73,6 @@ namespace TarkovHelper.Pages
             _unlockRefresh = RefreshCoalescer.OnDispatcher(this, RefreshUnlockPanelForSettingsChange);
 
             InitializeComponent();
-            ApplyLocalizedTexts();
             SubscribeServiceEvents();
 
             Loaded += CollectorPage_Loaded;
@@ -227,14 +226,16 @@ namespace TarkovHelper.Pages
 
         private async void CollectorPage_Loaded(object sender, RoutedEventArgs e)
         {
+            // On every show, because the page does not hear a language change while another tab
+            // shows, and the reload below does not write these texts.
+            ApplyLocalizedTexts();
+
             if (_isUnloaded)
             {
                 _isUnloaded = false;
                 SubscribeServiceEvents();
 
-                // The page missed every service event raised while another tab showed. The
-                // reload does not write the page's own texts, so they are written here.
-                ApplyLocalizedTexts();
+                // The page missed every service event raised while another tab showed.
                 if (_isDataLoaded) ReloadFromDatabase();
             }
 
