@@ -34,7 +34,6 @@ namespace TarkovHelper.Pages
         private bool _isInitializing = true;
         private bool _isDataLoaded = false;
         private bool _isUnloaded = false;
-        private bool _needsRefreshOnLoad = false; // Flag to indicate data refresh needed after unload
         private string? _pendingItemSelection = null;
 
         /// <summary>
@@ -149,7 +148,6 @@ namespace TarkovHelper.Pages
         private void CollectorPage_Unloaded(object sender, RoutedEventArgs e)
         {
             _isUnloaded = true;
-            _needsRefreshOnLoad = true; // Mark for refresh on next load to catch changes
             UnsubscribeServiceEvents();
         }
 
@@ -235,23 +233,13 @@ namespace TarkovHelper.Pages
                 _isUnloaded = false;
                 SubscribeServiceEvents();
 
-                // The page does not hear a language change while another tab shows, and
-                // ReloadItems does not write these texts.
+                // The page missed every service event raised while another tab showed. The
+                // reload does not write the page's own texts, so they are written here.
                 ApplyLocalizedTexts();
+                if (_isDataLoaded) ReloadFromDatabase();
             }
 
-            // Check if data needs refresh (changes might have occurred while unloaded)
-            if (_isDataLoaded && _needsRefreshOnLoad)
-            {
-                _needsRefreshOnLoad = false;
-                ReloadFromDatabase();
-                return;
-            }
-
-            if (_isDataLoaded)
-            {
-                return;
-            }
+            if (_isDataLoaded) return;
 
             LoadingOverlay.Visibility = Visibility.Visible;
             MainContent.Visibility = Visibility.Collapsed;
