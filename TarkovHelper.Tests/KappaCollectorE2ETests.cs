@@ -101,6 +101,36 @@ public sealed class KappaCollectorE2ETests : E2ETestBase
     }
 
     /// <summary>
+    /// 2026-12-31-collector-checkbox-language.md, R1 to R3: a language change on another tab
+    /// reaches the checkbox of the Collector page when the user returns to it, and the checkbox
+    /// stays checked. UI Automation reports the tooltip as the help text of the checkbox.
+    /// </summary>
+    [E2EFact]
+    public void The_checkbox_follows_a_language_change_on_another_tab()
+    {
+        using var app = LaunchMaximized(NewQuietFlatListConfigDir());
+        (string Label, string Tip) Checkbox()
+        {
+            var current = app.WaitForElement("ChkIncludePreQuest").Current;
+            return (current.Name, current.HelpText);
+        }
+
+        OpenCollectorPage(app);
+        Assert.Equal(
+            ("Include prerequisites", "Also list the items Collector's prerequisite quests need"), Checkbox());
+        app.ToggleElement("ChkIncludePreQuest");
+        Assert.True(app.GetToggleState("ChkIncludePreQuest"));
+
+        app.SelectTab("TabQuests", "LstQuests");
+        app.SelectLanguage("한국어");
+        OpenCollectorPage(app);
+
+        Assert.Equal(
+            ("선행 퀘스트 포함", "Collector의 선행 퀘스트에 필요한 아이템도 함께 표시합니다"), Checkbox());
+        Assert.True(app.GetToggleState("ChkIncludePreQuest"));
+    }
+
+    /// <summary>
     /// R3 and R4: the quest tab's gauge, Collector's detail pane and the Collector page all show
     /// the same number over the same total, and the pane no longer calls the thirteen
     /// "Prerequisites".

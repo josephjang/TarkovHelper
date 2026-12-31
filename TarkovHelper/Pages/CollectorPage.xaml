@@ -247,7 +247,7 @@
                          LocalizationService in ApplyLocalizedTexts, so nothing here sets Content.
                          The element name keeps the old label's wording by the recorded decision
                          (feature-kappa-collector-1-1.spec.md, Strings: "the element names
-                         ChkIncludePreQuest and TxtStats stay"); no test addresses it by name. -->
+                         ChkIncludePreQuest and TxtStats stay"). -->
                     <CheckBox x:Name="ChkIncludePreQuest"
                               Foreground="{StaticResource TextPrimaryBrush}"
                               VerticalContentAlignment="Center"
