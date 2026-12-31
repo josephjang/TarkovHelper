@@ -241,9 +241,6 @@ public sealed class CollectorPageFixSelectionTests
         Assert.Contains(
             "FulfillmentDisplay(_selectedItem.FulfillmentStatus)",
             Body("private void UpdateDetailInventoryDisplay()"), StringComparison.Ordinal);
-        Assert.Contains(
-            "UpdateDetailPanel();",
-            Body("private void SelectItemInternal(string itemNormalizedName)"), StringComparison.Ordinal);
     }
 
     [Fact]

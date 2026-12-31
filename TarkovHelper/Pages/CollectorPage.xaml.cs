@@ -28,13 +28,12 @@ namespace TarkovHelper.Pages
         /// <summary>
         /// Suppresses the control handlers while the PAGE is the one changing a control, so a
         /// programmatic change cannot be read as the user filtering or picking a row. True until
-        /// the first load has finished, and again around <see cref="SelectItemInternal"/> and the
-        /// rows swap in <see cref="SetItemsSourcePreservingSelection"/>.
+        /// the first load has finished, and again around the rows swap in
+        /// <see cref="SetItemsSourcePreservingSelection"/>.
         /// </summary>
         private bool _isInitializing = true;
         private bool _isDataLoaded = false;
         private bool _isUnloaded = false;
-        private string? _pendingItemSelection = null;
 
         /// <summary>
         /// What the rendered item list was built from, in one value, so the detail panel's quest
@@ -262,13 +261,6 @@ namespace TarkovHelper.Pages
                 _isInitializing = false;
                 _isDataLoaded = true;
                 ApplyFilters();
-
-                if (!string.IsNullOrEmpty(_pendingItemSelection))
-                {
-                    var pendingName = _pendingItemSelection;
-                    _pendingItemSelection = null;
-                    SelectItemInternal(pendingName);
-                }
             }
             finally
             {
@@ -697,59 +689,6 @@ namespace TarkovHelper.Pages
             if (!_isInitializing) ApplyFilters();
         }
 
-        public void SelectItem(string itemNormalizedName)
-        {
-            if (!_isDataLoaded)
-            {
-                _pendingItemSelection = itemNormalizedName;
-                return;
-            }
-
-            SelectItemInternal(itemNormalizedName);
-        }
-
-        private void SelectItemInternal(string itemNormalizedName)
-        {
-            _isInitializing = true;
-
-            try
-            {
-                ResetFiltersForNavigationInternal();
-                ApplyFilters();
-
-                var filteredItems = LstItems.ItemsSource as IEnumerable<CollectorItemViewModel>
-                    ?? Enumerable.Empty<CollectorItemViewModel>();
-                var itemVm = FindSelectedRow(itemNormalizedName, filteredItems);
-
-                if (itemVm == null) return;
-
-                LstItems.ScrollIntoView(itemVm);
-                LstItems.UpdateLayout();
-                LstItems.SelectedItem = itemVm;
-                LstItems.UpdateLayout();
-                LstItems.ScrollIntoView(itemVm);
-
-                _selectedItem = itemVm;
-                _selectedItemNormalizedName = itemVm.ItemNormalizedName;
-                UpdateDetailPanel();
-
-                LstItems.Focus();
-            }
-            finally
-            {
-                _isInitializing = false;
-            }
-        }
-
-        private void ResetFiltersForNavigationInternal()
-        {
-            TxtSearch.Text = "";
-            CmbFulfillment.SelectedIndex = 0;
-            ChkFirOnly.IsChecked = false;
-            ChkHideFulfilled.IsChecked = false;
-            CmbSort.SelectedIndex = 0;
-        }
-
         private CollectorItemViewModel? _selectedItem;
         private string? _selectedItemNormalizedName;
 
@@ -764,7 +703,7 @@ namespace TarkovHelper.Pages
 
         /// <summary>
         /// Paints the detail pane from the current selection, or shows the empty state when there
-        /// is none. The one writer of the pane: a reload, an inventory edit and a navigation all
+        /// is none. The one writer of the pane: a reload, an inventory edit and a picked row all
         /// come through here, so the pane cannot be written two different ways.
         /// <para>
         /// The selection is re-resolved by name against the full item list when the remembered
