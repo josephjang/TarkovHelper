@@ -207,20 +207,26 @@ namespace TarkovHelper.Pages
         /// swallows the reload's exception, while BeginInvoke's operation raises
         /// <see cref="System.Windows.Threading.Dispatcher.UnhandledException"/>, the error path
         /// App.xaml.cs logs through (the rule <see cref="RefreshCoalescer.OnDispatcher"/> is built
-        /// on). The body is synchronous, so nothing of it can run outside the posted callback.
+        /// on). <see cref="ReloadFromDatabase"/> is synchronous, so nothing of it can run outside
+        /// the posted callback.
         /// </para>
         /// </summary>
         private void OnDatabaseRefreshed(object? sender, EventArgs e)
         {
             // DB 업데이트 후 데이터 다시 로드
-            Dispatcher.BeginInvoke(new Action(() =>
-            {
-                // Item lookup 새로고침
-                _itemLookup = ItemDbService.Instance.GetItemLookup();
+            Dispatcher.BeginInvoke(new Action(ReloadFromDatabase));
+        }
 
-                // Collector items 데이터 다시 로드
-                ReloadItems();
-            }));
+        /// <summary>
+        /// Takes what the database services hold now: the item lookup, then the items. Shared by
+        /// <see cref="OnDatabaseRefreshed"/> and the return to the tab in
+        /// <see cref="CollectorPage_Loaded"/>. The return needs it because the page does not hear
+        /// a database update while another tab shows.
+        /// </summary>
+        private void ReloadFromDatabase()
+        {
+            _itemLookup = ItemDbService.Instance.GetItemLookup();
+            ReloadItems();
         }
 
         private async void CollectorPage_Loaded(object sender, RoutedEventArgs e)
@@ -239,7 +245,7 @@ namespace TarkovHelper.Pages
             if (_isDataLoaded && _needsRefreshOnLoad)
             {
                 _needsRefreshOnLoad = false;
-                ReloadItems();
+                ReloadFromDatabase();
                 return;
             }
 

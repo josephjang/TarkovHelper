@@ -135,12 +135,23 @@ public sealed class CollectorPageFixSelectionTests
             "ReloadItems();",
             Body("private void OnLanguageChanged(object? sender, AppLanguage e)"), StringComparison.Ordinal);
         Assert.Contains(
-            "ReloadItems();",
+            "Dispatcher.BeginInvoke(new Action(ReloadFromDatabase));",
             Body("private void OnDatabaseRefreshed(object? sender, EventArgs e)"), StringComparison.Ordinal);
         Assert.Contains(
             "ReloadItems();",
             Body("private void ChkIncludePreQuest_Changed(object sender, RoutedEventArgs e)"),
             StringComparison.Ordinal);
+
+        // The page does not hear a database update while another tab shows. The return therefore
+        // shares the reload of the event, which reads the item lookup before it builds the rows.
+        Assert.Matches(
+            @"_itemLookup = ItemDbService\.Instance\.GetItemLookup\(\);\s*ReloadItems\(\);",
+            Body("private void ReloadFromDatabase()"));
+        Assert.Matches(
+            @"(?m)^\s*ReloadFromDatabase\(\);",
+            SourceGuards.MemberBody(
+                Body("private async void CollectorPage_Loaded(object sender, RoutedEventArgs e)"),
+                "if (_isDataLoaded && _needsRefreshOnLoad)"));
 
         // The icon pass is deliberately not awaited, but a dropped Task swallows its exception,
         // so it is started in one place that reports a fault.
