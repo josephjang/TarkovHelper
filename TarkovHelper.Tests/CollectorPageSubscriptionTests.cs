@@ -117,17 +117,18 @@ public sealed class CollectorPageSubscriptionTests
     }
 
     [Fact]
-    public void A_return_to_the_tab_writes_the_pages_own_texts_again()
+    public void The_pages_own_texts_are_written_on_a_return_to_the_tab_and_on_a_language_change()
     {
-        // The page does not hear LanguageChanged while another tab shows, and ReloadItems does not
-        // write the text or the tooltip of the "include prerequisites" checkbox. The call belongs
-        // in the block that subscribes again: the return leaves Loaded right after it.
-        var returned = SourceGuards.MemberBody(
-            Body("private async void CollectorPage_Loaded(object sender, RoutedEventArgs e)"),
-            "if (_isUnloaded)");
+        // ReloadItems does not write the text or the tooltip of the "include prerequisites"
+        // checkbox, so both paths have to. The page does not hear LanguageChanged while another
+        // tab shows, and a return to the tab leaves Loaded at its first return statement, so the
+        // call has to come before that. The pattern starts at the line start, so that a call in a
+        // comment does not count.
+        const string call = @"(?m)^\s*ApplyLocalizedTexts\(\);";
+        var loaded = Body("private async void CollectorPage_Loaded(object sender, RoutedEventArgs e)");
 
-        Assert.Contains("SubscribeServiceEvents();", returned, StringComparison.Ordinal);
-        Assert.Matches(@"(?m)^\s*ApplyLocalizedTexts\(\);", returned);
+        Assert.Matches(call, loaded.Split("return;")[0]);
+        Assert.Matches(call, Body("private void OnLanguageChanged(object? sender, AppLanguage e)"));
     }
 
     [Fact]
