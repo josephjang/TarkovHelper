@@ -148,10 +148,10 @@ public sealed class CollectorPageFixSelectionTests
             @"_itemLookup = ItemDbService\.Instance\.GetItemLookup\(\);\s*ReloadItems\(\);",
             Body("private void ReloadFromDatabase()"));
         Assert.Matches(
-            @"(?m)^\s*ReloadFromDatabase\(\);",
+            @"(?m)^\s*if \(_isDataLoaded\) ReloadFromDatabase\(\);",
             SourceGuards.MemberBody(
                 Body("private async void CollectorPage_Loaded(object sender, RoutedEventArgs e)"),
-                "if (_isDataLoaded && _needsRefreshOnLoad)"));
+                "if (_isUnloaded)"));
 
         // The icon pass is deliberately not awaited, but a dropped Task swallows its exception,
         // so it is started in one place that reports a fault.
