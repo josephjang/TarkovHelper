@@ -14,9 +14,16 @@ return, `CollectorPage_Loaded` subscribes again and calls `ReloadItems`. That
 builds the items, the stats line and the unlock panel again, but only
 `ApplyLocalizedTexts` writes the checkbox, and the return does not call it.
 
+The return also keeps the old item data after a database update while another tab
+shows. The page misses `DataRefreshed` too, and `ReloadItems` does not read the
+item data again. The list then leaves out new items, and changed items keep their
+old names.
+
 ## Goals
 
 - The Collector tab shows one language after a change on any tab.
+- The Collector tab shows the current item data after a database update, whichever
+  tab was open.
 
 ## Non-Goals
 
@@ -30,6 +37,8 @@ builds the items, the stats line and the unlock panel again, but only
   the label of the checkbox in the new language.
 - R2: The same is true for the tooltip of the checkbox.
 - R3: The return does not change whether the checkbox is checked.
+- R4: After a database update while another tab shows, a return to the Collector tab
+  shows the current items and names.
 
 ## Decisions
 
@@ -38,3 +47,10 @@ builds the items, the stats line and the unlock panel again, but only
   its items again for a tab that nobody sees, and the return builds them anyway.
   `QuestListPage_Loaded` already writes its texts on the return. Revisit when the
   pages stop dropping their events.
+- **D2: The return and the database event share one reload.** Both run
+  `CollectorPage.ReloadFromDatabase`, which reads the item data and then calls
+  `ReloadItems`. The quest page does the same with
+  `QuestListPage.ReloadFromDatabase`. `ReloadItems` could also read the item data
+  itself. But it also runs on a change of the language, the progress or the
+  checkbox, and none of these changes the item data. Revisit when the pages stop
+  dropping their events.
