@@ -16,7 +16,7 @@ namespace TarkovHelper.Tests;
 /// from one captured pass. The collapsing of a burst into one run is <c>RefreshCoalescerTests</c>.
 /// </para>
 /// <para>
-/// The class also checks that the page writes its own texts on a return to the tab and on a
+/// The class also checks that the page writes its own texts each time the tab shows and on a
 /// language change, because the page hears no event while another tab shows.
 /// </para>
 /// </summary>
@@ -121,18 +121,26 @@ public sealed class CollectorPageSubscriptionTests
     }
 
     [Fact]
-    public void The_pages_own_texts_are_written_on_a_return_to_the_tab_and_on_a_language_change()
+    public void The_pages_own_texts_are_written_each_time_the_tab_shows_and_on_a_language_change()
     {
         // ReloadItems does not write the text or the tooltip of the "include prerequisites"
         // checkbox, so both paths have to. The page does not hear LanguageChanged while another
-        // tab shows, and a return to the tab leaves Loaded at its first return statement, so the
-        // call has to come before that. The pattern starts at the line start, so that a call in a
-        // comment does not count.
-        const string call = @"(?m)^\s*ApplyLocalizedTexts\(\);";
-        var loaded = Body("private async void CollectorPage_Loaded(object sender, RoutedEventArgs e)");
+        // tab shows. The first statement of Loaded comes before both the early return and the
+        // first await, so every show writes the texts.
+        var loaded = Regex.Replace(
+            Body("private async void CollectorPage_Loaded(object sender, RoutedEventArgs e)"),
+            @"//[^\n]*", string.Empty);
+        Assert.Matches(@"^\{\s*ApplyLocalizedTexts\(\);", loaded);
 
-        Assert.Matches(call, loaded.Split("return;")[0]);
-        Assert.Matches(call, Body("private void OnLanguageChanged(object? sender, AppLanguage e)"));
+        // A return also has to subscribe again, or the page would miss the next change.
+        Assert.Contains(
+            "SubscribeServiceEvents();",
+            SourceGuards.MemberBody(loaded, "if (_isUnloaded)"), StringComparison.Ordinal);
+
+        // The pattern starts at the line start, so that a call in a comment does not count.
+        Assert.Matches(
+            @"(?m)^\s*ApplyLocalizedTexts\(\);",
+            Body("private void OnLanguageChanged(object? sender, AppLanguage e)"));
     }
 
     [Fact]
